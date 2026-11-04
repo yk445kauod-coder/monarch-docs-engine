@@ -102,12 +102,19 @@ export interface DesignPlan {
   slides: DesignPlanSlide[];
 }
 
+export interface SelectedSkill {
+  id: string;
+  title: string;
+  reason: string;
+}
+
 export interface DesignPlanResponse {
   plan: DesignPlan;
   source: 'ai' | 'rules' | 'stored';
   direction: string;
   rationale: string;
   skills: string[];
+  skillDetails?: SelectedSkill[];
   theme: DesignPlan['theme'];
   archetypes: string[];
   html?: string;

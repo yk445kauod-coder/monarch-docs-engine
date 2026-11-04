@@ -20,7 +20,7 @@ import {
   type ThemePlan,
   type LayoutArchetype,
 } from '@monarch/schema';
-import { skillsPrompt } from './design_skills.js';
+import { skillsPrompt, selectSkills, contextFor, describeSkills, type SelectedSkill } from './design_skills.js';
 import { DEFAULT_GEMINI_MODEL, DEFAULT_GROQ_MODEL } from './providers.js';
 
 /** JSON Schema handed to the model so it can only return a valid plan shape. */
@@ -84,7 +84,7 @@ export function buildDesignPrompt(spec: DocumentSpec, brand: BrandKit): string {
     '',
     'Rules:',
     `- Choose a direction from: ${DECK_DIRECTIONS.join(', ')}.`,
-    '- Choose which design skills to apply from the skill catalogue below.',
+    `- Choose which design skills to apply from the skill catalogue below. These were pre-selected for this content; apply each one unless it clearly does not fit, and list the ones you applied in "skills".`,
     `- Give every slide a "layout" field, one of: ${LAYOUT_ARCHETYPES.join(', ')}.`,
     '- Use a variety; do not repeat the same layout for every slide.',
     '- Open with a cover archetype (cover-hero or cover-split) and end with a closing archetype (closing-cta or closing-contact).',
@@ -94,7 +94,7 @@ export function buildDesignPrompt(spec: DocumentSpec, brand: BrandKit): string {
     '- Never invent prices, totals or facts that are not in the content.',
     '- Write slide copy in the document language. Keep bullets short enough to fit one line.',
     '',
-    `Design skills to consider:\n${skillsPrompt(['layout', 'typography', 'color', 'imagery', 'data-viz', 'narrative', 'accessibility', 'motion'])}`,
+    `Design skills to consider:\n${skillsPrompt(selectSkills(contextFor(spec, brand)))}`,
     '',
     `Brand: ${brand.name}. Primary ${brand.primaryColor}, accent ${brand.accentColor}, ink ${brand.inkColor}, surface ${brand.surfaceColor}.`,
     `Arabic font: ${brand.arabicFont}. Latin font: ${brand.latinFont}.`,
@@ -335,7 +335,7 @@ export function ruleBasedDesigner(spec: DocumentSpec): DeckPlan {
       'اختيار قائم على شكل المحتوى: بنود وأرقام وشروط.',
       'Chosen from the content shape: line items, numbers and terms.',
     ),
-    skills: ['layout', 'typography', 'color', 'narrative'],
+    skills: selectSkills(contextFor(spec)),
     theme,
     slides,
   });
@@ -353,6 +353,8 @@ export type PlanSource = 'ai' | 'rules' | 'stored';
 export interface PlanResult {
   plan: DeckPlan;
   source: PlanSource;
+  /** Why each applied skill was chosen for this document. */
+  skills: SelectedSkill[];
 }
 
 /**
@@ -365,17 +367,21 @@ export async function planDeckDetailed(
   brand: BrandKit,
   options: PlanOptions = {},
 ): Promise<PlanResult> {
+  const ctx = contextFor(spec, brand);
   if (options.provider) {
     try {
       const raw = await options.provider.plan(spec, brand);
       const parsed = DeckPlanSchema.safeParse(raw);
-      if (parsed.success) return { plan: parsed.data, source: 'ai' };
+      if (parsed.success) {
+        return { plan: parsed.data, source: 'ai', skills: describeSkills(parsed.data.skills, ctx) };
+      }
       options.onFallback?.(parsed.error);
     } catch (error) {
       options.onFallback?.(error);
     }
   }
-  return { plan: ruleBasedDesigner(spec), source: 'rules' };
+  const plan = ruleBasedDesigner(spec);
+  return { plan, source: 'rules', skills: describeSkills(plan.skills, ctx) };
 }
 
 /** Convenience wrapper that returns only the plan. */

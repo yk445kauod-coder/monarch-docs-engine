@@ -21,6 +21,9 @@ import {
   mergeBrand,
   readTextFile,
   isAudioFile,
+  contextFor,
+  describeSkills,
+  skillCatalog,
   type ExtractInput,
   type ExtractProvider,
 } from '@monarch/engine';
@@ -413,6 +416,14 @@ app.get('/fonts', (c) => {
   return c.json({ fonts, stylesheetUrl: googleFontsUrl(fonts.map((f) => f.id)) });
 });
 
+// ----------------------------------------------------------------- skills
+
+/**
+ * The design-skill catalogue. The planner picks from these based on the
+ * document shape; exposing them lets a client show what the AI can apply.
+ */
+app.get('/skills', (c) => c.json({ skills: skillCatalog() }));
+
 // --------------------------------------------------------------- clients
 
 app.get('/clients', async (c) => {
@@ -780,16 +791,21 @@ async function resolveDesign(
   if (providedPlan) {
     const parsed = DeckPlanSchema.safeParse(providedPlan);
     if (parsed.success) {
-      return { plan: parsed.data, design: composeDesign(parsed.data, { rtl }), source: 'ai' as const };
+      return {
+        plan: parsed.data,
+        design: composeDesign(parsed.data, { rtl }),
+        source: 'ai' as const,
+        skills: describeSkills(parsed.data.skills, contextFor(spec, brand)),
+      };
     }
   }
   const providers = defaultDesignProviders(env);
   const provider = providers.length > 0 ? chainDesignProvider(providers) : undefined;
-  const { plan, source } = await planDeckDetailed(spec, brand, {
+  const { plan, source, skills } = await planDeckDetailed(spec, brand, {
     provider,
     onFallback: (error) => console.warn('design:fallback', String((error as Error)?.message ?? error).slice(0, 300)),
   });
-  return { plan, design: composeDesign(plan, { rtl }), source };
+  return { plan, design: composeDesign(plan, { rtl }), source, skills };
 }
 
 /**
@@ -834,6 +850,7 @@ async function resolveDocumentDesign(
         plan: parsed.data,
         design: composeDesign(parsed.data, { rtl: spec.language !== 'en' }),
         source: 'stored' as const,
+        skills: describeSkills(parsed.data.skills, contextFor(spec, brand)),
       };
     }
   }
@@ -899,7 +916,7 @@ app.post('/design/plan', async (c) => {
   const brand = BrandKitSchema.parse({ name: '', ...(body.data.brand ?? {}) });
   const providers = defaultDesignProviders(c.env);
   const provider = providers.length > 0 ? chainDesignProvider(providers) : undefined;
-  const { plan, source } = await planDeckDetailed(spec, brand, { provider });
+  const { plan, source, skills } = await planDeckDetailed(spec, brand, { provider });
   const design = composeDesign(plan, { rtl: spec.language !== 'en' });
 
   return c.json({
@@ -908,6 +925,7 @@ app.post('/design/plan', async (c) => {
     direction: plan.direction,
     rationale: plan.rationale,
     skills: plan.skills,
+    skillDetails: skills,
     theme: design.theme,
     archetypes: design.slides.map((s) => s.archetype),
     html: body.data.preview ? new TextDecoder().decode(renderDeckHtml(design, brand)) : undefined,
@@ -933,7 +951,7 @@ app.post('/documents/:id/design', async (c) => {
     ...(doc.spec as DocumentSpec),
     serial: (doc.serial as string) ?? undefined,
   };
-  const { plan, design, source } = await resolveDocumentDesign(
+  const { plan, design, source, skills } = await resolveDocumentDesign(
     c.env,
     sql,
     doc.id as string,
@@ -948,6 +966,7 @@ app.post('/documents/:id/design', async (c) => {
     direction: plan.direction,
     rationale: plan.rationale,
     skills: plan.skills,
+    skillDetails: skills,
     slideCount: design.slides.length,
     archetypes: design.slides.map((s) => s.archetype),
   });

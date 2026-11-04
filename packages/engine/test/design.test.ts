@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { DeckPlanSchema, DocumentSpecSchema, BrandKitSchema, type BrandKit } from '@monarch/schema';
 import { layoutDeck, composeDesign, SLIDE_SIZE } from '../src/layout.js';
-import { ruleBasedDesigner, planDeck, planDeckDetailed, chainDesignProvider } from '../src/design.js';
-import { skillsPrompt, DESIGN_SKILL_CATALOG, getSkill } from '../src/design_skills.js';
+import { ruleBasedDesigner, planDeck, planDeckDetailed, chainDesignProvider, buildDesignPrompt } from '../src/design.js';
+import {
+  skillsPrompt,
+  DESIGN_SKILL_CATALOG,
+  getSkill,
+  contextFor,
+  selectSkills,
+  skillRationale,
+} from '../src/design_skills.js';
 
 const brand: BrandKit = BrandKitSchema.parse({
   name: 'Nour Trading',
@@ -47,6 +54,62 @@ describe('design skill catalogue', () => {
 
   it('looks a skill up by id', () => {
     expect(getSkill('data-viz')?.favors).toContain('stats');
+  });
+});
+
+describe('skill selection', () => {
+  it('reads the content shape into a context', () => {
+    const ctx = contextFor(spec());
+    expect(ctx.itemCount).toBe(2);
+    expect(ctx.pricedCount).toBe(2);
+    expect(ctx.language).toBe('ar');
+    expect(ctx.hasPaymentTerms).toBe(true);
+  });
+
+  it('always keeps the core craft skills', () => {
+    const chosen = selectSkills(contextFor(spec()));
+    expect(chosen).toContain('layout');
+    expect(chosen).toContain('typography');
+    expect(chosen).toContain('color');
+  });
+
+  it('adds data-viz only when the document carries numbers', () => {
+    const numeric = selectSkills(contextFor(spec()));
+    expect(numeric).toContain('data-viz');
+    const unpriced = selectSkills(
+      contextFor(spec({ items: [{ description: 'consulting', qty: 1, uom: 'day', unitPrice: null }] })),
+    );
+    expect(unpriced).not.toContain('data-viz');
+  });
+
+  it('adds narrative when there are requirements or many slides', () => {
+    const withReqs = selectSkills(
+      contextFor(spec({ requirements: [{ text: 'deliver within 30 days' }, { text: 'warranty 1 year' }] })),
+    );
+    expect(withReqs).toContain('narrative');
+  });
+
+  it('adds imagery when the brand has a website or logo', () => {
+    const withLogo = selectSkills(contextFor(spec(), { ...brand, logoUrl: 'https://x/y.png' }));
+    expect(withLogo).toContain('imagery');
+  });
+
+  it('explains each selected skill from the context', () => {
+    const ctx = contextFor(spec());
+    expect(skillRationale(ctx, 'data-viz')).toMatch(/number|figure|price/i);
+    expect(skillRationale(ctx, 'layout')).toBeTruthy();
+  });
+
+  it('is deterministic and de-duplicated', () => {
+    const a = selectSkills(contextFor(spec()));
+    const b = selectSkills(contextFor(spec()));
+    expect(a).toEqual(b);
+    expect(new Set(a).size).toBe(a.length);
+  });
+
+  it('feeds the selected skills into the design prompt', () => {
+    const prompt = buildDesignPrompt(spec(), brand);
+    expect(prompt).toContain('Data and numbers');
   });
 });
 

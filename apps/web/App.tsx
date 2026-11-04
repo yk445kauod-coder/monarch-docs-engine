@@ -691,11 +691,22 @@ export default function App() {
                     </div>
                     <p className="text-2xl font-black tracking-tight">{design.direction}</p>
                     {design.rationale && <p className="text-xs font-bold text-white/60 leading-relaxed">{design.rationale}</p>}
-                    <div className="flex flex-wrap gap-2">
-                      {design.skills.map(skill => (
-                        <span key={skill} className="text-[10px] font-black bg-white/10 px-3 py-1.5 rounded-full uppercase tracking-tighter">{skill}</span>
-                      ))}
-                    </div>
+                    {design.skillDetails && design.skillDetails.length > 0 ? (
+                      <div className="space-y-2">
+                        {design.skillDetails.map((skill) => (
+                          <div key={skill.id} className="bg-white/5 rounded-xl px-3 py-2">
+                            <span className="text-[10px] font-black uppercase tracking-tighter">{skill.title}</span>
+                            <p className="text-[10px] font-bold text-white/50 leading-snug mt-0.5">{skill.reason}</p>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {design.skills.map(skill => (
+                          <span key={skill} className="text-[10px] font-black bg-white/10 px-3 py-1.5 rounded-full uppercase tracking-tighter">{skill}</span>
+                        ))}
+                      </div>
+                    )}
                     <div className="space-y-2">
                       <span className="text-[10px] font-black uppercase tracking-widest text-white/40">{design.archetypes.length} شرائح</span>
                       <div className="flex flex-wrap gap-1.5">
