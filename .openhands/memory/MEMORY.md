@@ -49,6 +49,12 @@ Engine = pure TS (extract → calc → audit → render). LLM returns JSON only;
 - Raw `audit()` requires a schema-parsed spec (needs `spec.requirements`); a hand-built object throws `Cannot read properties of undefined (reading 'forEach')`. Parse with `DocumentSpecSchema` first.
 
 ## Verify commands
-- Tests: `npx vitest run` (240 passing, 19 files). Typecheck: `npm run typecheck` (root `tsc -b`). Web: `npm run build -w @monarch/web` (root `tsc -b` does NOT cover the web app).
+- Tests: `npx vitest run` (245 passing, 20 files). Typecheck: `npm run typecheck` (root `tsc -b`). Web: `npm run build -w @monarch/web` (root `tsc -b` does NOT cover the web app).
 - Live API check: `wrangler dev --port 8787 --local` from `apps/api/` (needs `.dev.vars`); a stale server keeps serving old code, so kill it first.
 - API dry-run bundle: `npx wrangler deploy --dry-run --outdir /tmp/out --config apps/api/wrangler.toml`.
+
+## Git remote
+- `origin` = `github.com/yk445kauod-coder/qoutes`. The stored URL's credential is stale and hangs on a password prompt — push with `git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/yk445kauod-coder/qoutes.git"`. Repo is a shallow clone.
+
+## Product invariants
+- The **send gate** (`decideSend` + `POST /documents/:id/send`) is the core promise: `ok` passes, `review` needs explicit `acknowledge`, `blocked` is never releasable. Keep that asymmetry — a wrong total must not be waveable.
