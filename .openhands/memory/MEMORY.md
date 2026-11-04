@@ -49,7 +49,7 @@ Engine = pure TS (extract → calc → audit → render). LLM returns JSON only;
 - Raw `audit()` requires a schema-parsed spec (needs `spec.requirements`); a hand-built object throws `Cannot read properties of undefined (reading 'forEach')`. Parse with `DocumentSpecSchema` first.
 
 ## Verify commands
-- Tests: `npx vitest run` (245 passing, 20 files). Typecheck: `npm run typecheck` (root `tsc -b`). Web: `npm run build -w @monarch/web` (root `tsc -b` does NOT cover the web app).
+- Tests: `npx vitest run` (259 passing, 21 files). Typecheck: `npm run typecheck` (root `tsc -b`). Web: `npm run build -w @monarch/web` (root `tsc -b` does NOT cover the web app).
 - Live API check: `wrangler dev --port 8787 --local` from `apps/api/` (needs `.dev.vars`); a stale server keeps serving old code, so kill it first.
 - API dry-run bundle: `npx wrangler deploy --dry-run --outdir /tmp/out --config apps/api/wrangler.toml`.
 
@@ -58,3 +58,6 @@ Engine = pure TS (extract → calc → audit → render). LLM returns JSON only;
 
 ## Product invariants
 - The **send gate** (`decideSend` + `POST /documents/:id/send`) is the core promise: `ok` passes, `review` needs explicit `acknowledge`, `blocked` is never releasable. Keep that asymmetry — a wrong total must not be waveable.
+- **Payments are InstaPay-only.** No Stripe, no card gateway. Egypt pays by push transfer to an IPA; everywhere else is "contact the team for Plus". Activation always goes through `activatePlan` (plan + expiry + notification together). Redeem codes store only a hash.
+- **Notifications:** the `notifications` row is authoritative; push (FCM) is optional and must never fail the producing action.
+- **Platform owners** are `users.is_platform_admin`, not a plan. Bootstrap is `/platform/claim`, live only while no owner exists.
