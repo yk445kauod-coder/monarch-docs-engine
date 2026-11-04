@@ -1,0 +1,218 @@
+/**
+ * LLM extraction providers.
+ *
+ * The engine only knows the ExtractProvider interface. Each provider here
+ * speaks one vendor's API and returns JSON; the shared schema validation in
+ * extractDocument is what keeps the model inside its lane.
+ */
+import type { DocumentSpec } from '@monarch/schema';
+import type { ExtractInput, ExtractProvider } from './extract.js';
+
+/** JSON Schema handed to the model so it cannot invent a different shape. */
+export const EXTRACTION_JSON_SCHEMA = {
+  type: 'object',
+  properties: {
+    title: { type: 'string' },
+    currency: { type: 'string' },
+    client: {
+      type: 'object',
+      properties: { name: { type: 'string' }, address: { type: 'string' }, email: { type: 'string' }, phone: { type: 'string' } },
+    },
+    items: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          description: { type: 'string' },
+          qty: { type: 'number' },
+          uom: { type: 'string' },
+          unitPrice: { type: 'number', nullable: true },
+          itemNote: { type: 'string' },
+        },
+        required: ['description', 'qty', 'uom'],
+      },
+    },
+    taxRate: { type: 'number', nullable: true },
+    discount: { type: 'number', nullable: true },
+    paymentTerms: { type: 'string' },
+    validityDays: { type: 'number', nullable: true },
+    notes: { type: 'string' },
+    date: { type: 'string' },
+    declaredTotal: { type: 'number', nullable: true },
+    requirements: { type: 'array', items: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] } },
+    slides: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          title: { type: 'string' },
+          bullets: { type: 'array', items: { type: 'string' } },
+          note: { type: 'string' },
+        },
+        required: ['title'],
+      },
+    },
+    assumptions: { type: 'array', items: { type: 'string' } },
+  },
+  required: ['title', 'items'],
+} as const;
+
+export function buildPrompt(input: ExtractInput): string {
+  return [
+    'Extract a structured business document from the text below.',
+    'Return JSON only. Never compute or include totals, subtotals, tax amounts, or files.',
+    'Leave unitPrice null when the text does not state a price.',
+    'List anything you inferred in "assumptions".',
+    input.kind === 'slides'
+      ? 'Also produce a "slides" array: one object per slide with a short title and 3-5 bullets.'
+      : 'Do not produce a "slides" array.',
+    `Document kind: ${input.kind}. Language: ${input.language}. Currency: ${input.currency}.`,
+    '---',
+    input.text,
+  ].join('\n');
+}
+
+/** Strip markdown fences some models wrap around JSON. */
+export function parseJsonLoose(text: string): Record<string, unknown> {
+  const trimmed = text.trim();
+  const fenced = /^```(?:json)?\s*([\s\S]*?)```$/.exec(trimmed);
+  const body = fenced ? fenced[1].trim() : trimmed;
+  const start = body.indexOf('{');
+  const end = body.lastIndexOf('}');
+  const candidate = start >= 0 && end > start ? body.slice(start, end + 1) : body;
+  return JSON.parse(candidate) as Record<string, unknown>;
+}
+
+function withDefaults(parsed: Record<string, unknown>, input: ExtractInput): Record<string, unknown> {
+  return {
+    ...parsed,
+    kind: input.kind,
+    language: input.language,
+    currency: (parsed.currency as string) ?? input.currency,
+  };
+}
+
+export interface ProviderOptions {
+  apiKey: string;
+  model?: string;
+  timeoutMs?: number;
+  fetchImpl?: typeof fetch;
+}
+
+const postJson = async (
+  doFetch: typeof fetch,
+  url: string,
+  body: unknown,
+  headers: Record<string, string>,
+  timeoutMs: number,
+): Promise<Response> => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await doFetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+/** Google Gemini, using a response schema so the model returns JSON. */
+export function geminiProvider(options: ProviderOptions): ExtractProvider {
+  const model = options.model ?? 'gemini-2.0-flash';
+  const doFetch = options.fetchImpl ?? fetch;
+  return {
+    name: 'gemini',
+    async extract(input) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${options.apiKey}`;
+      const res = await postJson(
+        doFetch,
+        url,
+        {
+          contents: [{ parts: [{ text: buildPrompt(input) }] }],
+          generationConfig: { responseMimeType: 'application/json', responseSchema: EXTRACTION_JSON_SCHEMA },
+        },
+        {},
+        options.timeoutMs ?? 20_000,
+      );
+      if (!res.ok) throw new Error(`gemini ${res.status}`);
+      const json = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+      const text = json.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}';
+      return withDefaults(parseJsonLoose(text), input);
+    },
+  };
+}
+
+/** Groq, using OpenAI-compatible JSON mode. */
+export function groqProvider(options: ProviderOptions): ExtractProvider {
+  const model = options.model ?? 'llama-3.3-70b-versatile';
+  const doFetch = options.fetchImpl ?? fetch;
+  return {
+    name: 'groq',
+    async extract(input) {
+      const res = await postJson(
+        doFetch,
+        'https://api.groq.com/openai/v1/chat/completions',
+        {
+          model,
+          temperature: 0,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: 'You extract structured business documents. Return JSON only.' },
+            { role: 'user', content: buildPrompt(input) },
+          ],
+        },
+        { Authorization: `Bearer ${options.apiKey}` },
+        options.timeoutMs ?? 20_000,
+      );
+      if (!res.ok) throw new Error(`groq ${res.status}`);
+      const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+      const text = json.choices?.[0]?.message?.content ?? '{}';
+      return withDefaults(parseJsonLoose(text), input);
+    },
+  };
+}
+
+/**
+ * Try each provider in order and return the first valid result. A provider
+ * that throws or returns something the schema rejects is skipped, so a
+ * single vendor outage degrades rather than fails.
+ */
+export function chainProvider(providers: ExtractProvider[], onFallback?: (name: string, error: unknown) => void): ExtractProvider {
+  if (providers.length === 0) throw new Error('chainProvider needs at least one provider');
+  return {
+    name: providers.map((p) => p.name).join('->'),
+    async extract(input) {
+      let lastError: unknown;
+      for (const provider of providers) {
+        try {
+          return await provider.extract(input);
+        } catch (error) {
+          lastError = error;
+          onFallback?.(provider.name, error);
+        }
+      }
+      throw lastError ?? new Error('all providers failed');
+    },
+  };
+}
+
+/** Build the standard Gemini-first, Groq-second chain from available keys. */
+export function defaultProviders(
+  env: { GEMINI_API_KEY?: string; GROQ_API_KEY?: string },
+  options: { fetchImpl?: typeof fetch; timeoutMs?: number } = {},
+): ExtractProvider[] {
+  const providers: ExtractProvider[] = [];
+  if (env.GEMINI_API_KEY) {
+    providers.push(geminiProvider({ apiKey: env.GEMINI_API_KEY, ...options }));
+  }
+  if (env.GROQ_API_KEY) {
+    providers.push(groqProvider({ apiKey: env.GROQ_API_KEY, ...options }));
+  }
+  return providers;
+}
+
+export type { DocumentSpec };

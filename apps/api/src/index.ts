@@ -1,9 +1,33 @@
 import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 import { z } from 'zod';
-import { calc, audit, extractDocument, renderQuoteDocx, ruleBasedProvider, type ExtractProvider } from '@monarch/engine';
-import { BrandKitSchema, DocumentSpecSchema, type DocumentSpec, type HistoryLine, type PriceItem } from '@monarch/schema';
+import {
+  calc,
+  audit,
+  extractDocument,
+  renderQuoteDocx,
+  renderQuotePdf,
+  ruleBasedProvider,
+  defaultProviders,
+  chainProvider,
+  fetchBrandFromWebsite,
+  mergeBrand,
+  type ExtractProvider,
+} from '@monarch/engine';
+import {
+  ALL_FONTS,
+  ARABIC_FONTS,
+  LATIN_FONTS,
+  BrandKitSchema,
+  DocumentSpecSchema,
+  googleFontsUrl,
+  type BrandKit,
+  type DocumentSpec,
+  type HistoryLine,
+  type PriceItem,
+} from '@monarch/schema';
 import { db, type Env } from './db.js';
+import { blobStore } from './storage.js';
 import {
   hashPassword,
   newSerial,
@@ -141,17 +165,70 @@ app.get('/me', async (c) => {
 
 const brandInput = z.object({
   name: z.string().min(1),
+  website: z.string().optional(),
+  logoUrl: z.string().optional(),
+  logoDarkUrl: z.string().optional(),
+  email: z.string().optional(),
+  phone: z.string().optional(),
+  address: z.string().optional(),
+  taxId: z.string().optional(),
   primaryColor: z.string().default('#0B1B3A'),
   accentColor: z.string().default('#F59E0B'),
-  fontFamily: z.string().default('Reem Kufi'),
+  inkColor: z.string().default('#111827'),
+  surfaceColor: z.string().default('#F8FAFC'),
+  arabicFont: z.string().default('ibm-plex-arabic'),
+  latinFont: z.string().default('inter'),
   templateId: z.string().default('professional'),
   isDefault: z.boolean().default(false),
 });
 
+/** Map a DB row onto the BrandKit the engine and renderers expect. */
+function toBrandKit(row: Record<string, any> | undefined): BrandKit {
+  const colors = (row?.colors ?? {}) as { primary?: string; accent?: string };
+  return BrandKitSchema.parse({
+    name: row?.name ?? 'Monarch',
+    website: row?.website ?? undefined,
+    logoUrl: row?.logo_url ?? undefined,
+    logoDarkUrl: row?.logo_dark_url ?? undefined,
+    email: row?.email ?? undefined,
+    phone: row?.phone ?? undefined,
+    address: row?.address ?? undefined,
+    taxId: row?.tax_id ?? undefined,
+    primaryColor: colors.primary ?? '#0B1B3A',
+    accentColor: colors.accent ?? '#F59E0B',
+    inkColor: row?.ink_color ?? '#111827',
+    surfaceColor: row?.surface_color ?? '#F8FAFC',
+    arabicFont: row?.arabic_font ?? 'ibm-plex-arabic',
+    latinFont: row?.latin_font ?? 'inter',
+    fontFamily: row?.arabic_font ?? 'Reem Kufi',
+    templateId: row?.template_id ?? 'professional',
+    source: row?.source === 'website' ? 'website' : 'manual',
+    fetchedAt: row?.fetched_at ? String(row.fetched_at) : undefined,
+  });
+}
+
+async function loadBrand(env: Env, orgId: string, brandId?: string): Promise<BrandKit> {
+  const sql = db(env);
+  const picked = brandId
+    ? await sql`
+        select id, name, website, logo_url, logo_dark_url, email, phone, address, tax_id,
+               colors, ink_color, surface_color, arabic_font, latin_font, template_id, source,
+               fetched_at, is_default, created_at, updated_at
+        from brands where id = ${brandId} and org_id = ${orgId} limit 1`
+    : await sql`
+        select id, name, website, logo_url, logo_dark_url, email, phone, address, tax_id,
+               colors, ink_color, surface_color, arabic_font, latin_font, template_id, source,
+               fetched_at, is_default, created_at, updated_at
+        from brands where org_id = ${orgId} order by is_default desc, created_at desc limit 1`;
+  return toBrandKit(picked[0]);
+}
+
 app.get('/brands', async (c) => {
   const rows = await db(c.env)`
-    select id, name, colors, font, template_id, is_default, created_at
-    from brands where org_id = ${c.get('orgId')} order by created_at desc`;
+    select id, name, website, logo_url, logo_dark_url, email, phone, address, tax_id,
+           colors, ink_color, surface_color, arabic_font, latin_font, template_id, source,
+           fetched_at, is_default, created_at, updated_at
+    from brands where org_id = ${c.get('orgId')} order by is_default desc, created_at desc`;
   return c.json({ brands: rows });
 });
 
@@ -159,12 +236,135 @@ app.post('/brands', async (c) => {
   const body = brandInput.safeParse(await c.req.json().catch(() => ({})));
   if (!body.success) return c.json({ error: 'invalid_input', details: body.error.issues }, 400);
   const b = body.data;
+  const sql = db(c.env);
+  const orgId = c.get('orgId');
+  if (b.isDefault) await sql`update brands set is_default = false where org_id = ${orgId}`;
   const colors = JSON.stringify({ primary: b.primaryColor, accent: b.accentColor });
-  const [row] = await db(c.env)`
-    insert into brands (org_id, name, colors, font, template_id, is_default)
-    values (${c.get('orgId')}, ${b.name}, ${colors}::jsonb, ${b.fontFamily}, ${b.templateId}, ${b.isDefault})
-    returning id, name, colors, font, template_id, is_default`;
+  const [row] = await sql`
+    insert into brands (
+      org_id, name, website, logo_url, logo_dark_url, email, phone, address, tax_id,
+      colors, ink_color, surface_color, arabic_font, latin_font, template_id, source, is_default
+    ) values (
+      ${orgId}, ${b.name}, ${b.website ?? null}, ${b.logoUrl ?? null}, ${b.logoDarkUrl ?? null},
+      ${b.email ?? null}, ${b.phone ?? null}, ${b.address ?? null}, ${b.taxId ?? null},
+      ${colors}::jsonb, ${b.inkColor}, ${b.surfaceColor}, ${b.arabicFont}, ${b.latinFont},
+      ${b.templateId}, 'manual', ${b.isDefault}
+    )
+    returning id, name, website, colors, arabic_font, latin_font, template_id, is_default`;
   return c.json({ brand: row }, 201);
+});
+
+/**
+ * Fetch a brand kit from the business website. Never overwrites values the
+ * user set by hand — the merge only fills gaps.
+ */
+app.post('/brands/fetch', async (c) => {
+  const body = z
+    .object({ website: z.string().min(1), brandId: z.string().uuid().optional(), apply: z.boolean().default(false) })
+    .safeParse(await c.req.json().catch(() => ({})));
+  if (!body.success) return c.json({ error: 'invalid_input' }, 400);
+
+  const result = await fetchBrandFromWebsite(body.data.website);
+
+  if (!body.data.apply) return c.json(result);
+
+  const sql = db(c.env);
+  const orgId = c.get('orgId');
+  const existingRows = body.data.brandId
+    ? await sql`select id, name, website, colors, arabic_font, latin_font from brands
+                where id = ${body.data.brandId} and org_id = ${orgId} limit 1`
+    : await sql`select id, name, website, colors, arabic_font, latin_font from brands
+                where org_id = ${orgId} order by is_default desc, created_at desc limit 1`;
+  const existing = existingRows[0];
+
+  if (!existing) {
+    const colors = JSON.stringify({
+      primary: result.brand.primaryColor ?? '#0B1B3A',
+      accent: result.brand.accentColor ?? '#F59E0B',
+    });
+    const [created] = await sql`
+      insert into brands (org_id, name, website, logo_url, colors, source, fetched_at, is_default)
+      values (
+        ${orgId}, ${result.brand.name ?? 'Monarch'}, ${result.brand.website ?? body.data.website},
+        ${result.brand.logoUrl ?? null}, ${colors}::jsonb, 'website', now(), true
+      )
+      returning id, name, website, logo_url, colors, source, fetched_at, is_default`;
+    return c.json({ ...result, brand: created, applied: true }, 201);
+  }
+
+  const existingColors = (existing.colors ?? {}) as { primary?: string; accent?: string };
+  const merged = mergeBrand(
+    { name: existing.name as string, website: (existing.website as string) ?? undefined, ...existingColors },
+    result.brand,
+  );
+  const colors = JSON.stringify({
+    primary: merged.primaryColor ?? existingColors.primary ?? '#0B1B3A',
+    accent: merged.accentColor ?? existingColors.accent ?? '#F59E0B',
+  });
+  const [updated] = await sql`
+    update brands set
+      name = coalesce(nullif(${merged.name ?? ''}, ''), name),
+      website = coalesce(website, ${merged.website ?? null}),
+      logo_url = coalesce(logo_url, ${merged.logoUrl ?? null}),
+      colors = ${colors}::jsonb,
+      source = 'website',
+      fetched_at = now(),
+      updated_at = now()
+    where id = ${existing.id} and org_id = ${orgId}
+    returning id, name, website, logo_url, colors, source, fetched_at, is_default`;
+  return c.json({ ...result, brand: updated, applied: true });
+});
+
+app.put('/brands/:id', async (c) => {
+  const body = brandInput.partial().safeParse(await c.req.json().catch(() => ({})));
+  if (!body.success) return c.json({ error: 'invalid_input' }, 400);
+  const b = body.data;
+  const sql = db(c.env);
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+
+  const current = await sql`select colors from brands where id = ${id} and org_id = ${orgId} limit 1`;
+  if (!current[0]) return c.json({ error: 'not_found' }, 404);
+  const currentColors = (current[0].colors ?? {}) as { primary?: string; accent?: string };
+
+  if (b.isDefault) await sql`update brands set is_default = false where org_id = ${orgId}`;
+
+  const colors = b.primaryColor || b.accentColor
+    ? JSON.stringify({
+        primary: b.primaryColor ?? currentColors.primary ?? '#0B1B3A',
+        accent: b.accentColor ?? currentColors.accent ?? '#F59E0B',
+      })
+    : null;
+
+  const [row] = await sql`
+    update brands set
+      name = coalesce(${b.name ?? null}, name),
+      website = coalesce(${b.website ?? null}, website),
+      logo_url = coalesce(${b.logoUrl ?? null}, logo_url),
+      logo_dark_url = coalesce(${b.logoDarkUrl ?? null}, logo_dark_url),
+      email = coalesce(${b.email ?? null}, email),
+      phone = coalesce(${b.phone ?? null}, phone),
+      address = coalesce(${b.address ?? null}, address),
+      tax_id = coalesce(${b.taxId ?? null}, tax_id),
+      colors = coalesce(${colors}::jsonb, colors),
+      ink_color = coalesce(${b.inkColor ?? null}, ink_color),
+      surface_color = coalesce(${b.surfaceColor ?? null}, surface_color),
+      arabic_font = coalesce(${b.arabicFont ?? null}, arabic_font),
+      latin_font = coalesce(${b.latinFont ?? null}, latin_font),
+      template_id = coalesce(${b.templateId ?? null}, template_id),
+      is_default = coalesce(${b.isDefault ?? null}, is_default),
+      updated_at = now()
+    where id = ${id} and org_id = ${orgId}
+    returning id, name, website, logo_url, colors, arabic_font, latin_font, template_id, is_default`;
+  return c.json({ brand: row });
+});
+
+// ----------------------------------------------------------------- fonts
+
+app.get('/fonts', (c) => {
+  const script = c.req.query('script');
+  const fonts = script === 'arabic' ? ARABIC_FONTS : script === 'latin' ? LATIN_FONTS : ALL_FONTS;
+  return c.json({ fonts, stylesheetUrl: googleFontsUrl(fonts.map((f) => f.id)) });
 });
 
 // --------------------------------------------------------------- clients
@@ -272,7 +472,7 @@ async function auditContext(env: Env, orgId: string) {
 }
 
 const extractSchema = z.object({
-  kind: z.enum(['quote', 'slides', 'sheet']).default('quote'),
+  kind: z.enum(['quote', 'invoice', 'slides', 'sheet']).default('quote'),
   language: z.enum(['ar', 'en']).default('ar'),
   currency: z.string().default('EGP'),
   text: z.string().default(''),
@@ -283,7 +483,7 @@ app.post('/documents/extract', async (c) => {
   if (!body.success) return c.json({ error: 'invalid_input' }, 400);
   const sql = db(c.env);
 
-  const provider = geminiProvider(c.env) ?? ruleBasedProvider;
+  const provider = extractionProvider(c.env);
   const spec = await extractDocument(body.data, provider);
   const computed = calc(spec);
   const { priceList, history } = await auditContext(c.env, c.get('orgId'));
@@ -349,9 +549,17 @@ app.get('/documents/:id', async (c) => {
 });
 
 const renderSchema = z.object({
-  formats: z.array(z.enum(['docx'])).default(['docx']),
+  formats: z.array(z.enum(['docx', 'pdf'])).default(['docx']),
   brandId: z.string().uuid().optional(),
+  /** When true, store the rendered files instead of returning them. */
+  persist: z.boolean().default(false),
+  language: z.enum(['ar', 'en']).optional(),
 });
+
+const CONTENT_TYPES = {
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  pdf: 'application/pdf',
+} as const;
 
 app.post('/documents/:id/render', async (c) => {
   const body = renderSchema.safeParse(await c.req.json().catch(() => ({})));
@@ -365,118 +573,84 @@ app.post('/documents/:id/render', async (c) => {
   const doc = rows[0];
   if (!doc) return c.json({ error: 'not_found' }, 404);
 
-  const brandRows = body.data.brandId
-    ? await sql`select name, colors, font, template_id from brands where id = ${body.data.brandId} and org_id = ${orgId} limit 1`
-    : await sql`select name, colors, font, template_id from brands where org_id = ${orgId} order by is_default desc, created_at desc limit 1`;
-  const brandRow = brandRows[0];
-  const colors = (brandRow?.colors ?? {}) as { primary?: string; accent?: string };
-  const brand = BrandKitSchema.parse({
-    name: (brandRow?.name as string) ?? 'Monarch',
-    primaryColor: colors.primary ?? '#0B1B3A',
-    accentColor: colors.accent ?? '#F59E0B',
-    fontFamily: (brandRow?.font as string) ?? 'Reem Kufi',
-    templateId: (brandRow?.template_id as string) ?? 'professional',
-  });
+  const brand = await loadBrand(c.env, orgId, body.data.brandId);
+  const spec: DocumentSpec & { serial?: string } = {
+    ...(doc.spec as DocumentSpec),
+    serial: (doc.serial as string) ?? undefined,
+    language: body.data.language ?? (doc.spec as DocumentSpec).language,
+  };
+  const computed = doc.computed as never;
 
-  const spec = { ...(doc.spec as DocumentSpec), serial: (doc.serial as string) ?? undefined };
-  const bytes = await renderQuoteDocx(spec, doc.computed as never, brand);
-
-  const key = `orgs/${orgId}/documents/${doc.id}/${doc.serial ?? 'doc'}.docx`;
-  if (c.env.R2) {
-    await c.env.R2.put(key, bytes, {
-      httpMetadata: {
-        contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      },
-    });
-    await sql`
-      insert into document_files (document_id, r2_key, format, bytes)
-      values (${doc.id}, ${key}, 'docx', ${bytes.length})`;
+  const store = blobStore(c.env);
+  const rendered: Record<string, Uint8Array> = {};
+  for (const format of body.data.formats) {
+    rendered[format] =
+      format === 'pdf'
+        ? await renderQuotePdf(spec, computed, brand, { direction: spec.language === 'en' ? 'ltr' : 'rtl' })
+        : await renderQuoteDocx(spec, computed, brand);
   }
 
-  return new Response(bytes, {
-    headers: {
-      'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'Content-Disposition': `attachment; filename="${doc.serial ?? 'document'}.docx"`,
-      'X-Monarch-R2-Key': key,
-    },
+  const baseName = doc.serial ?? 'document';
+  const files: { format: string; key: string; bytes: number; storageKind: string }[] = [];
+  for (const [format, bytes] of Object.entries(rendered)) {
+    const key = `orgs/${orgId}/documents/${doc.id}/${baseName}.${format}`;
+    await store.put(key, bytes, CONTENT_TYPES[format as keyof typeof CONTENT_TYPES]);
+    await sql`
+      insert into document_files (document_id, r2_key, storage_kind, format, bytes)
+      values (${doc.id}, ${key}, ${store.kind}, ${format}, ${bytes.length})`;
+    files.push({ format, key, bytes: bytes.length, storageKind: store.kind });
+  }
+
+  // A single format returns the file itself; several return a manifest with links.
+  if (body.data.formats.length === 1 && !body.data.persist) {
+    const format = body.data.formats[0];
+    return new Response(rendered[format], {
+      headers: {
+        'Content-Type': CONTENT_TYPES[format],
+        'Content-Disposition': `attachment; filename="${baseName}.${format}"`,
+        'X-Monarch-Storage': store.kind,
+      },
+    });
+  }
+
+  return c.json({ files, storageKind: store.kind, brand: brand.name });
+});
+
+app.get('/documents/:id/files', async (c) => {
+  const sql = db(c.env);
+  const orgId = c.get('orgId');
+  const rows = await sql`
+    select f.id, f.r2_key, f.format, f.bytes, f.created_at
+    from document_files f join documents d on d.id = f.document_id
+    where f.document_id = ${c.req.param('id')} and d.org_id = ${orgId}
+    order by f.created_at desc`;
+  return c.json({ files: rows });
+});
+
+/** Download a previously rendered file by storage key. */
+app.get('/files', async (c) => {
+  const key = c.req.query('key');
+  if (!key) return c.json({ error: 'missing_key' }, 400);
+  const orgId = c.get('orgId');
+  // The key is namespaced by org, so this doubles as the authorisation check.
+  if (!key.startsWith(`orgs/${orgId}/`)) return c.json({ error: 'not_found' }, 404);
+  const blob = await blobStore(c.env).get(key);
+  if (!blob) return c.json({ error: 'not_found' }, 404);
+  return new Response(blob.data, {
+    headers: { 'Content-Type': blob.contentType, 'Content-Disposition': `attachment; filename="${key.split('/').pop()}"` },
   });
 });
 
-// ------------------------------------------------------- gemini provider
-
-const GEMINI_SCHEMA = {
-  type: 'object',
-  properties: {
-    title: { type: 'string' },
-    currency: { type: 'string' },
-    client: { type: 'object', properties: { name: { type: 'string' }, address: { type: 'string' } } },
-    items: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          description: { type: 'string' },
-          qty: { type: 'number' },
-          uom: { type: 'string' },
-          unitPrice: { type: 'number', nullable: true },
-        },
-        required: ['description', 'qty', 'uom'],
-      },
-    },
-    taxRate: { type: 'number', nullable: true },
-    discount: { type: 'number', nullable: true },
-    paymentTerms: { type: 'string' },
-    validityDays: { type: 'number', nullable: true },
-    notes: { type: 'string' },
-    requirements: { type: 'array', items: { type: 'object', properties: { text: { type: 'string' } } } },
-  },
-  required: ['title', 'items'],
-} as const;
+// ------------------------------------------------------- extract provider
 
 /**
- * Gemini-backed extraction. Returns JSON only — the prompt forbids totals,
- * and the caller re-validates and strips anything extra.
+ * Gemini first, Groq as fallback, rule-based as the last resort. The chain
+ * skips a provider that errors, so one vendor outage degrades gracefully.
  */
-function geminiProvider(env: Env): ExtractProvider | null {
-  const apiKey = env.GEMINI_API_KEY;
-  if (!apiKey) return null;
-  return {
-    name: 'gemini',
-    async extract(input) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
-      const prompt = [
-        'Extract a structured business document from the text below.',
-        'Return JSON only. Never compute or include totals, subtotals, tax amounts, or files.',
-        'Leave unitPrice null when the text does not state a price.',
-        `Document kind: ${input.kind}. Language: ${input.language}. Currency: ${input.currency}.`,
-        '---',
-        input.text,
-      ].join('\n');
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            responseSchema: GEMINI_SCHEMA,
-          },
-        }),
-      });
-      if (!res.ok) throw new Error(`gemini ${res.status}`);
-      const json = (await res.json()) as {
-        candidates?: { content?: { parts?: { text?: string }[] } }[];
-      };
-      const text = json.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}';
-      const parsed = JSON.parse(text) as Record<string, unknown>;
-      return {
-        ...parsed,
-        kind: input.kind,
-        language: input.language,
-        currency: (parsed.currency as string) ?? input.currency,
-      };
-    },
-  };
+function extractionProvider(env: Env): ExtractProvider {
+  const providers = defaultProviders(env);
+  if (providers.length === 0) return ruleBasedProvider;
+  return chainProvider([...providers, ruleBasedProvider]);
 }
 
 export default app;
