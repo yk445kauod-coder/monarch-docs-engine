@@ -16,7 +16,7 @@ import {
   type DeckPlan,
   type DocumentSpec,
   type BrandKit,
-  type PlannedSlide,
+  type PlannedSlideInput as PlannedSlide,
   type ThemePlan,
   type LayoutArchetype,
 } from '@monarch/schema';
@@ -153,7 +153,7 @@ const postJson = async (
 function parseJsonLoose(text: string): Record<string, unknown> {
   const trimmed = text.trim();
   const fenced = /^```(?:json)?\s*([\s\S]*?)```$/.exec(trimmed);
-  const body = fenced ? fenced[1].trim() : trimmed;
+  const body = fenced?.[1]?.trim() ?? trimmed;
   const start = body.indexOf('{');
   const end = body.lastIndexOf('}');
   const candidate = start >= 0 && end > start ? body.slice(start, end + 1) : body;
@@ -347,8 +347,8 @@ export interface PlanOptions {
   onFallback?: (error: unknown) => void;
 }
 
-/** Where a plan came from: the model, or the deterministic fallback. */
-export type PlanSource = 'ai' | 'rules';
+/** Where a plan came from: the model, the deterministic fallback, or storage. */
+export type PlanSource = 'ai' | 'rules' | 'stored';
 
 export interface PlanResult {
   plan: DeckPlan;

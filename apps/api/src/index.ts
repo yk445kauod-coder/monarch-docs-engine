@@ -31,11 +31,12 @@ import {
   googleFontsUrl,
   type BrandKit,
   type DeckDesign,
+  type DeckPlan,
   type DocumentSpec,
   type HistoryLine,
   type PriceItem,
 } from '@monarch/schema';
-import { db, type Env } from './db.js';
+import { db, type Env, type Sql } from './db.js';
 import { blobStore } from './storage.js';
 import {
   hashPassword,
@@ -566,6 +567,8 @@ const renderSchema = z.object({
   language: z.enum(['ar', 'en']).optional(),
   /** Return the HTML deck inline instead of as a download. */
   inline: z.boolean().default(false),
+  /** A previously approved plan, reused verbatim instead of re-planning. */
+  plan: z.unknown().optional(),
 });
 
 const CONTENT_TYPES = {
@@ -606,6 +609,63 @@ async function resolveDesign(
     onFallback: (error) => console.warn('design:fallback', String((error as Error)?.message ?? error).slice(0, 300)),
   });
   return { plan, design: composeDesign(plan, { rtl }), source };
+}
+
+/**
+ * Fingerprint of everything a plan is derived from. A stored plan is only
+ * reused while this still matches, so editing the document or the brand
+ * re-plans it instead of rendering a stale design.
+ */
+async function planFingerprint(
+  spec: DocumentSpec & { serial?: string },
+  brand: BrandKit,
+): Promise<string> {
+  const stable = JSON.stringify({ spec, brand });
+  return sha256Hex(stable);
+}
+
+/**
+ * Resolve the plan for a stored document, persisting an approved plan so that
+ * re-rendering does not call the model again.
+ *
+ * Order of preference: an explicit plan from the caller, then the stored plan
+ * if the document has not changed since it was approved, then a fresh plan.
+ */
+async function resolveDocumentDesign(
+  env: Env,
+  sql: Sql,
+  docId: string,
+  spec: DocumentSpec & { serial?: string },
+  brand: BrandKit,
+  providedPlan: unknown,
+  stored: { plan?: unknown; fingerprint?: string | null },
+) {
+  if (providedPlan) {
+    const resolved = await resolveDesign(env, spec, brand, providedPlan);
+    await persistPlan(sql, docId, resolved.plan, await planFingerprint(spec, brand));
+    return resolved;
+  }
+  const fingerprint = await planFingerprint(spec, brand);
+  if (stored.plan && stored.fingerprint === fingerprint) {
+    const parsed = DeckPlanSchema.safeParse(stored.plan);
+    if (parsed.success) {
+      return {
+        plan: parsed.data,
+        design: composeDesign(parsed.data, { rtl: spec.language !== 'en' }),
+        source: 'stored' as const,
+      };
+    }
+  }
+  const resolved = await resolveDesign(env, spec, brand);
+  await persistPlan(sql, docId, resolved.plan, fingerprint);
+  return resolved;
+}
+
+async function persistPlan(sql: Sql, docId: string, plan: DeckPlan, fingerprint: string) {
+  await sql`
+    update documents set design_plan = ${JSON.stringify(plan)}::jsonb,
+                        plan_fingerprint = ${fingerprint}
+    where id = ${docId}`;
 }
 
 function renderOne(
@@ -682,7 +742,7 @@ app.post('/documents/:id/design', async (c) => {
   const sql = db(c.env);
   const orgId = c.get('orgId');
   const rows = await sql`
-    select id, kind, serial, spec from documents
+    select id, kind, serial, spec, design_plan, plan_fingerprint from documents
     where id = ${c.req.param('id')} and org_id = ${orgId} limit 1`;
   const doc = rows[0];
   if (!doc) return c.json({ error: 'not_found' }, 404);
@@ -692,7 +752,15 @@ app.post('/documents/:id/design', async (c) => {
     ...(doc.spec as DocumentSpec),
     serial: (doc.serial as string) ?? undefined,
   };
-  const { plan, design, source } = await resolveDesign(c.env, spec, brand, body.data.plan);
+  const { plan, design, source } = await resolveDocumentDesign(
+    c.env,
+    sql,
+    doc.id as string,
+    spec,
+    brand,
+    body.data.plan,
+    { plan: doc.design_plan, fingerprint: doc.plan_fingerprint as string | null },
+  );
   return c.json({
     plan,
     source,
@@ -711,7 +779,7 @@ app.post('/documents/:id/render', async (c) => {
   const orgId = c.get('orgId');
 
   const rows = await sql`
-    select id, kind, serial, status, spec, computed from documents
+    select id, kind, serial, status, spec, computed, design_plan, plan_fingerprint from documents
     where id = ${c.req.param('id')} and org_id = ${orgId} limit 1`;
   const doc = rows[0];
   if (!doc) return c.json({ error: 'not_found' }, 404);
@@ -724,9 +792,15 @@ app.post('/documents/:id/render', async (c) => {
   };
   const computed = doc.computed as never;
 
-  // The design is only needed for the plan-driven formats.
+  // The design is only needed for the plan-driven formats. A stored plan is
+  // reused so re-rendering does not call the model again.
   const needsDesign = body.data.formats.some((f) => DESIGN_FORMATS.includes(f));
-  const resolved = needsDesign ? await resolveDesign(c.env, spec, brand, body.data.plan) : null;
+  const resolved = needsDesign
+    ? await resolveDocumentDesign(c.env, sql, doc.id as string, spec, brand, body.data.plan, {
+        plan: doc.design_plan,
+        fingerprint: doc.plan_fingerprint as string | null,
+      })
+    : null;
   const plan = resolved?.plan;
   const design: DeckDesign =
     resolved?.design ??
@@ -758,6 +832,7 @@ app.post('/documents/:id/render', async (c) => {
   // A single format returns the file itself; several return a manifest with links.
   if (body.data.formats.length === 1 && !body.data.persist) {
     const format = body.data.formats[0];
+    if (!format) return c.json({ error: 'invalid_input' }, 400);
     const inline = body.data.inline && format === 'html';
     const headers: Record<string, string> = {
       'Content-Type': CONTENT_TYPES[format],

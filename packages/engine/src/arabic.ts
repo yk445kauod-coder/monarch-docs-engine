@@ -88,7 +88,7 @@ export function shapeArabic(input: string): string {
 
   const prevLetter = (i: number): number | null => {
     for (let j = i - 1; j >= 0; j--) {
-      const cp = chars[j].codePointAt(0)!;
+      const cp = chars[j]!.codePointAt(0)!;
       if (isDiacritic(cp)) continue;
       return cp;
     }
@@ -96,7 +96,7 @@ export function shapeArabic(input: string): string {
   };
   const nextLetter = (i: number): number | null => {
     for (let j = i + 1; j < chars.length; j++) {
-      const cp = chars[j].codePointAt(0)!;
+      const cp = chars[j]!.codePointAt(0)!;
       if (isDiacritic(cp)) continue;
       return cp;
     }
@@ -104,7 +104,7 @@ export function shapeArabic(input: string): string {
   };
 
   for (let i = 0; i < chars.length; i++) {
-    const cp = chars[i].codePointAt(0)!;
+    const cp = chars[i]!.codePointAt(0)!;
 
     if (cp === LAM) {
       const next = nextLetter(i);
@@ -115,14 +115,14 @@ export function shapeArabic(input: string): string {
         out.push(String.fromCodePoint(connect ? lig[1] : lig[0]));
         // Skip the alef (and any diacritics attached to it).
         i++;
-        while (i + 1 < chars.length && isDiacritic(chars[i + 1].codePointAt(0)!)) i++;
+        while (i + 1 < chars.length && isDiacritic(chars[i + 1]!.codePointAt(0)!)) i++;
         continue;
       }
     }
 
     const f = forms(cp);
     if (!f) {
-      out.push(chars[i]);
+      out.push(chars[i]!);
       continue;
     }
 
@@ -190,13 +190,13 @@ export function toVisualOrder(text: string): string {
 
   // Give each neutral run a direction from the nearest non-neutral neighbour.
   for (let i = 0; i < runs.length; i++) {
-    if (!runs[i].neutral) continue;
+    if (!runs[i]!.neutral) continue;
     let before: Run | undefined;
-    for (let j = i - 1; j >= 0; j--) if (!runs[j].neutral) { before = runs[j]; break; }
+    for (let j = i - 1; j >= 0; j--) if (!runs[j]!.neutral) { before = runs[j]; break; }
     let after: Run | undefined;
-    for (let j = i + 1; j < runs.length; j++) if (!runs[j].neutral) { after = runs[j]; break; }
+    for (let j = i + 1; j < runs.length; j++) if (!runs[j]!.neutral) { after = runs[j]; break; }
     const rtl = (before ?? after)?.rtl ?? true;
-    runs[i].rtl = rtl;
+    runs[i]!.rtl = rtl;
   }
 
   const reversed = [...runs].reverse();

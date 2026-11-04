@@ -8,7 +8,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "dev:api": "npm -w @monarch/api run dev",
-    "dev:web": "npm -w @monarch/web run dev"
+    "dev:web": "npm -w @monarch/web run dev",
+    "typecheck": "tsc -b --force"
   },
   "devDependencies": {
     "typescript": "~5.8.2",

@@ -83,6 +83,7 @@ export function renderDeckHtml(design: DeckDesign, brand: BrandKit, options: Dec
 
   const slideHtml = (index: number): string => {
     const slide = design.slides[index];
+    if (!slide) return '';
     const bg = slide.backgroundEnd
       ? `linear-gradient(135deg, var(--${slide.background}), var(--${slide.backgroundEnd}))`
       : `var(--${slide.background})`;

@@ -33,6 +33,7 @@ const EMPTY_SPEC = (input: ExtractInput): DocumentSpec => ({
   items: [],
   requirements: [],
   assumptions: [],
+  slides: [],
 });
 
 /**
@@ -69,6 +70,7 @@ export async function extractDocument(
     items: d.items,
     requirements: d.requirements,
     assumptions: d.assumptions,
+    slides: d.slides,
     ...(d.taxRate === undefined ? {} : { taxRate: d.taxRate }),
     ...(d.discount === undefined ? {} : { discount: d.discount }),
     ...(d.paymentTerms === undefined ? {} : { paymentTerms: d.paymentTerms }),

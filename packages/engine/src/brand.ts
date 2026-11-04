@@ -49,13 +49,13 @@ function normalizeHex(value: string): string | null {
   const named = NAMED_COLORS[v];
   if (named) return named;
   const short = /^#([0-9a-f]{3})$/.exec(v);
-  if (short) return `#${short[1].split('').map((c) => c + c).join('')}`;
+  if (short) return `#${(short[1] ?? '').split('').map((c) => c + c).join('')}`;
   const full = /^#([0-9a-f]{6})$/.exec(v);
   if (full) return v;
   const rgb = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(v);
   if (rgb) {
     const to = (n: string) => Math.min(255, parseInt(n, 10)).toString(16).padStart(2, '0');
-    return `#${to(rgb[1])}${to(rgb[2])}${to(rgb[3])}`;
+    return `#${to(rgb[1] ?? '0')}${to(rgb[2] ?? '0')}${to(rgb[3] ?? '0')}`;
   }
   return null;
 }
@@ -91,7 +91,7 @@ function extractFontFamilies(css: string): string[] {
   const re = /font-family\s*:\s*([^;}]+)/gi;
   let m: RegExpExecArray | null;
   while ((m = re.exec(css)) !== null) {
-    for (const raw of m[1].split(',')) {
+    for (const raw of (m[1] ?? '').split(',')) {
       const name = raw.trim().replace(/^['"]|['"]$/g, '');
       if (!name || GENERIC_FONT_WORDS.test(name)) continue;
       found.push(name);
@@ -127,7 +127,7 @@ export function extractBrandFromHtml(html: string, baseUrl: string): BrandFetchR
   const rawTitle = (ogSite?.[1] ?? appName?.[1] ?? titleTag?.[1] ?? '').trim();
   const title = rawTitle
     .split(/[|\-–—·•]/)[0]
-    .trim()
+    ?.trim()
     .slice(0, 80);
 
   // ---- Logo ----
@@ -185,16 +185,16 @@ export function extractBrandFromHtml(html: string, baseUrl: string): BrandFetchR
   };
 
   for (const block of head.matchAll(/\{([^{}]*)\}/g)) {
-    for (const declaration of block[1].split(';')) scoreDeclaration(declaration);
+    for (const declaration of (block[1] ?? '').split(';')) scoreDeclaration(declaration);
   }
   // Inline styles carry the same weight as a background declaration.
   for (const m of head.matchAll(/style=["']([^"']+)["']/gi)) {
-    for (const declaration of m[1].split(';')) scoreDeclaration(declaration);
+    for (const declaration of (m[1] ?? '').split(';')) scoreDeclaration(declaration);
   }
 
   // The theme-color meta tag is a strong, deliberate signal.
   const themeColor = /<meta[^>]+name=["']theme-color["'][^>]+content=["']([^"']+)["']/i.exec(head);
-  const themeHex = themeColor ? normalizeHex(themeColor[1]) : null;
+  const themeHex = themeColor ? normalizeHex(themeColor[1] ?? '') : null;
   if (themeHex) bump(themeHex, 8);
 
   const colors = [...colorScore.entries()]

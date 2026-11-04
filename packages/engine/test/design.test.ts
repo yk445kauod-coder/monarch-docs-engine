@@ -157,6 +157,15 @@ describe('planDeck', () => {
     expect(plan.slides[1].layout).toBe('stats');
   });
 
+  it('round-trips a plan through JSON so a stored plan re-renders identically', async () => {
+    // Plan persistence stores the plan as JSON and re-parses it later. If the
+    // plan did not survive that round-trip unchanged, a re-render would differ
+    // from what the human approved.
+    const original = await planDeck(spec(), brand);
+    const revived = DeckPlanSchema.parse(JSON.parse(JSON.stringify(original)));
+    expect(revived).toEqual(original);
+  });
+
   it('chains providers and uses the first that works', async () => {
     const chain = chainDesignProvider([
       { name: 'a', plan: async () => { throw new Error('x'); } },

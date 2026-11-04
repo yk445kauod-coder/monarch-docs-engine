@@ -81,7 +81,7 @@ export function buildPrompt(input: ExtractInput): string {
 export function parseJsonLoose(text: string): Record<string, unknown> {
   const trimmed = text.trim();
   const fenced = /^```(?:json)?\s*([\s\S]*?)```$/.exec(trimmed);
-  const body = fenced ? fenced[1].trim() : trimmed;
+  const body = fenced?.[1]?.trim() ?? trimmed;
   const start = body.indexOf('{');
   const end = body.lastIndexOf('}');
   const candidate = start >= 0 && end > start ? body.slice(start, end + 1) : body;

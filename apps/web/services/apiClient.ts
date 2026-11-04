@@ -89,7 +89,7 @@ export interface DesignPlan {
 
 export interface DesignPlanResponse {
   plan: DesignPlan;
-  source: 'ai' | 'rules';
+  source: 'ai' | 'rules' | 'stored';
   direction: string;
   rationale: string;
   skills: string[];

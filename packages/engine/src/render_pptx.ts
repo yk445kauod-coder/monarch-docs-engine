@@ -26,8 +26,8 @@ const xmlEscape = (s: string): string =>
 
 const srgb = (hex: string): string => hex.replace('#', '').toUpperCase();
 
-const latinFace = (brand: BrandKit) => fontStack(brand.latinFont, 'latin').split(',')[0].trim();
-const arabicFace = (brand: BrandKit) => fontStack(brand.arabicFont, 'arabic').split(',')[0].trim();
+const latinFace = (brand: BrandKit) => fontStack(brand.latinFont, 'latin').split(',')[0]?.trim() ?? '';
+const arabicFace = (brand: BrandKit) => fontStack(brand.arabicFont, 'arabic').split(',')[0]?.trim() ?? '';
 
 /** Resolve a colour role against the brand kit and the plan's theme tokens. */
 function resolve(role: ColorRole, brand: BrandKit, design: DeckDesign): string {

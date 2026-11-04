@@ -1,7 +1,6 @@
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import type { BrandKit, ComputedDoc, DocumentSpec } from '@monarch/schema';
-import type { ComputedQuote } from './calc.js';
 import { shapeForPdf, estimateWidth } from './arabic.js';
 import { fontPair } from './fonts.js';
 
@@ -24,7 +23,7 @@ const THEMES: Record<string, PdfTheme> = {
 const hexToRgb = (hex: string, fallback: [number, number, number]): [number, number, number] => {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) return fallback;
-  const n = parseInt(m[1], 16);
+  const n = parseInt(m[1] ?? '', 16);
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 };
 
@@ -131,7 +130,7 @@ export async function renderQuotePdf(
 ): Promise<Uint8Array> {
   const rtl = (options.direction ?? 'rtl') === 'rtl';
   const labels = { ...DEFAULT_LABELS, ...(options.labels ?? {}) };
-  const base = THEMES[brand.templateId ?? 'professional'] ?? THEMES.professional;
+  const base = THEMES[brand.templateId ?? 'professional'] ?? THEMES.professional!;
   const theme: PdfTheme = {
     ...base,
     accent: hexToRgb(brand.primaryColor ?? '', base.accent),
@@ -174,7 +173,7 @@ export async function renderQuotePdf(
   const contact = [brand.email, brand.phone, brand.website].filter(Boolean).join('  ·  ');
   if (contact) drawText(ctx, contact, MARGIN, PAGE_H - 66, 8.5, { color: [0.9, 0.92, 0.97] });
   const docLabel = labels[spec.kind] ?? labels.bill;
-  drawText(ctx, docLabel, PAGE_W - MARGIN - 220, PAGE_H - 44, 18, { bold: true, color: [1, 1, 1], align: 'right', width: 220 });
+  drawText(ctx, docLabel ?? '', PAGE_W - MARGIN - 220, PAGE_H - 44, 18, { bold: true, color: [1, 1, 1], align: 'right', width: 220 });
   const serial = spec.serial ? `${labels.serial} ${spec.serial}` : '';
   if (serial) drawText(ctx, serial, PAGE_W - MARGIN - 220, PAGE_H - 66, 8.5, { color: [0.9, 0.92, 0.97], align: 'right', width: 220 });
 
@@ -182,7 +181,7 @@ export async function renderQuotePdf(
 
   // ---- Client + meta ----
   const metaTop = ctx.y;
-  drawText(ctx, labels.billTo, MARGIN, metaTop, 8, { bold: true, color: theme.muted });
+  drawText(ctx, labels.billTo ?? '', MARGIN, metaTop, 8, { bold: true, color: theme.muted });
   drawText(ctx, spec.client?.name ?? '', MARGIN, metaTop - 16, 12, { bold: true });
   if (spec.client?.address) drawText(ctx, spec.client.address, MARGIN, metaTop - 32, 9, { color: theme.muted });
 
@@ -191,10 +190,10 @@ export async function renderQuotePdf(
     drawText(ctx, label, metaX, metaTop - dy, 8, { color: theme.muted, align: 'right', width: 200 });
     drawText(ctx, value, metaX, metaTop - dy - 13, 10, { bold: true, align: 'right', width: 200 });
   };
-  if (spec.date) metaRight(labels.date, spec.date, 0);
+  if (spec.date) metaRight(labels.date ?? '', spec.date, 0);
   if (spec.validityDays) {
     const valid = new Date(new Date(spec.date || Date.now()).getTime() + spec.validityDays * 86400000);
-    metaRight(labels.validUntil, valid.toISOString().slice(0, 10), 34);
+    metaRight(labels.validUntil ?? '', valid.toISOString().slice(0, 10), 34);
   }
 
   ctx.y = metaTop - 70;
@@ -224,7 +223,7 @@ export async function renderQuotePdf(
 
   const colX = (index: number): number => {
     let x = MARGIN;
-    for (let i = 0; i < index; i++) x += cols[i].w;
+    for (let i = 0; i < index; i++) x += cols[i]!.w;
     return x;
   };
 
@@ -250,8 +249,9 @@ export async function renderQuotePdf(
     }
   };
 
+  const uoms = spec.items.map((item) => item.uom);
   computed.lines.forEach((line, index) => {
-    const descLines = wrap(line.description, regular, 9.5, cols[0].w - 12);
+    const descLines = wrap(line.description, regular, 9.5, cols[0]!.w - 12);
     const rowH = Math.max(20, descLines.length * 12 + 8);
     ensureSpace(rowH);
 
@@ -259,16 +259,16 @@ export async function renderQuotePdf(
       ctx.page.drawRectangle({ x: MARGIN, y: ctx.y - rowH + 12, width: contentW, height: rowH, color: c(theme.surface) });
     }
     descLines.forEach((dl, li) => {
-      drawText(ctx, dl, colX(0) + 6, ctx.y - li * 12, 9.5, { align: cols[0].align, width: cols[0].w - 12 });
+      drawText(ctx, dl, colX(0) + 6, ctx.y - li * 12, 9.5, { align: cols[0]!.align, width: cols[0]!.w - 12 });
     });
     const cells: [number, string][] = [
       [1, String(line.qty)],
-      [2, line.uom ?? ''],
+      [2, uoms[index] ?? ''],
       [3, money(line.unitPrice, currency)],
       [4, money(line.lineTotal, currency)],
     ];
     for (const [i, value] of cells) {
-      drawText(ctx, value, colX(i) + 6, ctx.y, 9, { align: cols[i].align, width: cols[i].w - 12 });
+      drawText(ctx, value, colX(i) + 6, ctx.y, 9, { align: cols[i]!.align, width: cols[i]!.w - 12 });
     }
     ctx.y -= rowH;
     ctx.page.drawLine({
@@ -303,10 +303,10 @@ export async function renderQuotePdf(
     ctx.y -= boldRow ? 30 : 18;
   };
 
-  totalRow(labels.subtotal, money(computed.subtotal, currency));
-  if (Number(computed.discountAmount) > 0) totalRow(labels.discount, `- ${money(computed.discountAmount, currency)}`);
-  totalRow(`${labels.tax} (${computed.taxRate}%)`, money(computed.taxAmount, currency));
-  totalRow(labels.total, money(computed.total, currency), true);
+  totalRow(labels.subtotal ?? '', money(computed.subtotal, currency));
+  if (Number(computed.discountAmount) > 0) totalRow(labels.discount ?? '', `- ${money(computed.discountAmount, currency)}`);
+  totalRow(`${labels.tax ?? ''} (${computed.taxRate}%)`, money(computed.taxAmount, currency));
+  totalRow(labels.total ?? '', money(computed.total, currency), true);
 
   // ---- Notes, terms, requirements ----
   const section = (heading: string, body?: string) => {
@@ -324,9 +324,9 @@ export async function renderQuotePdf(
     }
   };
 
-  section(labels.paymentTerms, spec.paymentTerms);
-  if (spec.requirements?.length) section(labels.requirements, spec.requirements.join(' • '));
-  section(labels.notes, spec.notes);
+  section(labels.paymentTerms ?? '', spec.paymentTerms);
+  if (spec.requirements?.length) section(labels.requirements ?? '', spec.requirements.join(' • '));
+  section(labels.notes ?? '', spec.notes);
 
   const pages = pdf.getPages();
   const total = pages.length;

@@ -117,6 +117,16 @@ export const PlannedSlideSchema = z
     layout: slide.layout ?? inferLayout(slide, ctx),
   }));
 export type PlannedSlide = z.infer<typeof PlannedSlideSchema>;
+/**
+ * The shape accepted on input. `bullets`/`pairs` are defaulted and `layout` is
+ * inferred, so callers may omit them — but `z.input` still marks the defaulted
+ * keys as present, so callers would be forced to pass empty arrays. This is the
+ * genuinely-optional view the designers and the model actually write against.
+ */
+export type PlannedSlideInput = Omit<
+  z.input<typeof PlannedSlideSchema>,
+  'bullets' | 'pairs' | 'layout'
+> & { bullets?: string[]; pairs?: { label: string; value: string }[]; layout?: LayoutArchetype };
 
 /** Pick a sensible archetype when the model did not name a valid one. */
 function inferLayout(
