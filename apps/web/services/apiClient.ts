@@ -51,6 +51,109 @@ export interface ExtractResponse {
   audit: AuditReport;
 }
 
+export interface FontDef {
+  id: string;
+  family: string;
+  script: 'arabic' | 'latin';
+  category: string;
+  rtl: boolean;
+  pdfSafe: boolean;
+  weights: number[];
+  note?: string;
+}
+
+export interface DesignPlanSlide {
+  title: string;
+  subtitle?: string;
+  layout: string;
+  bullets: string[];
+  pairs: { label: string; value: string }[];
+  body?: string;
+  emphasis: string;
+}
+
+export interface DesignPlan {
+  direction: string;
+  rationale: string;
+  skills: string[];
+  theme: {
+    background: string;
+    titleWeight: number;
+    scale: number;
+    radius: number;
+    decoration: string;
+    accent2?: string;
+  };
+  slides: DesignPlanSlide[];
+}
+
+export interface DesignPlanResponse {
+  plan: DesignPlan;
+  source: 'ai' | 'rules';
+  direction: string;
+  rationale: string;
+  skills: string[];
+  theme: DesignPlan['theme'];
+  archetypes: string[];
+  html?: string;
+}
+
+/**
+ * Plan a deck for an in-progress quotation. Stateless: nothing is saved, so the
+ * designer can be re-run as the user edits.
+ */
+export async function planDesign(spec: unknown, brand?: Record<string, unknown>): Promise<DesignPlanResponse> {
+  return request<DesignPlanResponse>('/design/plan', {
+    method: 'POST',
+    body: JSON.stringify({ spec, brand, preview: true }),
+  });
+}
+
+/** The font catalogue. Arabic and Latin faces come from one endpoint. */
+export async function listFonts(script?: 'arabic' | 'latin'): Promise<{ fonts: FontDef[]; stylesheetUrl: string }> {
+  return request<{ fonts: FontDef[]; stylesheetUrl: string }>(`/fonts${script ? `?script=${script}` : ''}`);
+}
+
+export interface BrandRecord {
+  id: string;
+  name: string;
+  website?: string | null;
+  logo_url?: string | null;
+  colors?: { primary?: string; accent?: string } | null;
+  ink_color?: string | null;
+  surface_color?: string | null;
+  arabic_font?: string | null;
+  latin_font?: string | null;
+  source?: string;
+}
+
+export async function listBrands(): Promise<{ brands: BrandRecord[] }> {
+  return request<{ brands: BrandRecord[] }>('/brands');
+}
+
+export interface BrandFetchResult {
+  brand: {
+    name?: string;
+    website?: string;
+    logoUrl?: string | null;
+    primaryColor?: string;
+    accentColor?: string;
+    fonts?: string[];
+  };
+  signals?: { colors?: string[]; fonts?: string[]; logoCandidates?: string[] };
+}
+
+/**
+ * Fetch a business website's design system: colours, fonts and logo candidates.
+ * Pass apply to persist the result onto the org's brand kit.
+ */
+export async function fetchBrandFromWebsite(website: string, apply = false): Promise<BrandFetchResult> {
+  return request<BrandFetchResult>('/brands/fetch', {
+    method: 'POST',
+    body: JSON.stringify({ website, apply }),
+  });
+}
+
 export async function register(orgName: string, email: string, password: string) {
   return request<{ token: string; org: { id: string; name: string } }>('/auth/register', {
     method: 'POST',

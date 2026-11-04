@@ -36,6 +36,21 @@ export type FontType =
 
 export type DocumentLanguage = 'ar' | 'en';
 
+/** Brand kit used to lock the document to the company identity. */
+export interface BrandKit {
+  name: string;
+  website?: string;
+  logoUrl?: string;
+  primaryColor: string;
+  accentColor: string;
+  inkColor: string;
+  surfaceColor: string;
+  /** Separate faces so a document can pair an Arabic and a Latin typeface. */
+  arabicFont: string;
+  latinFont: string;
+  source: 'manual' | 'website';
+}
+
 export interface Quotation {
   id: string;
   serialNumber: string;
@@ -59,6 +74,8 @@ export interface Quotation {
   showSignature: boolean;
   lastUpdated?: number;
   labels: Record<string, string>; // Allow real-time editing of static labels
+  /** Company identity that the documents are locked to. */
+  brand: BrandKit;
 }
 
 export enum ExportFormat {

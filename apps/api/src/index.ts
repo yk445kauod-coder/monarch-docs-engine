@@ -631,6 +631,48 @@ function renderOne(
 
 // ------------------------------------------------------------ design plans
 
+const planRequestSchema = z.object({
+  spec: z.unknown(),
+  brand: BrandKitSchema.partial().optional(),
+  /** Include a rendered HTML deck string so the UI can preview it. */
+  preview: z.boolean().default(true),
+});
+
+/**
+ * Stateless design endpoint.
+ *
+ * Plans a deck for a spec that is not (yet) a saved document, so the web app
+ * can show the design the AI chose before anything is persisted. Returns the
+ * plan plus, optionally, the rendered HTML deck for an inline preview.
+ */
+app.post('/design/plan', async (c) => {
+  const body = planRequestSchema.safeParse(await c.req.json().catch(() => ({})));
+  if (!body.success) return c.json({ error: 'invalid_input', details: body.error.issues }, 400);
+
+  const parsed = DocumentSpecSchema.safeParse(body.data.spec);
+  if (!parsed.success) return c.json({ error: 'invalid_spec', details: parsed.error.issues }, 400);
+
+  const spec = parsed.data;
+  // A brand is optional here: an unsaved draft has no kit yet, so fall back to
+  // the schema defaults for everything the caller did not supply.
+  const brand = BrandKitSchema.parse({ name: '', ...(body.data.brand ?? {}) });
+  const providers = defaultDesignProviders(c.env);
+  const provider = providers.length > 0 ? chainDesignProvider(providers) : undefined;
+  const { plan, source } = await planDeckDetailed(spec, brand, { provider });
+  const design = composeDesign(plan, { rtl: spec.language !== 'en' });
+
+  return c.json({
+    plan,
+    source,
+    direction: plan.direction,
+    rationale: plan.rationale,
+    skills: plan.skills,
+    theme: design.theme,
+    archetypes: design.slides.map((s) => s.archetype),
+    html: body.data.preview ? new TextDecoder().decode(renderDeckHtml(design, brand)) : undefined,
+  });
+});
+
 /** Plan a deck without rendering it, so a human can review the design first. */
 app.post('/documents/:id/design', async (c) => {
   const body = z

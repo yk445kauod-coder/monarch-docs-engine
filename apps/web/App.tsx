@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Quotation, QuoteItem, ClientInfo, CompanyInfo, ExportFormat, TemplateType, FontType, DocumentLanguage } from './types';
 import { generateQuotationData } from './services/geminiService';
-import { extractQuotation, type AuditReport } from './services/apiClient';
+import { extractQuotation, planDesign, type AuditReport, type DesignPlanResponse } from './services/apiClient';
 import { exportToPdf, exportToHtml, exportToDoc, exportToImage } from './services/exportService';
 import QuotationPreview from './components/QuotationPreview';
 import { 
@@ -36,7 +36,17 @@ const INITIAL_QUOTE = (): Quotation => ({
   showSignature: true,
   signatureLabel: '',
   lastUpdated: Date.now(),
-  labels: {}
+  labels: {},
+  brand: {
+    name: '',
+    primaryColor: '#0B1B3A',
+    accentColor: '#F59E0B',
+    inkColor: '#111827',
+    surfaceColor: '#F8FAFC',
+    arabicFont: 'cairo',
+    latinFont: 'inter',
+    source: 'manual',
+  },
 });
 
 const CURRENCIES = ['جنيه مصري', 'SAR', 'AED', 'USD', 'EUR', 'KWD', 'QAR', 'BHD', 'OMR', 'JOD', 'LBP', 'EGP', 'TRY', 'GBP', 'CAD', 'AUD', 'JPY', 'CNY'];
@@ -66,6 +76,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<'details' | 'items' | 'design' | 'saved'>('details');
   const [savedQuotes, setSavedQuotes] = useState<Quotation[]>([]);
   const [audit, setAudit] = useState<AuditReport | null>(null);
+  const [design, setDesign] = useState<DesignPlanResponse | null>(null);
+  const [isDesigning, setIsDesigning] = useState(false);
 
   useEffect(() => {
     const savedCompany = localStorage.getItem('ai_quote_company');
@@ -126,6 +138,41 @@ export default function App() {
       });
       setActiveTab('items');
     } catch (error) { alert(error instanceof Error ? error.message : "Error"); } finally { setIsGenerating(false); }
+  };
+
+  /** Map the working quotation onto the engine's DocumentSpec. */
+  const toSpec = (q: Quotation) => ({
+    kind: 'slides',
+    title: q.title || 'عرض سعر',
+    currency: q.currency,
+    language: q.documentLanguage,
+    client: { name: q.client.name || '—', address: q.client.address || undefined },
+    items: q.items.map((item) => ({
+      description: item.description,
+      qty: item.quantity,
+      uom: item.uom,
+      unitPrice: item.unitPrice,
+      total: item.total,
+    })),
+    taxRate: q.taxRate,
+    paymentTerms: q.paymentTerms || undefined,
+    notes: q.notes || undefined,
+    date: q.date,
+    serial: q.serialNumber,
+  });
+
+  /** Ask the AI design director to plan the deck and preview it inline. */
+  const handlePlanDesign = async () => {
+    setIsDesigning(true);
+    try {
+      const result = await planDesign(toSpec(quote), quote.brand);
+      setDesign(result);
+      persistQuote({ ...quote, templateId: (result.direction as TemplateType) || quote.templateId });
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'تعذر توليد التصميم');
+    } finally {
+      setIsDesigning(false);
+    }
   };
 
   const updateItem = (id: string, updates: Partial<QuoteItem>) => {
@@ -318,6 +365,53 @@ export default function App() {
 
           {activeTab === 'design' && (
             <div className="space-y-8 animate-in slide-in-from-right duration-300">
+              <section className="bg-slate-900 p-8 rounded-[2rem] text-white shadow-2xl space-y-4 relative overflow-hidden">
+                <div className="absolute -top-16 -left-16 w-40 h-40 bg-indigo-500/20 rounded-full blur-3xl"></div>
+                <label className="flex items-center gap-2 text-sm font-black uppercase tracking-widest"><SwatchIcon className="h-5 w-5" />مدير التصميم بالذكاء الاصطناعي</label>
+                <p className="text-xs font-bold text-white/50 leading-relaxed">يختار الاتجاه البصري ويوزّع الشرائح بنفسه — بدون قالب ثابت. النتيجة قابلة للمراجعة قبل الإرسال.</p>
+                <button onClick={handlePlanDesign} disabled={isDesigning || quote.items.length === 0} className="w-full bg-white text-slate-900 font-black py-4 rounded-[1.2rem] flex items-center justify-center gap-3 hover:bg-indigo-50 transition-all disabled:opacity-40 shadow-xl">
+                  {isDesigning ? <ArrowPathIcon className="h-6 w-6 animate-spin" /> : <SparklesIcon className="h-6 w-6" />}
+                  {design ? 'إعادة توليد التصميم' : 'توليد التصميم'}
+                </button>
+                {quote.items.length === 0 && <p className="text-[10px] font-black text-amber-300/80 text-center">أضف بنوداً أولاً</p>}
+
+                {design && (
+                  <div className="pt-4 border-t border-white/10 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-black uppercase tracking-widest text-white/40">الاتجاه البصري</span>
+                      <span className={`text-[10px] font-black px-3 py-1 rounded-full ${design.source === 'ai' ? 'bg-emerald-500' : 'bg-slate-500'}`}>
+                        {design.source === 'ai' ? 'توليد بالذكاء' : 'قواعد احتياطية'}
+                      </span>
+                    </div>
+                    <p className="text-2xl font-black tracking-tight">{design.direction}</p>
+                    {design.rationale && <p className="text-xs font-bold text-white/60 leading-relaxed">{design.rationale}</p>}
+                    <div className="flex flex-wrap gap-2">
+                      {design.skills.map(skill => (
+                        <span key={skill} className="text-[10px] font-black bg-white/10 px-3 py-1.5 rounded-full uppercase tracking-tighter">{skill}</span>
+                      ))}
+                    </div>
+                    <div className="space-y-2">
+                      <span className="text-[10px] font-black uppercase tracking-widest text-white/40">{design.archetypes.length} شرائح</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {design.archetypes.map((a, i) => (
+                          <span key={i} className="text-[10px] font-mono bg-indigo-500/20 text-indigo-200 px-2 py-1 rounded-lg">{i + 1}. {a}</span>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex gap-3 pt-1">
+                      <div className="flex items-center gap-2">
+                        <span className="w-6 h-6 rounded-full border-2 border-white/20" style={{ background: quote.brand.primaryColor }} />
+                        <span className="text-[10px] font-mono text-white/50">{quote.brand.primaryColor}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="w-6 h-6 rounded-full border-2 border-white/20" style={{ background: quote.brand.accentColor }} />
+                        <span className="text-[10px] font-mono text-white/50">{quote.brand.accentColor}</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </section>
+
               <section className="space-y-4">
                 <h3 className="font-black text-slate-900 text-sm uppercase tracking-widest px-2">اللغة والخطوط</h3>
                 <div className="flex gap-2">
