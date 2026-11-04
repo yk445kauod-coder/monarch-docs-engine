@@ -25,6 +25,14 @@ Engine = pure TS (extract → calc → audit → render). LLM returns JSON only;
 - `POST /design/plan` is **stateless** — plans + returns an inline HTML preview for an unsaved draft. `POST /documents/:id/design` plans a saved doc and accepts a caller-supplied `plan`.
 - Models invent values: schema must tolerate it. `PlannedSlideSchema` infers `layout` when missing/unknown, `PairSchema` accepts `["Label","Value"]`, `emphasis` uses `.catch('primary')`, `direction`/`skills` coerce to defaults.
 
+## MCP server (Phase 6)
+- `apps/api/src/services.ts` holds the shared pipeline (loadBrand, auditContext, computeAndAudit, extractSpec, resolveClientId, resolveDesign, renderOne, insertDocument). `index.ts` and `mcp.ts` both import it — do not re-inline these into routes.
+- `apps/api/src/mcp.ts`: low-level SDK `Server` (not `McpServer`) with 6 tools matching the spec: `brand.get`, `pricelist.search`, `doc.extract`, `doc.audit`, `doc.render`, `doc.list`. Tools are defined against `McpServices` so the protocol is testable with a fake.
+- Endpoint `app.all('/mcp')` in index.ts: **stateless** Streamable HTTP (`WebStandardStreamableHTTPServerTransport`, `sessionIdGenerator: undefined`, `enableJsonResponse: true`), a fresh server per request. Key from `Authorization: Bearer` | `X-Monarch-Key` | `?key=`. `/mcp` is deliberately NOT behind `authMiddleware`.
+- MCP auth = the `channels` row of type `mcp` (created via `POST /channels`), key returned once as `channel.secret`; `resolveMcpOrg` matches `secret_hash` and requires plan `mcpEnabled` (agency only). Key format is a 64-hex channel secret, same as webhooks.
+- `@modelcontextprotocol/sdk` **1.32.2** bundles fine on Workers (~920 KiB probe). It ships its own nested `zod@4`; the low-level Server + manual JSON-Schema tool definitions avoid the zod-version interop risk that `McpServer`/`registerTool` would create against the app's zod 3.
+- Tests use the SDK's `InMemoryTransport.createLinkedPair()` for a real client↔server round-trip (`apps/api/test/mcp.test.ts`).
+
 ## Environment quirks (learned the hard way)
 - **Gemini model aliases rot fast.** `gemini-2.0-flash` is gone (404). Probe `GET /v1beta/models?key=…` and prefer the `gemini-flash-latest` alias. Google's own error text suggesting `gemini-3.8-flash` was wrong — that model 404s. `gemini-3-flash-preview` works; `gemini-flash-latest` is occasionally 503.
 - Groq design calls hit `429` under load; the chain provider falls back to the next provider, then to rules. A rules-sourced plan is normal, not a bug.
@@ -35,6 +43,9 @@ Engine = pure TS (extract → calc → audit → render). LLM returns JSON only;
 - `wrangler dev` needs `apps/api/.dev.vars` (chmod 600, gitignored) with `NEON_DATABASE_URL` + `SESSION_SECRET`. Raw CF token verify API returns "Invalid API Token" but wrangler auth still works.
 - Use `set -a && . ./.dev.vars && set +a` to load secrets; use `python3 + psycopg[binary]` for migrations (no `psql`/`libreoffice` in this env).
 - `.dev.vars` files are gitignored; the root one also holds CF + R2 creds.
+- One-off Node scripts must live **inside the repo** (e.g. `./x.tmp.mjs` run from root) or `@neondatabase/serverless` won't resolve from `/tmp`. Delete after.
+- Raw `audit()` requires a schema-parsed spec (needs `spec.requirements`); a hand-built object throws `Cannot read properties of undefined (reading 'forEach')`. Parse with `DocumentSpecSchema` first.
 
 ## Verify commands
-- Tests: `npx vitest run` (183 passing, 15 files). Typecheck: `npx tsc -p tsconfig.json --noEmit`. Web: `npx vite build` in `apps/web` (root `tsc -b` does NOT cover the web app).
+- Tests: `npx vitest run` (219 passing, 18 files). Typecheck: `npm run typecheck` (root `tsc -b`). Web: `npm run build -w @monarch/web` (root `tsc -b` does NOT cover the web app).
+- API dry-run bundle: `npx wrangler deploy --dry-run --outdir /tmp/out --config apps/api/wrangler.toml`.
