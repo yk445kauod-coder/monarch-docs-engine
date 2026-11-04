@@ -65,16 +65,22 @@ export const EXTRACTION_JSON_SCHEMA = {
 export function buildPrompt(input: ExtractInput): string {
   return [
     'Extract a structured business document from the text below.',
+    input.audio
+      ? 'An audio recording is attached. Transcribe it, then extract the document from the transcript.'
+      : null,
     'Return JSON only. Never compute or include totals, subtotals, tax amounts, or files.',
     'Leave unitPrice null when the text does not state a price.',
     'List anything you inferred in "assumptions".',
+    'If the text states explicit requirements (e.g. a checklist or acceptance criteria), copy them verbatim into a "requirements" array.',
     input.kind === 'slides'
       ? 'Also produce a "slides" array: one object per slide with a short title and 3-5 bullets.'
       : 'Do not produce a "slides" array.',
     `Document kind: ${input.kind}. Language: ${input.language}. Currency: ${input.currency}.`,
     '---',
     input.text,
-  ].join('\n');
+  ]
+    .filter((line): line is string => line !== null)
+    .join('\n');
 }
 
 /** Strip markdown fences some models wrap around JSON. */
@@ -125,6 +131,16 @@ const postJson = async (
   }
 };
 
+/** Base64 for the Workers and Node runtimes without Buffer assumptions. */
+export function toBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
 /** Google Gemini, using a response schema so the model returns JSON. */
 export function geminiProvider(options: ProviderOptions): ExtractProvider {
   const model = options.model ?? DEFAULT_GEMINI_MODEL;
@@ -133,15 +149,22 @@ export function geminiProvider(options: ProviderOptions): ExtractProvider {
     name: 'gemini',
     async extract(input) {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${options.apiKey}`;
+      const parts: Record<string, unknown>[] = [{ text: buildPrompt(input) }];
+      // Gemini accepts audio inline, so the same call transcribes and extracts.
+      if (input.audio) {
+        parts.push({
+          inline_data: { mime_type: input.audio.mimeType, data: toBase64(input.audio.data) },
+        });
+      }
       const res = await postJson(
         doFetch,
         url,
         {
-          contents: [{ parts: [{ text: buildPrompt(input) }] }],
+          contents: [{ parts }],
           generationConfig: { responseMimeType: 'application/json', responseSchema: EXTRACTION_JSON_SCHEMA },
         },
         {},
-        options.timeoutMs ?? 20_000,
+        options.timeoutMs ?? 30_000,
       );
       if (!res.ok) throw new Error(`gemini ${res.status}`);
       const json = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };

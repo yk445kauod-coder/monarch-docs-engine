@@ -186,4 +186,17 @@ describe('ruleBasedProvider', () => {
     expect(spec.items).toHaveLength(1);
     expect(spec.items[0].description).toContain('استشارة');
   });
+
+  it('reads a CSV export with a header row', async () => {
+    const spec = await extractDocument(
+      {
+        ...input,
+        text: ['البند,الكمية,السعر', 'صيانة مكيفات,2,500', 'تركيب مروحة,1,850'].join('\n'),
+      },
+      ruleBasedProvider,
+    );
+    expect(spec.items).toHaveLength(2);
+    expect(spec.items[0]).toMatchObject({ description: 'صيانة مكيفات', qty: 2, unitPrice: 500 });
+    expect(spec.items[1]).toMatchObject({ description: 'تركيب مروحة', qty: 1, unitPrice: 850 });
+  });
 });

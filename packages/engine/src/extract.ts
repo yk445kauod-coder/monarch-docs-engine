@@ -13,6 +13,11 @@ export interface ExtractInput {
   currency: string;
   /** Plain text, a transcript, or the text of a requirements file. */
   text: string;
+  /**
+   * Optional audio clip. Gemini reads it inline and transcribes it as part of
+   * extraction; providers that cannot handle audio fall back to `text`.
+   */
+  audio?: { data: Uint8Array; mimeType: string };
 }
 
 /**
@@ -115,6 +120,24 @@ const PERCENT_RE = /(\d+(?:\.\d+)?)\s*%/;
 const DESC_LABEL_RE = /^(?:بند|البند|وصف|الوصف|item|description)\s*[:：]?\s*/i;
 const QTY_LABEL_RE = /^(?:الكمية|كمية|عدد|qty|quantity)\s*[:：]?/i;
 const PRICE_LABEL_RE = /^(?:السعر|سعر|بسعر|price|unit\s*price)\s*[:：]?/i;
+/** Column names that can appear in a header row (e.g. a CSV export). */
+const HEADER_WORDS = new Set([
+  'البند', 'بند', 'وصف', 'الوصف', 'بيان', 'البيان', 'item', 'items', 'description',
+  'الكمية', 'كمية', 'العدد', 'عدد', 'qty', 'quantity',
+  'السعر', 'سعر', 'price', 'unit price', 'الوحدة', 'وحدة', 'uom', 'unit',
+  'المجموع', 'الإجمالي', 'اجمالي', 'total', 'amount', 'المبلغ',
+]);
+
+/** True when a line is only column names, so it must not become a line item. */
+function isHeaderRow(line: string): boolean {
+  if (/\d/.test(line)) return false;
+  const tokens = line
+    .split(/[,،;\t]+/)
+    .map((t) => t.trim().toLowerCase())
+    .filter(Boolean);
+  return tokens.length > 0 && tokens.every((t) => HEADER_WORDS.has(t));
+}
+
 /** Label words that carry no item meaning once the numbers are gone. */
 const LABEL_WORDS_RE =
   /(?:^|\s)(?:بند|البند|وصف|الوصف|بيان|البيان|item|description|بسعر|سعر|السعر|@|عدد|كمية|الكمية|qty|quantity|price)(?=\s|$)/gi;
@@ -172,6 +195,24 @@ export const ruleBasedProvider: ExtractProvider = {
       .map((l) => l.trim())
       .filter((l) => l.length > 0);
 
+    // A leading column-header row (e.g. a CSV export) carries no item, only
+    // labels. Without this it becomes a phantom line item.
+    const first = lines[0];
+    if (first !== undefined && isHeaderRow(first)) lines.shift();
+
+    // Fold a CSV row (`desc, qty, price`) into one space-separated line, since
+    // the parser below splits on commas and would otherwise read the columns as
+    // separate lines.
+    const normalized = lines.map((line) => {
+      const parts = line.split(/[,،;\t]+/).map((p) => p.trim()).filter(Boolean);
+      const head = parts[0];
+      const numericTail = parts.slice(1).every((p) => /^\d+(?:\.\d+)?$/.test(p));
+      if (head !== undefined && parts.length >= 2 && parts.length <= 4 && numericTail && /[^\d\s]/.test(head)) {
+        return parts.join(' ');
+      }
+      return line;
+    });
+
     // Pass 1: merge labelled blocks. `بند: صيانة` / `الكمية: 2` / `السعر: 500`
     // describe one item spread over lines, so they are folded into a single
     // canonical `description qty price` line before parsing.
@@ -187,7 +228,7 @@ export const ruleBasedProvider: ExtractProvider = {
       block = null;
     };
 
-    for (const line of lines) {
+    for (const line of normalized) {
       const isDescLabel = DESC_LABEL_RE.test(line);
       const isQtyLabel = QTY_LABEL_RE.test(line);
       const isPriceLabel = PRICE_LABEL_RE.test(line);

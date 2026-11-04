@@ -81,6 +81,29 @@ describe('geminiProvider', () => {
     const body = JSON.parse((init as RequestInit).body as string);
     expect(body.generationConfig.responseMimeType).toBe('application/json');
   });
+
+  it('sends audio inline when the input carries a clip', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse({ candidates: [{ content: { parts: [{ text: '{"title":"x","items":[]}' }] } }] }),
+    ) as unknown as typeof fetch;
+    await geminiProvider({ apiKey: 'k', fetchImpl }).extract({
+      ...input,
+      audio: { data: new Uint8Array([1, 2, 3]), mimeType: 'audio/mpeg' },
+    });
+    const [, init] = (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    const body = JSON.parse((init as RequestInit).body as string);
+    const audioPart = body.contents[0].parts.find((p: Record<string, unknown>) => 'inline_data' in p);
+    expect(audioPart.inline_data.mime_type).toBe('audio/mpeg');
+    expect(audioPart.inline_data.data).toBe('AQID');
+  });
+
+  it('omits the audio part when there is no clip', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({ candidates: [] })) as unknown as typeof fetch;
+    await geminiProvider({ apiKey: 'k', fetchImpl }).extract(input);
+    const [, init] = (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    const body = JSON.parse((init as RequestInit).body as string);
+    expect(body.contents[0].parts).toHaveLength(1);
+  });
 });
 
 describe('groqProvider', () => {

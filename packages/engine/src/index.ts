@@ -1,6 +1,7 @@
 export * from './calc.js';
 export * from './audit.js';
 export * from './extract.js';
+export * from './files.js';
 export * from './providers.js';
 export * from './design_skills.js';
 export * from './layout.js';

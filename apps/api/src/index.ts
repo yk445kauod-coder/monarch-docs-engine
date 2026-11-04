@@ -19,6 +19,9 @@ import {
   chainProvider,
   fetchBrandFromWebsite,
   mergeBrand,
+  readTextFile,
+  isAudioFile,
+  type ExtractInput,
   type ExtractProvider,
 } from '@monarch/engine';
 import {
@@ -521,13 +524,63 @@ const extractSchema = z.object({
   text: z.string().default(''),
 });
 
-app.post('/documents/extract', async (c) => {
-  const body = extractSchema.safeParse(await c.req.json().catch(() => ({})));
-  if (!body.success) return c.json({ error: 'invalid_input' }, 400);
-  const sql = db(c.env);
+/** Guard rails for uploads: a big file should fail fast, not time out. */
+const MAX_FILE_BYTES = 2 * 1024 * 1024;
+const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
 
-  const provider = extractionProvider(c.env);
-  const spec = await extractDocument(body.data, provider);
+/**
+ * A multipart part that is a file rather than a plain field. Duck-typed because
+ * the workers `File` global is not always present in the type environment.
+ */
+function asUpload(value: unknown): File | null {
+  return value !== null && typeof value === 'object' && 'arrayBuffer' in value
+    ? (value as File)
+    : null;
+}
+
+/**
+ * Extraction entry point. Accepts either a JSON body with `text`, or a
+ * multipart upload with a `file` (requirements text) and/or `audio` part, so a
+ * voice note or a requirements document can be handed straight to the engine.
+ */
+app.post('/documents/extract', async (c) => {
+  const contentType = c.req.header('content-type') ?? '';
+  let spec: DocumentSpec;
+
+  if (contentType.includes('multipart/form-data')) {
+    const form = await c.req.formData().catch(() => null);
+    if (!form) return c.json({ error: 'invalid_input' }, 400);
+
+    const kind = (form.get('kind') as DocumentSpec['kind']) ?? 'quote';
+    const language = (form.get('language') as DocumentSpec['language']) ?? 'ar';
+    const currency = (form.get('currency') as string) ?? 'EGP';
+    let text = (form.get('text') as string) ?? '';
+    let audio: ExtractInput['audio'];
+
+    const file = asUpload(form.get('file'));
+    if (file && file.size > 0) {
+      if (file.size > MAX_FILE_BYTES) return c.json({ error: 'file_too_large' }, 413);
+      try {
+        text = `${readTextFile(file.name, file.type, new Uint8Array(await file.arrayBuffer()))}\n${text}`.trim();
+      } catch {
+        return c.json({ error: 'unsupported_file_type', filename: file.name }, 415);
+      }
+    }
+
+    const clip = asUpload(form.get('audio'));
+    if (clip && clip.size > 0) {
+      if (clip.size > MAX_AUDIO_BYTES) return c.json({ error: 'audio_too_large' }, 413);
+      if (!isAudioFile(clip.name, clip.type)) return c.json({ error: 'unsupported_audio_type' }, 415);
+      audio = { data: new Uint8Array(await clip.arrayBuffer()), mimeType: clip.type || 'audio/mpeg' };
+    }
+
+    spec = await extractDocument({ kind, language, currency, text, audio }, extractionProvider(c.env));
+  } else {
+    const body = extractSchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!body.success) return c.json({ error: 'invalid_input' }, 400);
+    spec = await extractDocument(body.data, extractionProvider(c.env));
+  }
+
   const computed = calc(spec);
   const { priceList, history } = await auditContext(c.env, c.get('orgId'));
   const report = audit({

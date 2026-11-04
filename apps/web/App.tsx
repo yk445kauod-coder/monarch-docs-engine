@@ -31,7 +31,7 @@ import {
   PlusIcon, SparklesIcon, TrashIcon, DocumentTextIcon, CodeBracketIcon, DocumentIcon, PrinterIcon, UserIcon, 
   SwatchIcon, ArrowPathIcon, ArrowRightIcon, 
   CheckBadgeIcon, PhotoIcon, PencilSquareIcon,
-  HashtagIcon, ArrowPathRoundedSquareIcon
+  HashtagIcon, ArrowPathRoundedSquareIcon, PaperClipIcon, MicrophoneIcon, XMarkIcon
 } from '@heroicons/react/24/outline';
 
 const generateNewSerial = () => `QT-${new Date().getFullYear()}-${Math.floor(Math.random() * 9000 + 1000)}`;
@@ -98,6 +98,9 @@ export default function App() {
   const [quote, setQuote] = useState<Quotation>(INITIAL_QUOTE());
   const [prompt, setPrompt] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
+  const [attachFile, setAttachFile] = useState<File | null>(null);
+  const [audioClip, setAudioClip] = useState<File | null>(null);
+  const [isRecording, setIsRecording] = useState(false);
   const [activeTab, setActiveTab] = useState<'details' | 'items' | 'design' | 'saved'>('details');
   const [savedQuotes, setSavedQuotes] = useState<DocumentRecord[]>([]);
   const [currentDocId, setCurrentDocId] = useState<string | null>(null);
@@ -266,19 +269,23 @@ export default function App() {
 
   /** Debounced auto-save: the editor fires on every keystroke. */
   const saveTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const recorderRef = React.useRef<MediaRecorder | null>(null);
   const queueSave = useCallback((q: Quotation) => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => { void queueSave(q); }, 1200);
   }, [persistQuote]);
 
   const handleAiGenerate = async () => {
-    if (!prompt) return;
+    if (!prompt && !attachFile && !audioClip) return;
     setIsGenerating(true);
     try {
       let generated: Partial<Quotation>;
       try {
         // Preferred path: server-side extraction + audit gate.
-        const result = await extractQuotation(prompt, quote);
+        const result = await extractQuotation(prompt, quote, {
+          file: attachFile ?? undefined,
+          audio: audioClip ?? undefined,
+        });
         generated = result.patch;
         setAudit(result.audit);
       } catch {
@@ -292,8 +299,40 @@ export default function App() {
         const updated = { ...prev, title: generated.title || prev.title, items: newItems, notes: generated.notes || prev.notes, paymentTerms: generated.paymentTerms || prev.paymentTerms, currency: generated.currency || prev.currency, subtotal, taxAmount: (subtotal * prev.taxRate) / 100, totalAmount: subtotal + (subtotal * prev.taxRate) / 100 };
         queueSave(updated); return updated;
       });
+      setAttachFile(null);
+      setAudioClip(null);
       setActiveTab('items');
     } catch (error) { alert(error instanceof Error ? error.message : "Error"); } finally { setIsGenerating(false); }
+  };
+
+  /** Record a voice note in the browser and hand it to the extractor. */
+  const toggleRecording = async () => {
+    if (isRecording) {
+      recorderRef.current?.stop();
+      setIsRecording(false);
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      alert('المتصفح لا يدعم التسجيل الصوتي');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const chunks: BlobPart[] = [];
+      const recorder = new MediaRecorder(stream);
+      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const type = recorder.mimeType || 'audio/webm';
+        const ext = type.includes('mp4') ? 'm4a' : 'webm';
+        setAudioClip(new File(chunks, `note.${ext}`, { type }));
+      };
+      recorderRef.current = recorder;
+      recorder.start();
+      setIsRecording(true);
+    } catch {
+      alert('تعذر الوصول للميكروفون');
+    }
   };
 
   /** Ask the AI design director to plan the deck and preview it inline. */
@@ -486,7 +525,37 @@ export default function App() {
                 <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16 blur-3xl"></div>
                 <label className="flex items-center gap-2 text-sm font-black mb-4 uppercase tracking-widest"><SparklesIcon className="h-5 w-5" />التوليد بالذكاء الاصطناعي</label>
                 <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="صف عرض السعر... مثلاً: 'صيانة مكيفات لمكتب'" className="w-full p-5 bg-white/10 border-white/20 rounded-2xl text-sm h-32 resize-none placeholder-white/40 focus:bg-white/20 transition-all outline-none font-bold" />
-                <button onClick={handleAiGenerate} disabled={isGenerating || !prompt} className="w-full mt-4 bg-white text-indigo-700 font-black py-4 rounded-[1.2rem] flex items-center justify-center gap-3 hover:bg-indigo-50 transition-all disabled:opacity-50 shadow-xl">
+
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <label className="cursor-pointer flex items-center gap-2 text-xs font-black bg-white/10 hover:bg-white/20 px-4 py-2.5 rounded-xl transition-all">
+                    <PaperClipIcon className="h-4 w-4" />
+                    ملف المتطلبات
+                    <input type="file" accept=".txt,.md,.csv,.json,.yaml,.yml,text/*" className="hidden" onChange={(e) => setAttachFile(e.target.files?.[0] ?? null)} />
+                  </label>
+                  <button type="button" onClick={toggleRecording} className={`flex items-center gap-2 text-xs font-black px-4 py-2.5 rounded-xl transition-all ${isRecording ? 'bg-red-500 text-white animate-pulse' : 'bg-white/10 hover:bg-white/20'}`}>
+                    <MicrophoneIcon className="h-4 w-4" />
+                    {isRecording ? 'إيقاف التسجيل' : 'فويس نوت'}
+                  </button>
+                </div>
+
+                {(attachFile || audioClip) && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {attachFile && (
+                      <span className="flex items-center gap-2 text-[11px] font-bold bg-white/15 px-3 py-1.5 rounded-lg">
+                        <DocumentTextIcon className="h-3.5 w-3.5" />{attachFile.name}
+                        <button onClick={() => setAttachFile(null)} aria-label="إزالة الملف"><XMarkIcon className="h-3.5 w-3.5" /></button>
+                      </span>
+                    )}
+                    {audioClip && (
+                      <span className="flex items-center gap-2 text-[11px] font-bold bg-white/15 px-3 py-1.5 rounded-lg">
+                        <MicrophoneIcon className="h-3.5 w-3.5" />تسجيل صوتي
+                        <button onClick={() => setAudioClip(null)} aria-label="إزالة التسجيل"><XMarkIcon className="h-3.5 w-3.5" /></button>
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                <button onClick={handleAiGenerate} disabled={isGenerating || (!prompt && !attachFile && !audioClip)} className="w-full mt-4 bg-white text-indigo-700 font-black py-4 rounded-[1.2rem] flex items-center justify-center gap-3 hover:bg-indigo-50 transition-all disabled:opacity-50 shadow-xl">
                   {isGenerating ? <ArrowPathIcon className="h-6 w-6 animate-spin" /> : 'إنشاء بذكاء'}
                 </button>
               </section>

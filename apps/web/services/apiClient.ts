@@ -350,20 +350,27 @@ export async function renderDocument(id: string, format: 'docx' | 'pdf' | 'pptx'
 /**
  * Extraction goes through the API so the audit gate runs server-side.
  * The model never returns totals; the server computes and audits them.
+ *
+ * An optional attachment (a requirements file) and voice note are sent as a
+ * multipart upload; plain text uses the JSON path.
  */
 export async function extractQuotation(
   text: string,
   quote: Quotation,
+  attachment?: { file?: File; audio?: File },
 ): Promise<{ patch: Partial<Quotation>; audit: AuditReport }> {
-  const data = await request<ExtractResponse>('/documents/extract', {
-    method: 'POST',
-    body: JSON.stringify({
-      kind: 'quote',
-      language: quote.documentLanguage,
-      currency: quote.currency,
-      text,
-    }),
-  });
+  const data =
+    attachment?.file || attachment?.audio
+      ? await extractMultipart(text, quote, attachment)
+      : await request<ExtractResponse>('/documents/extract', {
+          method: 'POST',
+          body: JSON.stringify({
+            kind: 'quote',
+            language: quote.documentLanguage,
+            currency: quote.currency,
+            text,
+          }),
+        });
 
   const items: QuoteItem[] = data.spec.items.map((item) => ({
     ...item,
@@ -382,4 +389,30 @@ export async function extractQuotation(
     },
     audit: data.audit,
   };
+}
+
+async function extractMultipart(
+  text: string,
+  quote: Quotation,
+  attachment: { file?: File; audio?: File },
+): Promise<ExtractResponse> {
+  const token = getToken();
+  const form = new FormData();
+  form.append('kind', 'quote');
+  form.append('language', quote.documentLanguage);
+  form.append('currency', quote.currency);
+  if (text) form.append('text', text);
+  if (attachment.file) form.append('file', attachment.file);
+  if (attachment.audio) form.append('audio', attachment.audio);
+
+  const res = await fetch(`${BASE}/documents/extract`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: form,
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new ApiError(res.status, body.error ?? 'extract_failed');
+  }
+  return (await res.json()) as ExtractResponse;
 }
