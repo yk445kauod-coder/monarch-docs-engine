@@ -87,4 +87,79 @@ describe('ruleBasedProvider', () => {
     expect(spec.kind).toBe('quote');
     expect(spec.items).toEqual([]);
   });
+
+  it('reads a quantity and a unit price from a multi-line arabic quote', async () => {
+    const spec = await extractDocument(
+      {
+        ...input,
+        text: [
+          'عرض سعر لشركة الأمل',
+          'صيانة مكيفات سبليت 2 وحدة بسعر 1500 للوحدة',
+          'تركيب مروحة سقف 1 وحدة بسعر 850',
+          'ضريبة 14%',
+        ].join('\n'),
+      },
+      ruleBasedProvider,
+    );
+    expect(spec.items).toHaveLength(2);
+    expect(spec.items[0].qty).toBe(2);
+    expect(spec.items[0].unitPrice).toBe(1500);
+    expect(spec.items[1].qty).toBe(1);
+    expect(spec.items[1].unitPrice).toBe(850);
+    expect(spec.taxRate).toBe(14);
+  });
+
+  it('reads arabic-indic digits', async () => {
+    const spec = await extractDocument(
+      { ...input, text: 'صيانة مصعد ٣ وحدات بسعر ٢٥٠٠' },
+      ruleBasedProvider,
+    );
+    expect(spec.items[0].qty).toBe(3);
+    expect(spec.items[0].unitPrice).toBe(2500);
+  });
+
+  it('treats a single number on a line as a unit price with quantity one', async () => {
+    const spec = await extractDocument(
+      { ...input, text: 'استشارة هندسية 5000' },
+      ruleBasedProvider,
+    );
+    expect(spec.items[0].qty).toBe(1);
+    expect(spec.items[0].unitPrice).toBe(5000);
+  });
+
+  it('picks up a discount percentage', async () => {
+    const spec = await extractDocument(
+      { ...input, text: 'خدمة تركيب 1 وحدة بسعر 900\nخصم 10%' },
+      ruleBasedProvider,
+    );
+    expect(spec.discount).toBe(10);
+    expect(spec.items).toHaveLength(1);
+  });
+
+  it('records a declared total instead of turning it into an item', async () => {
+    const spec = await extractDocument(
+      { ...input, text: 'صيانة 1 وحدة بسعر 100\nالإجمالي 114' },
+      ruleBasedProvider,
+    );
+    expect(spec.declaredTotal).toBe(114);
+    expect(spec.items).toHaveLength(1);
+  });
+
+  it('detects the unit of measure from the line', async () => {
+    const spec = await extractDocument(
+      { ...input, text: 'دعم فني 10 ساعات بسعر 200' },
+      ruleBasedProvider,
+    );
+    expect(spec.items[0].uom).toBe('ساعة');
+    expect(spec.items[0].qty).toBe(10);
+  });
+
+  it('explains itself when it finds no items', async () => {
+    const spec = await extractDocument(
+      { ...input, text: 'محتاج عرض سعر للصيانة' },
+      ruleBasedProvider,
+    );
+    expect(spec.items).toEqual([]);
+    expect(spec.assumptions.length).toBeGreaterThan(0);
+  });
 });

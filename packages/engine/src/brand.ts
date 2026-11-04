@@ -151,25 +151,55 @@ export function extractBrandFromHtml(html: string, baseUrl: string): BrandFetchR
   }
 
   // ---- Colours ----
-  const colorCount = new Map<string, number>();
-  const bump = (hex: string, weight = 1) => colorCount.set(hex, (colorCount.get(hex) ?? 0) + weight);
+  // Frequency alone is a poor signal: text colours repeat everywhere. Weight
+  // by the CSS property a colour appears in, and by how deliberately it was set.
+  const colorScore = new Map<string, number>();
+  const bump = (hex: string, weight = 1) => colorScore.set(hex, (colorScore.get(hex) ?? 0) + weight);
 
-  for (const m of head.matchAll(/#[0-9a-fA-F]{3,6}\b/g)) {
-    const hex = normalizeHex(m[0]);
-    if (hex) bump(hex);
+  const COLOR_PROP_WEIGHTS: [RegExp, number][] = [
+    [/^\s*--[\w-]*(?:color|colour|brand|primary|accent|bg|background)/i, 3],
+    [/^\s*background(?:-color|-image)?\s*$/i, 3],
+    [/^\s*border(?:-(?:top|right|bottom|left))?-color\s*$/i, 2],
+    [/^\s*(?:fill|stroke|outline-color|box-shadow)\s*$/i, 2],
+    [/^\s*color\s*$/i, 1],
+  ];
+
+  const colorToken = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]+\)|\b(?:black|white|red|blue|green|navy|teal|maroon|olive|purple|gold|orange|crimson|indigo|violet|pink|brown|silver|gray|grey)\b/g;
+
+  const scoreDeclaration = (declaration: string) => {
+    const colon = declaration.indexOf(':');
+    if (colon < 0) return;
+    const prop = declaration.slice(0, colon);
+    const value = declaration.slice(colon + 1);
+    let weight = 1;
+    for (const [re, w] of COLOR_PROP_WEIGHTS) {
+      if (re.test(prop)) {
+        weight = w;
+        break;
+      }
+    }
+    for (const token of value.match(colorToken) ?? []) {
+      const hex = normalizeHex(token);
+      if (hex) bump(hex, weight);
+    }
+  };
+
+  for (const block of head.matchAll(/\{([^{}]*)\}/g)) {
+    for (const declaration of block[1].split(';')) scoreDeclaration(declaration);
   }
-  for (const m of head.matchAll(/rgba?\([^)]+\)/gi)) {
-    const hex = normalizeHex(m[0]);
-    if (hex) bump(hex);
+  // Inline styles carry the same weight as a background declaration.
+  for (const m of head.matchAll(/style=["']([^"']+)["']/gi)) {
+    for (const declaration of m[1].split(';')) scoreDeclaration(declaration);
   }
+
   // The theme-color meta tag is a strong, deliberate signal.
   const themeColor = /<meta[^>]+name=["']theme-color["'][^>]+content=["']([^"']+)["']/i.exec(head);
   const themeHex = themeColor ? normalizeHex(themeColor[1]) : null;
-  if (themeHex) bump(themeHex, 5);
+  if (themeHex) bump(themeHex, 8);
 
-  const colors = [...colorCount.entries()]
+  const colors = [...colorScore.entries()]
     .filter(([hex]) => isBrandColor(hex))
-    .sort((a, b) => b[1] - a[1])
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([hex]) => hex)
     .slice(0, 6);
 

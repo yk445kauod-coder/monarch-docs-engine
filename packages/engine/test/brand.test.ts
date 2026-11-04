@@ -66,6 +66,23 @@ describe('extractBrandFromHtml', () => {
     expect(result.signals.colors).not.toContain('#ffffff');
   });
 
+  it('ranks a background colour above a repeated text colour', () => {
+    const page = `<html><head><style>
+      body { color: #cc0000; }
+      p { color: #cc0000; }
+      a { color: #cc0000; }
+      .cta { background-color: #0055aa; }
+    </style></head></html>`;
+    const out = extractBrandFromHtml(page, 'https://x.example/');
+    expect(out.brand.primaryColor).toBe('#0055aa');
+  });
+
+  it('treats a css custom property as a brand signal', () => {
+    const page = `<html><head><style>:root { --brand-primary: #0f766e; }</style></head></html>`;
+    const out = extractBrandFromHtml(page, 'https://x.example/');
+    expect(out.brand.primaryColor).toBe('#0f766e');
+  });
+
   it('collects font families and drops generic keywords', () => {
     expect(result.signals.fonts).toContain('Cairo');
     expect(result.signals.fonts).not.toContain('sans-serif');

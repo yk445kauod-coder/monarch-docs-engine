@@ -84,8 +84,46 @@ const CLIENT_PATTERNS = [
   /(?:لشركة|شركة|لصالح|لعميل|العميل|إلى|الى|client)\s*[:：]?\s*([^\n،,]{2,60})/i,
 ];
 
-const LINE_PATTERN =
-  /([^\n،,؛;]{2,80}?)\s*(?:عدد|كمية|qty)?\s*(\d+(?:\.\d+)?)\s*(?:بسعر|سعر|@)?\s*(\d+(?:\.\d+)?)/i;
+/** Arabic-Indic and Extended Arabic-Indic digits to ASCII. */
+const ARABIC_DIGITS: Record<string, string> = {
+  '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9',
+  '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4', '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9',
+  '٫': '.', '،': ',',
+};
+
+export function normalizeDigits(text: string): string {
+  return text.replace(/[٠-٩۰-۹٫]/g, (d) => ARABIC_DIGITS[d] ?? d);
+}
+
+const UNIT_WORDS: [RegExp, string][] = [
+  [/ساعات|ساعة|hour/i, 'ساعة'],
+  [/أيام|يوم|day/i, 'يوم'],
+  [/أشهر|شهر|month/i, 'شهر'],
+  [/كرتون|carton/i, 'كرتون'],
+  [/متر|meter|m2|م٢/i, 'متر'],
+  [/كيلو|kg/i, 'كجم'],
+  [/قطعة|حبة|pcs|piece/i, 'قطعة'],
+  [/وحدة|unit/i, 'وحدة'],
+];
+
+const TAX_RE = /ضريبة|ضرائب|vat|tax/i;
+const DISCOUNT_RE = /خصم|discount/i;
+const TOTAL_RE = /إجمالي|اجمالي|المجموع|total/i;
+const PERCENT_RE = /(\d+(?:\.\d+)?)\s*%/;
+
+function detectUom(line: string): string {
+  for (const [re, uom] of UNIT_WORDS) if (re.test(line)) return uom;
+  return 'وحدة';
+}
+
+/** Remove the leading number/unit noise so the description reads cleanly. */
+function cleanDescription(line: string): string {
+  return line
+    .replace(/[\d.]+/g, ' ')
+    .replace(/بسعر|سعر|@|عدد|كمية|qty|price/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 /**
  * Deterministic fallback used when no model provider is configured or when the
@@ -95,8 +133,10 @@ export const ruleBasedProvider: ExtractProvider = {
   name: 'rule-based',
   async extract(input: ExtractInput): Promise<DocumentSpec> {
     const spec = EMPTY_SPEC(input);
-    const text = input.text ?? '';
-    if (!text.trim()) return spec;
+    const raw = input.text ?? '';
+    if (!raw.trim()) return spec;
+
+    const text = normalizeDigits(raw);
 
     for (const pattern of CLIENT_PATTERNS) {
       const m = text.match(pattern);
@@ -107,18 +147,50 @@ export const ruleBasedProvider: ExtractProvider = {
     }
 
     const items: DocumentSpec['items'] = [];
-    for (const rawLine of text.split(/[\n،,؛;]/)) {
+    for (const rawLine of text.split(/\n|[،,؛;]|(?:\s+و\s+)/)) {
       const line = rawLine.trim();
-      if (!line) continue;
-      const m = line.match(LINE_PATTERN);
-      if (!m) continue;
-      const description = m[1]!.trim();
-      const qty = Number(m[2]);
-      const unitPrice = Number(m[3]);
-      if (!description || !Number.isFinite(qty) || !Number.isFinite(unitPrice)) continue;
-      items.push({ description, qty, uom: 'وحدة', unitPrice });
+      if (!line || line.length < 2) continue;
+
+      // A line that only carries tax, discount or a total is metadata, not an item.
+      if (TAX_RE.test(line)) {
+        const pct = PERCENT_RE.exec(line);
+        if (pct) spec.taxRate = Number(pct[1]);
+        continue;
+      }
+      if (DISCOUNT_RE.test(line)) {
+        const pct = PERCENT_RE.exec(line);
+        if (pct) spec.discount = Number(pct[1]);
+        continue;
+      }
+      if (TOTAL_RE.test(line) && !/بسعر|سعر/.test(line)) {
+        const nums = line.match(/\d+(?:\.\d+)?/g);
+        if (nums?.length) spec.declaredTotal = Number(nums[nums.length - 1]);
+        continue;
+      }
+
+      const numbers = line.match(/\d+(?:\.\d+)?/g);
+      if (!numbers?.length) continue;
+
+      const description = cleanDescription(line);
+      if (!description) continue;
+
+      const qty = Number(numbers[0]);
+      // With one number the line states a price; with two, a quantity and a price.
+      const unitPrice = numbers.length > 1 ? Number(numbers[numbers.length - 1]) : qty;
+      const quantity = numbers.length > 1 ? qty : 1;
+      if (!Number.isFinite(quantity) || !Number.isFinite(unitPrice)) continue;
+
+      items.push({ description, qty: quantity, uom: detectUom(line), unitPrice });
     }
+
     spec.items = items;
+    if (items.length === 0 && text.trim()) {
+      spec.assumptions.push(
+        input.language === 'ar'
+          ? 'لم يتم التعرف على أي بنود — أضفها يدوياً'
+          : 'No line items recognised — add them manually',
+      );
+    }
     return spec;
   },
 };

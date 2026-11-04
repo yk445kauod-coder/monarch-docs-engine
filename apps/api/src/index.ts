@@ -134,6 +134,7 @@ app.use('/price-lists/*', authMiddleware);
 app.use('/price-lists', authMiddleware);
 app.use('/documents/*', authMiddleware);
 app.use('/documents', authMiddleware);
+app.use('/files', authMiddleware);
 
 async function authMiddleware(c: Ctx, next: () => Promise<void>): Promise<Response | void> {
   const token = bearer(c.req.header('Authorization'));
