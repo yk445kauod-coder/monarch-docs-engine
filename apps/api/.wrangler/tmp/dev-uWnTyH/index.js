@@ -37,14 +37,14 @@ var __publicField = (obj, key2, value) => {
   return value;
 };
 
-// .wrangler/tmp/bundle-DibeL5/strip-cf-connecting-ip-header.js
+// .wrangler/tmp/bundle-B3DInr/strip-cf-connecting-ip-header.js
 function stripCfConnectingIPHeader(input, init3) {
   const request = new Request(input, init3);
   request.headers.delete("CF-Connecting-IP");
   return request;
 }
 var init_strip_cf_connecting_ip_header = __esm({
-  ".wrangler/tmp/bundle-DibeL5/strip-cf-connecting-ip-header.js"() {
+  ".wrangler/tmp/bundle-B3DInr/strip-cf-connecting-ip-header.js"() {
     "use strict";
     __name(stripCfConnectingIPHeader, "stripCfConnectingIPHeader");
     globalThis.fetch = new Proxy(globalThis.fetch, {
@@ -18970,14 +18970,14 @@ var require_pako4 = __commonJS({
   }
 });
 
-// .wrangler/tmp/bundle-DibeL5/middleware-loader.entry.ts
+// .wrangler/tmp/bundle-B3DInr/middleware-loader.entry.ts
 init_strip_cf_connecting_ip_header();
 init_modules_watch_stub();
 init_virtual_unenv_global_polyfill_cloudflare_unenv_preset_node_process();
 init_virtual_unenv_global_polyfill_cloudflare_unenv_preset_node_console();
 init_performance2();
 
-// .wrangler/tmp/bundle-DibeL5/middleware-insertion-facade.js
+// .wrangler/tmp/bundle-B3DInr/middleware-insertion-facade.js
 init_strip_cf_connecting_ip_header();
 init_modules_watch_stub();
 init_virtual_unenv_global_polyfill_cloudflare_unenv_preset_node_process();
@@ -32077,6 +32077,12 @@ var LATIN_FONTS = [
 ];
 var ALL_FONTS = [...ARABIC_FONTS, ...LATIN_FONTS];
 var findFont = /* @__PURE__ */ __name((id) => ALL_FONTS.find((f) => f.id === id), "findFont");
+function fontStack(id, script) {
+  const fallback = script === "arabic" ? "Noto Sans Arabic" : "Noto Sans";
+  const font = id ? findFont(id) : void 0;
+  return `${font?.family ?? fallback}, ${fallback}, system-ui, sans-serif`;
+}
+__name(fontStack, "fontStack");
 function googleFontsUrl(ids) {
   const families = ids.map((id) => findFont(id)).filter((f) => !!f).map((f) => `family=${f.family.replace(/ /g, "+")}:wght@${f.weights.join(";")}`);
   return `https://fonts.googleapis.com/css2?${[...new Set(families)].join("&")}&display=swap`;
@@ -35242,10 +35248,10 @@ var headingLevels = /* @__PURE__ */ __name((context3) => {
       styleId,
       outlineLevel: numberAttributeOf(childOf$2(properties, "w:outlineLvl"), "w:val")
     }, styles);
-    const outline = outlineLevel === void 0 || outlineLevel >= 9 ? void 0 : outlineLevel + 1;
-    if (heading !== void 0 && (outline === void 0 || outline === heading))
+    const outline2 = outlineLevel === void 0 || outlineLevel >= 9 ? void 0 : outlineLevel + 1;
+    if (heading !== void 0 && (outline2 === void 0 || outline2 === heading))
       return heading;
-    return outline === void 0 ? void 0 : "unclear";
+    return outline2 === void 0 ? void 0 : "unclear";
   };
 }, "headingLevels");
 var outlineLevelOf = /* @__PURE__ */ __name((paragraph, styles) => {
@@ -58029,7 +58035,7 @@ var rotateInPlace = /* @__PURE__ */ __name(function(options) {
   ] : [];
 }, "rotateInPlace");
 var drawCheckBox = /* @__PURE__ */ __name(function(options) {
-  var outline = drawRectangle({
+  var outline2 = drawRectangle({
     x: options.x,
     y: options.y,
     width: options.width,
@@ -58042,7 +58048,7 @@ var drawCheckBox = /* @__PURE__ */ __name(function(options) {
     ySkew: degrees(0)
   });
   if (!options.filled)
-    return outline;
+    return outline2;
   var width = asNumber(options.width);
   var height = asNumber(options.height);
   var checkMarkSize = Math.min(width, height) / 2;
@@ -58053,13 +58059,13 @@ var drawCheckBox = /* @__PURE__ */ __name(function(options) {
     thickness: options.thickness,
     color: options.markColor
   });
-  return __spreadArrays([pushGraphicsState()], outline, checkMark, [popGraphicsState()]);
+  return __spreadArrays([pushGraphicsState()], outline2, checkMark, [popGraphicsState()]);
 }, "drawCheckBox");
 var drawRadioButton = /* @__PURE__ */ __name(function(options) {
   var width = asNumber(options.width);
   var height = asNumber(options.height);
   var outlineScale = Math.min(width, height) / 2;
-  var outline = drawEllipse({
+  var outline2 = drawEllipse({
     x: options.x,
     y: options.y,
     xScale: outlineScale,
@@ -58069,7 +58075,7 @@ var drawRadioButton = /* @__PURE__ */ __name(function(options) {
     borderWidth: options.borderWidth
   });
   if (!options.filled)
-    return outline;
+    return outline2;
   var dot = drawEllipse({
     x: options.x,
     y: options.y,
@@ -58079,7 +58085,7 @@ var drawRadioButton = /* @__PURE__ */ __name(function(options) {
     borderColor: void 0,
     borderWidth: 0
   });
-  return __spreadArrays([pushGraphicsState()], outline, dot, [popGraphicsState()]);
+  return __spreadArrays([pushGraphicsState()], outline2, dot, [popGraphicsState()]);
 }, "drawRadioButton");
 var drawButton = /* @__PURE__ */ __name(function(options) {
   var x2 = asNumber(options.x);
@@ -97659,9 +97665,9 @@ function outlineFromItems(spec) {
 __name(outlineFromItems, "outlineFromItems");
 function renderDeckPptx(spec, computed, brand) {
   const rtl = spec.language === "ar";
-  const outline = spec.slides.length > 0 ? spec.slides : outlineFromItems(spec);
+  const outline2 = spec.slides.length > 0 ? spec.slides : outlineFromItems(spec);
   const slides = [titleSlide(spec, brand)];
-  outline.forEach((s, i) => {
+  outline2.forEach((s, i) => {
     if (s.layout === "closing")
       slides.push(closingSlide(spec, computed, brand));
     else
@@ -97846,6 +97852,175 @@ function renderSheetXlsx(spec, computed, brand) {
   return zipSync2(files, { level: 6 });
 }
 __name(renderSheetXlsx, "renderSheetXlsx");
+
+// ../../packages/engine/src/render_html.ts
+init_strip_cf_connecting_ip_header();
+init_modules_watch_stub();
+init_virtual_unenv_global_polyfill_cloudflare_unenv_preset_node_process();
+init_virtual_unenv_global_polyfill_cloudflare_unenv_preset_node_console();
+init_performance2();
+var escapeHtml = /* @__PURE__ */ __name((s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"), "escapeHtml");
+var LABELS4 = {
+  ar: { total: "\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A", terms: "\u0634\u0631\u0648\u0637 \u0627\u0644\u062F\u0641\u0639", next: "\u0627\u0644\u062A\u0627\u0644\u064A", prev: "\u0627\u0644\u0633\u0627\u0628\u0642" },
+  en: { total: "Total", terms: "Payment terms", next: "Next", prev: "Previous" }
+};
+function outline(spec) {
+  if (spec.slides.length > 0)
+    return spec.slides;
+  const rtl = spec.language === "ar";
+  const slides = [];
+  if (spec.items.length > 0) {
+    slides.push({
+      title: rtl ? "\u0646\u0637\u0627\u0642 \u0627\u0644\u0639\u0645\u0644" : "Scope of work",
+      bullets: spec.items.slice(0, 8).map((i) => `${i.description} \u2014 ${i.qty} ${i.uom}`),
+      layout: "bullets"
+    });
+  }
+  if (spec.notes)
+    slides.push({ title: rtl ? "\u0645\u0644\u0627\u062D\u0638\u0627\u062A" : "Notes", bullets: [spec.notes], layout: "bullets" });
+  return slides;
+}
+__name(outline, "outline");
+function renderDeckHtml(spec, computed, brand, options = {}) {
+  const rtl = spec.language === "ar";
+  const t = LABELS4[spec.language];
+  const arabicStack = fontStack(brand.arabicFont, "arabic");
+  const latinStack = fontStack(brand.latinFont, "latin");
+  const fontsUrl = options.fontsUrl ?? googleFontsUrl([brand.arabicFont, brand.latinFont].filter(Boolean));
+  const interactive = options.interactive ?? true;
+  const cover = `
+    <section class="slide cover" data-slide="0">
+      <div class="band"></div>
+      <div class="cover-body">
+        <div class="brand">${escapeHtml(brand.name)}</div>
+        <h1>${escapeHtml(spec.title)}</h1>
+        <p class="meta">${escapeHtml(spec.client.name || "")}</p>
+        <p class="meta small">${escapeHtml([spec.serial, spec.date].filter(Boolean).join("  \xB7  "))}</p>
+      </div>
+      <div class="accent-band"></div>
+    </section>`;
+  const contentSlides = outline(spec).map((slide, i) => {
+    const bullets = slide.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join("");
+    return `
+    <section class="slide content" data-slide="${i + 1}">
+      <div class="tab"></div>
+      <h2>${escapeHtml(slide.title)}</h2>
+      <ul>${bullets}</ul>
+      <span class="page">${i + 1}</span>
+    </section>`;
+  }).join("");
+  const closing = `
+    <section class="slide closing" data-slide="${outline(spec).length + 1}">
+      <div class="closing-body">
+        <div class="label">${escapeHtml(t.total)}</div>
+        <div class="total">${escapeHtml(computed.total)} <span class="cur">${escapeHtml(spec.currency)}</span></div>
+        <div class="brand">${escapeHtml(brand.name)}</div>
+        ${spec.paymentTerms ? `<div class="meta">${escapeHtml(t.terms)}: ${escapeHtml(spec.paymentTerms)}</div>` : ""}
+      </div>
+    </section>`;
+  const nav = interactive ? `<nav class="nav">
+      <button id="prev" aria-label="${escapeHtml(t.prev)}">\u2039</button>
+      <span id="counter">1 / ${outline(spec).length + 2}</span>
+      <button id="next" aria-label="${escapeHtml(t.next)}">\u203A</button>
+    </nav>` : "";
+  const script = interactive ? `<script>
+    const slides = [...document.querySelectorAll('.slide')];
+    let i = 0;
+    const counter = document.getElementById('counter');
+    function show(n) {
+      i = (n + slides.length) % slides.length;
+      slides.forEach((s, k) => s.classList.toggle('active', k === i));
+      if (counter) counter.textContent = (i + 1) + ' / ' + slides.length;
+    }
+    document.getElementById('next')?.addEventListener('click', () => show(i + 1));
+    document.getElementById('prev')?.addEventListener('click', () => show(i - 1));
+    addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') show(i + 1);
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') show(i - 1);
+    });
+    show(0);
+  <\/script>` : '<script>document.querySelectorAll(".slide").forEach(s => s.classList.add("active"));<\/script>';
+  const html = `<!doctype html>
+<html lang="${spec.language}" dir="${rtl ? "rtl" : "ltr"}">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>${escapeHtml(spec.title)} \u2014 ${escapeHtml(brand.name)}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="${escapeHtml(fontsUrl)}" />
+<style>
+  :root {
+    --primary: ${brand.primaryColor};
+    --accent: ${brand.accentColor};
+    --ink: ${brand.inkColor};
+    --surface: ${brand.surfaceColor};
+    --font-arabic: ${arabicStack};
+    --font-latin: ${latinStack};
+    --font: ${rtl ? arabicStack : latinStack};
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b1020; color: var(--ink); }
+  body { font-family: var(--font); }
+  .deck { position: relative; height: 100%; overflow: hidden; }
+  .slide {
+    position: absolute; inset: 0; display: none;
+    background: #fff; padding: 6vh 7vw;
+  }
+  .slide.active { display: block; animation: fade .25s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  h1, h2 { color: var(--primary); font-family: var(--font); line-height: 1.15; margin: 0 0 .6em; }
+  h1 { font-size: clamp(2rem, 5vw, 3.6rem); }
+  h2 { font-size: clamp(1.5rem, 3.4vw, 2.4rem); }
+  .cover { display: none; }
+  .cover.active { display: flex; flex-direction: column; justify-content: center; }
+  .band { position: absolute; top: 0; inset-inline: 0; height: 1.1vh; background: var(--primary); }
+  .accent-band { position: absolute; bottom: 0; inset-inline: 0; height: .7vh; background: var(--accent); }
+  .cover-body { max-width: 60ch; }
+  .brand { color: var(--primary); font-weight: 700; letter-spacing: .01em; }
+  .cover .brand { font-size: 1.1rem; margin-bottom: 1.2rem; }
+  .meta { color: var(--ink); opacity: .75; }
+  .meta.small { font-size: .85rem; opacity: .55; }
+  .tab { position: absolute; inset-inline-start: 0; top: 0; bottom: 0; width: .5vw; background: var(--accent); }
+  .content ul { margin: 0; padding-inline-start: 1.4em; display: grid; gap: .55em; font-size: clamp(1rem, 1.7vw, 1.35rem); }
+  .content li::marker { color: var(--accent); }
+  .page { position: absolute; inset-inline-end: 3vw; bottom: 3vh; color: var(--accent); font-weight: 700; }
+  .closing { display: none; background: var(--primary); color: #fff; }
+  .closing.active { display: flex; align-items: center; }
+  .closing .label { color: var(--accent); font-size: 1.1rem; }
+  .closing .total { font-size: clamp(2.4rem, 6vw, 4.5rem); font-weight: 800; margin: .2em 0 .6em; }
+  .closing .cur { font-size: .45em; opacity: .8; }
+  .closing .brand { color: #fff; margin-bottom: .4rem; }
+  .closing .meta { color: #fff; opacity: .8; }
+  .nav {
+    position: absolute; inset-inline-end: 2vw; bottom: 2vh; display: flex; align-items: center; gap: .6rem;
+    background: rgba(0,0,0,.45); color: #fff; border-radius: 999px; padding: .35rem .8rem;
+    font-size: .9rem; backdrop-filter: blur(6px);
+  }
+  .nav button {
+    all: unset; cursor: pointer; width: 1.8rem; height: 1.8rem; text-align: center; line-height: 1.8rem;
+    border-radius: 999px; background: rgba(255,255,255,.15); font-size: 1.2rem;
+  }
+  .nav button:hover { background: var(--accent); color: var(--primary); }
+  @media print {
+    .slide, .slide.active { display: block !important; position: relative; page-break-after: always; height: 100vh; }
+    .nav { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="deck">
+  ${cover}
+  ${contentSlides}
+  ${closing}
+  ${nav}
+</div>
+${script}
+</body>
+</html>`;
+  return new TextEncoder().encode(html);
+}
+__name(renderDeckHtml, "renderDeckHtml");
 
 // ../../packages/engine/src/brand.ts
 init_strip_cf_connecting_ip_header();
@@ -104602,17 +104777,20 @@ app.get("/documents/:id", async (c2) => {
   return c2.json({ document: rows[0] });
 });
 var renderSchema = external_exports.object({
-  formats: external_exports.array(external_exports.enum(["docx", "pdf", "pptx", "xlsx"])).default(["docx"]),
+  formats: external_exports.array(external_exports.enum(["docx", "pdf", "pptx", "xlsx", "html"])).default(["docx"]),
   brandId: external_exports.string().uuid().optional(),
   /** When true, store the rendered files instead of returning them. */
   persist: external_exports.boolean().default(false),
-  language: external_exports.enum(["ar", "en"]).optional()
+  language: external_exports.enum(["ar", "en"]).optional(),
+  /** Return the HTML deck inline instead of as a download. */
+  inline: external_exports.boolean().default(false)
 });
 var CONTENT_TYPES = {
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   pdf: "application/pdf",
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  html: "text/html; charset=utf-8"
 };
 function renderOne(format3, spec, computed, brand) {
   switch (format3) {
@@ -104622,6 +104800,8 @@ function renderOne(format3, spec, computed, brand) {
       return Promise.resolve(renderDeckPptx(spec, computed, brand));
     case "xlsx":
       return Promise.resolve(renderSheetXlsx(spec, computed, brand));
+    case "html":
+      return Promise.resolve(renderDeckHtml(spec, computed, brand));
     default:
       return renderQuoteDocx(spec, computed, brand);
   }
@@ -104663,13 +104843,17 @@ app.post("/documents/:id/render", async (c2) => {
   }
   if (body.data.formats.length === 1 && !body.data.persist) {
     const format3 = body.data.formats[0];
-    return new Response(rendered[format3], {
-      headers: {
-        "Content-Type": CONTENT_TYPES[format3],
-        "Content-Disposition": `attachment; filename="${baseName}.${format3}"`,
-        "X-Monarch-Storage": store.kind
-      }
-    });
+    const inline = body.data.inline && format3 === "html";
+    const headers = {
+      "Content-Type": CONTENT_TYPES[format3],
+      "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${baseName}.${format3}"`,
+      "X-Monarch-Storage": store.kind
+    };
+    if (inline) {
+      headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; frame-ancestors 'self'";
+      headers["X-Content-Type-Options"] = "nosniff";
+    }
+    return new Response(rendered[format3], { headers });
   }
   return c2.json({ files, storageKind: store.kind, brand: brand.name });
 });
@@ -104757,7 +104941,7 @@ var jsonError = /* @__PURE__ */ __name(async (request, env3, _ctx, middlewareCtx
 }, "jsonError");
 var middleware_miniflare3_json_error_default = jsonError;
 
-// .wrangler/tmp/bundle-DibeL5/middleware-insertion-facade.js
+// .wrangler/tmp/bundle-B3DInr/middleware-insertion-facade.js
 var __INTERNAL_WRANGLER_MIDDLEWARE__ = [
   middleware_ensure_req_body_drained_default,
   middleware_miniflare3_json_error_default
@@ -104794,7 +104978,7 @@ function __facade_invoke__(request, env3, ctx, dispatch, finalMiddleware) {
 }
 __name(__facade_invoke__, "__facade_invoke__");
 
-// .wrangler/tmp/bundle-DibeL5/middleware-loader.entry.ts
+// .wrangler/tmp/bundle-B3DInr/middleware-loader.entry.ts
 var __Facade_ScheduledController__ = class {
   constructor(scheduledTime, cron, noRetry) {
     this.scheduledTime = scheduledTime;

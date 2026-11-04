@@ -9,6 +9,7 @@ import {
   renderQuotePdf,
   renderDeckPptx,
   renderSheetXlsx,
+  renderDeckHtml,
   ruleBasedProvider,
   defaultProviders,
   chainProvider,
@@ -552,11 +553,13 @@ app.get('/documents/:id', async (c) => {
 });
 
 const renderSchema = z.object({
-  formats: z.array(z.enum(['docx', 'pdf', 'pptx', 'xlsx'])).default(['docx']),
+  formats: z.array(z.enum(['docx', 'pdf', 'pptx', 'xlsx', 'html'])).default(['docx']),
   brandId: z.string().uuid().optional(),
   /** When true, store the rendered files instead of returning them. */
   persist: z.boolean().default(false),
   language: z.enum(['ar', 'en']).optional(),
+  /** Return the HTML deck inline instead of as a download. */
+  inline: z.boolean().default(false),
 });
 
 const CONTENT_TYPES = {
@@ -564,6 +567,7 @@ const CONTENT_TYPES = {
   pdf: 'application/pdf',
   pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  html: 'text/html; charset=utf-8',
 } as const;
 
 type RenderFormat = keyof typeof CONTENT_TYPES;
@@ -581,6 +585,8 @@ function renderOne(
       return Promise.resolve(renderDeckPptx(spec, computed, brand));
     case 'xlsx':
       return Promise.resolve(renderSheetXlsx(spec, computed, brand));
+    case 'html':
+      return Promise.resolve(renderDeckHtml(spec, computed, brand));
     default:
       return renderQuoteDocx(spec, computed, brand);
   }
@@ -626,13 +632,20 @@ app.post('/documents/:id/render', async (c) => {
   // A single format returns the file itself; several return a manifest with links.
   if (body.data.formats.length === 1 && !body.data.persist) {
     const format = body.data.formats[0];
-    return new Response(rendered[format], {
-      headers: {
-        'Content-Type': CONTENT_TYPES[format],
-        'Content-Disposition': `attachment; filename="${baseName}.${format}"`,
-        'X-Monarch-Storage': store.kind,
-      },
-    });
+    const inline = body.data.inline && format === 'html';
+    const headers: Record<string, string> = {
+      'Content-Type': CONTENT_TYPES[format],
+      'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename="${baseName}.${format}"`,
+      'X-Monarch-Storage': store.kind,
+    };
+    if (inline) {
+      // The deck is generated from user data: forbid scripts and framing so an
+      // injected document cannot run in the API origin.
+      headers['Content-Security-Policy'] =
+        "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; frame-ancestors 'self'";
+      headers['X-Content-Type-Options'] = 'nosniff';
+    }
+    return new Response(rendered[format], { headers });
   }
 
   return c.json({ files, storageKind: store.kind, brand: brand.name });
