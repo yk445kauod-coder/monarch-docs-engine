@@ -8,6 +8,8 @@ export interface Env {
   ENVIRONMENT: string;
   DEFAULT_TAX_RATE: string;
   APP_ORIGIN?: string;
+  /** Legacy FCM server key. When absent, push is skipped and only the in-app feed is written. */
+  FCM_SERVER_KEY?: string;
   R2?: R2Bucket;
 }
 

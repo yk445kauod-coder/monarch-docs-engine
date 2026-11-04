@@ -241,6 +241,9 @@ export interface SessionUser {
   org_id: string;
   org_name: string;
   plan: string;
+  isPlatformAdmin?: boolean;
+  planExpiresAt?: string | null;
+  unreadNotifications?: number;
   usage?: { period: string; documentsCreated: number; rendersCount: number; llmTokens: number };
   planDetail?: {
     id: string;
@@ -266,6 +269,8 @@ export interface PlanRecord {
   id: string;
   name: string;
   priceMonthlyUsd: number;
+  priceMonthlyEgp: number;
+  tagline: string | null;
   documentsPerMonth: number | null;
   seats: number | null;
   whatsappEnabled: boolean;
@@ -275,6 +280,208 @@ export interface PlanRecord {
 
 export async function listPlans(): Promise<{ plans: PlanRecord[] }> {
   return request<{ plans: PlanRecord[] }>('/pricing');
+}
+
+// ------------------------------------------------------------------ billing
+
+export interface BillingInfo {
+  instapayIpa: string;
+  supportEmail: string;
+  contactWhatsapp: string;
+  foreignNote: string;
+  foreignPlanName: string;
+  plans: {
+    id: string;
+    name: string;
+    priceMonthlyEgp: number;
+    priceMonthlyUsd: number;
+    tagline: string | null;
+    documentsPerMonth: number | null;
+  }[];
+}
+
+export interface PaymentRequest {
+  id: string;
+  planId: string;
+  method: string;
+  reference: string;
+  amount: number;
+  currency: string;
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
+  payerName: string | null;
+  payerIpa: string | null;
+  proofKey: string | null;
+  proofNote: string | null;
+  reviewNote: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+}
+
+export async function billingInfo(): Promise<BillingInfo> {
+  return request<BillingInfo>('/billing/info');
+}
+
+export async function listPaymentRequests(): Promise<{ requests: PaymentRequest[] }> {
+  return request<{ requests: PaymentRequest[] }>('/billing/requests');
+}
+
+export async function createPaymentRequest(
+  planId: 'pro' | 'agency',
+): Promise<{ request: PaymentRequest; instapayIpa: string; supportEmail: string }> {
+  return request('/billing/requests', { method: 'POST', body: JSON.stringify({ planId, currency: 'EGP' }) });
+}
+
+export async function submitPaymentProof(
+  id: string,
+  proof: { payerName?: string; payerIpa?: string; proofKey?: string; proofNote?: string },
+): Promise<{ request: PaymentRequest }> {
+  return request(`/billing/requests/${id}/proof`, { method: 'POST', body: JSON.stringify(proof) });
+}
+
+export async function redeemCode(code: string): Promise<{ ok: boolean; planId: string; expiresAt: string | null }> {
+  return request('/billing/redeem', { method: 'POST', body: JSON.stringify({ code }) });
+}
+
+// ------------------------------------------------------------ notifications
+
+export interface NotificationRecord {
+  id: string;
+  kind: string;
+  title: string;
+  body: string | null;
+  data: Record<string, unknown>;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export async function listNotifications(): Promise<{ notifications: NotificationRecord[]; unread: number }> {
+  return request('/notifications');
+}
+
+export async function markNotificationsRead(ids?: string[]): Promise<{ ok: boolean; updated: number }> {
+  return request('/notifications/read', { method: 'POST', body: JSON.stringify(ids ? { ids } : {}) });
+}
+
+export async function registerDevice(input: {
+  token: string;
+  platform?: 'web' | 'android' | 'ios' | 'desktop';
+  label?: string;
+}): Promise<{ ok: boolean }> {
+  return request('/devices', { method: 'POST', body: JSON.stringify(input) });
+}
+
+// ------------------------------------------------------------------ admin
+
+export interface AdminStats {
+  orgs: number;
+  users: number;
+  documents: number;
+  pendingPayments: number;
+  activeCodes: number;
+  byPlan: { plan: string; count: number }[];
+  revenue: { currency: string; total: number }[];
+}
+
+export interface AdminOrg {
+  id: string;
+  name: string;
+  plan: string;
+  plan_started_at: string | null;
+  plan_expires_at: string | null;
+  created_at: string;
+  users: number;
+  documents: number;
+}
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  role: string;
+  is_platform_admin: boolean;
+  org_id: string;
+  org_name: string;
+  created_at: string;
+}
+
+export interface RedeemCodeRecord {
+  id: string;
+  planId: string;
+  codeHint: string;
+  durationDays: number;
+  maxUses: number;
+  usedCount: number;
+  note: string | null;
+  expiresAt: string | null;
+  disabled: boolean;
+  createdAt: string;
+}
+
+export async function adminStats(): Promise<AdminStats> {
+  return request('/admin/stats');
+}
+
+export async function adminOrgs(q?: string): Promise<{ orgs: AdminOrg[] }> {
+  return request(`/admin/orgs${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+}
+
+export async function adminUsers(q?: string): Promise<{ users: AdminUser[] }> {
+  return request(`/admin/users${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+}
+
+export async function adminSetOrgPlan(
+  orgId: string,
+  planId: 'free' | 'pro' | 'agency',
+  durationDays: number | null = 30,
+): Promise<{ ok: boolean }> {
+  return request(`/admin/orgs/${orgId}/plan`, {
+    method: 'POST',
+    body: JSON.stringify({ planId, durationDays }),
+  });
+}
+
+export async function adminSetUserAdmin(userId: string, admin: boolean): Promise<{ ok: boolean }> {
+  return request(`/admin/users/${userId}/admin`, { method: 'POST', body: JSON.stringify({ admin }) });
+}
+
+export async function adminPayments(status = 'pending'): Promise<{ payments: (PaymentRequest & { org_name?: string; orgName?: string })[] }> {
+  return request(`/admin/payments?status=${status}`);
+}
+
+export async function adminApprovePayment(id: string, note?: string): Promise<{ ok?: boolean }> {
+  return request(`/admin/payments/${id}/approve`, { method: 'POST', body: JSON.stringify({ note }) });
+}
+
+export async function adminRejectPayment(id: string, note?: string): Promise<{ ok?: boolean }> {
+  return request(`/admin/payments/${id}/reject`, { method: 'POST', body: JSON.stringify({ note }) });
+}
+
+export async function adminCodes(): Promise<{ codes: RedeemCodeRecord[] }> {
+  return request('/admin/codes');
+}
+
+export async function adminCreateCode(input: {
+  planId: 'pro' | 'agency';
+  durationDays?: number;
+  maxUses?: number;
+  note?: string;
+}): Promise<{ code: string; record: RedeemCodeRecord }> {
+  return request('/admin/codes', { method: 'POST', body: JSON.stringify(input) });
+}
+
+export async function adminDisableCode(id: string, disabled: boolean): Promise<{ ok: boolean }> {
+  return request(`/admin/codes/${id}/disable`, { method: 'POST', body: JSON.stringify({ disabled }) });
+}
+
+export async function adminSettings(): Promise<{ settings: Record<string, unknown> }> {
+  return request('/admin/settings');
+}
+
+export async function adminSaveSettings(settings: Record<string, unknown>): Promise<{ ok: boolean }> {
+  return request('/admin/settings', { method: 'PUT', body: JSON.stringify(settings) });
+}
+
+export async function adminBroadcast(title: string, body?: string, orgId?: string): Promise<{ ok: boolean; sent: number }> {
+  return request('/admin/notify', { method: 'POST', body: JSON.stringify({ title, body, orgId }) });
 }
 
 export interface ChannelRecord {

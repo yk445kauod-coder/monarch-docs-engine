@@ -35,6 +35,25 @@ import {
 import { db, type Env, type Sql } from './db.js';
 import { blobStore } from './storage.js';
 import { listPlans, loadOrgPlan, loadUsage, consumeDocument, consumeRender } from './quota.js';
+import { authMiddleware } from './middleware.js';
+import { adminRoutes } from './admin.js';
+import {
+  attachProof,
+  createPaymentRequest,
+  expirePlans,
+  getSetting,
+  listPaymentRequests,
+  redeemCode,
+  toPaymentRequest,
+} from './billing.js';
+import {
+  listNotifications,
+  markNotificationsRead,
+  notify,
+  registerDevice,
+  removeDevice,
+  unreadCount,
+} from './notifications.js';
 import {
   toBrandKit,
   loadBrand,
@@ -79,7 +98,6 @@ type AppEnv = { Bindings: Env; Variables: { userId: string; orgId: string } };
 type Ctx = Context<AppEnv>;
 
 const app = new Hono<AppEnv>();
-
 app.use('*', cors());
 
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -174,39 +192,40 @@ app.use('/price-lists', authMiddleware);
 app.use('/documents/*', authMiddleware);
 app.use('/documents', authMiddleware);
 app.use('/files', authMiddleware);
-
-async function authMiddleware(c: Ctx, next: () => Promise<void>): Promise<Response | void> {
-  const token = bearer(c.req.header('Authorization'));
-  if (!token) return c.json({ error: 'unauthorized' }, 401);
-  const rows = await db(c.env)`
-    select u.id as user_id, u.org_id, s.expires_at
-    from sessions s join users u on u.id = s.user_id
-    where s.token_hash = ${await sha256Hex(token)} limit 1`;
-  const session = rows[0];
-  if (!session) return c.json({ error: 'unauthorized' }, 401);
-  if (new Date(session.expires_at as string).getTime() < Date.now()) {
-    return c.json({ error: 'session_expired' }, 401);
-  }
-  c.set('userId', session.user_id as string);
-  c.set('orgId', session.org_id as string);
-  await next();
-}
+app.use('/billing/*', authMiddleware);
+app.use('/billing', authMiddleware);
+app.use('/notifications/*', authMiddleware);
+app.use('/notifications', authMiddleware);
+app.use('/devices/*', authMiddleware);
+app.use('/devices', authMiddleware);
 
 app.get('/me', async (c) => {
   const sql = db(c.env);
+  // Opportunistic downgrade: a Worker has no scheduler, so expired plans are
+  // swept whenever a user shows up.
+  await expirePlans(c.env).catch(() => 0);
   const rows = await sql`
-    select u.id, u.email, u.role, o.id as org_id, o.name as org_name, o.plan
+    select u.id, u.email, u.role, u.is_platform_admin, o.id as org_id, o.name as org_name,
+           o.plan, o.plan_expires_at
     from users u join orgs o on o.id = u.org_id
     where u.id = ${c.get('userId')} limit 1`;
   const user = rows[0];
   if (!user) return c.json({});
 
-  const [plan, usage, seats] = await Promise.all([
+  const [plan, usage, seats, unread] = await Promise.all([
     loadOrgPlan(c.env, c.get('orgId')),
     loadUsage(c.env, c.get('orgId')),
     sql`select count(*)::int as count from users where org_id = ${c.get('orgId')}`,
+    unreadCount(c.env, c.get('orgId')),
   ]);
-  return c.json({ ...user, usage, plan: { ...plan, seatsUsed: Number(seats[0]?.count ?? 1) } });
+  return c.json({
+    ...user,
+    isPlatformAdmin: Boolean(user.is_platform_admin),
+    planExpiresAt: user.plan_expires_at ?? null,
+    usage,
+    unreadNotifications: unread,
+    plan: { ...plan, seatsUsed: Number(seats[0]?.count ?? 1) },
+  });
 });
 
 // --------------------------------------------------------------- pricing
@@ -216,6 +235,133 @@ app.get('/pricing', async (c) => {
   const plans = await listPlans(c.env);
   return c.json({ plans });
 });
+
+// ---------------------------------------------------------------- billing
+
+/**
+ * How to pay, without needing an account. The InstaPay IPA and the support
+ * address come from platform settings so the owner can change them live.
+ */
+app.get('/billing/info', async (c) => {
+  const [instapayIpa, supportEmail, contactWhatsapp, foreignNote] = await Promise.all([
+    getSetting(c.env, 'instapay_ipa', ''),
+    getSetting(c.env, 'support_email', 'egytronic.official@googlemail.com'),
+    getSetting(c.env, 'contact_whatsapp', ''),
+    getSetting(c.env, 'foreign_note', 'لغير المقيمين في مصر: تواصل مع الفريق لتفعيل خطة Plus'),
+  ]);
+  const plans = await listPlans(c.env);
+  return c.json({
+    instapayIpa,
+    supportEmail,
+    contactWhatsapp,
+    foreignNote,
+    // Foreign customers cannot use InstaPay: they are routed to the team.
+    foreignPlanName: 'Plus',
+    plans: plans.map((p) => ({
+      id: p.id,
+      name: p.name,
+      priceMonthlyEgp: p.priceMonthlyEgp,
+      priceMonthlyUsd: p.priceMonthlyUsd,
+      tagline: p.tagline,
+      documentsPerMonth: p.documentsPerMonth,
+    })),
+  });
+});
+
+app.get('/billing/requests', async (c) => {
+  return c.json({ requests: await listPaymentRequests(c.env, c.get('orgId')) });
+});
+
+/**
+ * Start an InstaPay payment. Creates a pending claim and returns the IPA plus
+ * the reference the customer must write in the transfer note.
+ */
+app.post('/billing/requests', async (c) => {
+  const body = z
+    .object({ planId: z.enum(['pro', 'agency']), currency: z.enum(['EGP', 'USD']).default('EGP') })
+    .safeParse(await c.req.json().catch(() => ({})));
+  if (!body.success) return c.json({ error: 'invalid_input' }, 400);
+
+  // InstaPay is EGP-only and Egypt-only; USD means "contact the team".
+  if (body.data.currency !== 'EGP') {
+    return c.json({ error: 'contact_team_to_subscribe', planName: 'Plus' }, 402);
+  }
+
+  const request = await createPaymentRequest(c.env, c.get('orgId'), c.get('userId'), {
+    planId: body.data.planId,
+  });
+  const instapayIpa = await getSetting(c.env, 'instapay_ipa', '');
+  const supportEmail = await getSetting(c.env, 'support_email', 'egytronic.official@googlemail.com');
+  return c.json({ request, instapayIpa, supportEmail }, 201);
+});
+
+/** Attach proof of an InstaPay transfer to a pending request. */
+app.post('/billing/requests/:id/proof', async (c) => {
+  const body = z
+    .object({
+      payerName: z.string().optional(),
+      payerIpa: z.string().optional(),
+      proofKey: z.string().optional(),
+      proofNote: z.string().optional(),
+    })
+    .safeParse(await c.req.json().catch(() => ({})));
+  if (!body.success) return c.json({ error: 'invalid_input' }, 400);
+  const updated = await attachProof(c.env, c.get('orgId'), c.req.param('id'), body.data);
+  if (!updated) return c.json({ error: 'not_found_or_not_pending' }, 404);
+  return c.json({ request: updated });
+});
+
+/** Redeem a code the team issued. Activates the plan immediately. */
+app.post('/billing/redeem', async (c) => {
+  const body = z.object({ code: z.string().min(4) }).safeParse(await c.req.json().catch(() => ({})));
+  if (!body.success) return c.json({ error: 'invalid_input' }, 400);
+  const result = await redeemCode(c.env, c.get('orgId'), c.get('userId'), body.data.code);
+  if (!result.ok) return c.json({ error: result.reason }, 400);
+  return c.json({ ok: true, planId: result.planId, expiresAt: result.expiresAt });
+});
+
+// ---------------------------------------------------------------- notifications
+
+app.get('/notifications', async (c) => {
+  const [items, unread] = await Promise.all([
+    listNotifications(c.env, c.get('orgId')),
+    unreadCount(c.env, c.get('orgId')),
+  ]);
+  return c.json({ notifications: items, unread });
+});
+
+app.post('/notifications/read', async (c) => {
+  const body = z.object({ ids: z.array(z.string().uuid()).optional() }).safeParse(
+    await c.req.json().catch(() => ({})),
+  );
+  const updated = await markNotificationsRead(c.env, c.get('orgId'), body.success ? body.data.ids : undefined);
+  return c.json({ ok: true, updated });
+});
+
+/** Register a device for push. Called by the app after the user signs in. */
+app.post('/devices', async (c) => {
+  const body = z
+    .object({
+      token: z.string().min(8),
+      platform: z.enum(['web', 'android', 'ios', 'desktop']).default('web'),
+      label: z.string().optional(),
+    })
+    .safeParse(await c.req.json().catch(() => ({})));
+  if (!body.success) return c.json({ error: 'invalid_input' }, 400);
+  await registerDevice(c.env, c.get('orgId'), c.get('userId'), body.data);
+  return c.json({ ok: true }, 201);
+});
+
+app.delete('/devices', async (c) => {
+  const token = c.req.query('token');
+  if (!token) return c.json({ error: 'missing_token' }, 400);
+  const ok = await removeDevice(c.env, c.get('orgId'), token);
+  return c.json({ ok });
+});
+
+// ---------------------------------------------------------------- platform admin
+
+app.route('/', adminRoutes);
 
 // ---------------------------------------------------------------- brands
 

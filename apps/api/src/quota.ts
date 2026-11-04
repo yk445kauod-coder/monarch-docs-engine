@@ -10,6 +10,8 @@ export interface Plan {
   id: string;
   name: string;
   priceMonthlyUsd: number;
+  priceMonthlyEgp: number;
+  tagline: string | null;
   documentsPerMonth: number | null;
   seats: number | null;
   whatsappEnabled: boolean;
@@ -42,6 +44,8 @@ function toPlan(row: Row | undefined): Plan | null {
     id: row.id as string,
     name: row.name as string,
     priceMonthlyUsd: Number(row.price_monthly_usd),
+    priceMonthlyEgp: Number(row.price_monthly_egp ?? 0),
+    tagline: (row.tagline as string) ?? null,
     documentsPerMonth: row.documents_per_month === null ? null : Number(row.documents_per_month),
     seats: row.seats === null ? null : Number(row.seats),
     whatsappEnabled: Boolean(row.whatsapp_enabled),

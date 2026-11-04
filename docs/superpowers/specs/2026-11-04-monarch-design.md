@@ -191,13 +191,36 @@ POST /documents/:id/render     { formats:[docx,pdf] }  → files (R2 signed URLs
 POST /documents/:id/send       { channel, to }         → blocked if audit != ok
 POST /webhooks/:source         (signed)                → intake → document draft
 GET  /pricing
-POST /billing/checkout · /billing/webhook
+GET  /billing/info             → IPA + support email + plans (public)
+POST /billing/requests         { planId }              → InstaPay claim + reference
+POST /billing/requests/:id/proof                        → attach transfer proof
+POST /billing/redeem           { code }                → activate plan now
+GET/POST /notifications · /notifications/read
+POST/DELETE /devices           { token, platform }     → push registration
+--- platform owner (is_platform_admin) ---
+POST /platform/claim                                   → first owner only
+GET  /admin/stats · /admin/orgs · /admin/users
+POST /admin/orgs/:id/plan      { planId, durationDays } → override
+POST /admin/payments/:id/approve · /reject
+GET/POST /admin/codes · /admin/codes/:id/disable
+GET/PUT /admin/settings · POST /admin/notify
 ```
 
 ### 5.4 Channels
 - **Webhook**: مصدر مخصّص، HMAC signature verification، `source` → org mapping، يطلّع مستند draft + audit.
 - **WhatsApp/wa.me**: رابط `wa.me` للبداية (يفتح محادثة ببيانات مبدئية)، و WhatsApp Cloud API webhook للاستقبال (توكن Meta مطلوب لاحقاً).
 - كل قناة ليها `channels` row + secret، وتحديد معدّل (rate limit) لكل org.
+
+### 5.6 Notifications & push
+- **Feed داخلي** (`notifications` table) هو المصدر — أي حدث مهم بيتكتب صف ويظهر في جرس الإشعارات فوراً.
+- **Push (FCM)** طبقة best-effort فوقه: لو `FCM_SERVER_KEY` موجود، الإشعار يتبعت لكل الأجهزة المسجّلة (`device_tokens`)؛ ولو مش موجود، الجرس بيشتغل عادي.
+- الأحداث الحالية: تأكيد/رفض دفع، تفعيل باقة، وإشعارات جماعية من المالك.
+
+### 5.7 Super admin (لوحة المالك)
+- صلاحية `is_platform_admin` على المستخدم (مش على الباقة)، والـ middleware بيتحقق قبل أي handler.
+- **أول مالك** يتعمل عبر `POST /platform/claim` وده شغّال بس طول ما مفيش مالك — يعني مفيش باسورد ثابت في الكود.
+- بيشوف: إحصائيات المنصة، كل الشركات والمستخدمين، المدفوعات (موافقة/رفض)، أكواد التفعيل (إنشاء/تعطيل)، إعدادات المنصة (IPA/الدعم)، وإشعار جماعي.
+- حماية: مينفعش تشيل صلاحية آخر مالك (`last_owner`).
 
 ### 5.5 MCP server
 MCP server (Worker أو Worker + Durable Object) يعرّض أدوات:
@@ -211,14 +234,16 @@ auth بمفتاح org. أي عميل MCP يقدر يستخدم المحرك. **�
 - **Auth:** email+password (argon2/bcrypt via WebCrypto-friendly lib) + sessions في Neon، cookies HttpOnly/Secure. (OAuth لاحقاً.)
 - **Tenancy:** كل صف مربوط بـ `org_id`؛ middleware بيتأكد إن الـ session org == المطلوب.
 - **Pricing (مقترح):**
-  | الباقة | السعر | الحدود |
-  |---|---|---|
-  | Free | 0 | 5 مستندات/شهر، علامة مائية، براند واحد |
-  | Pro | $19/شهر | 100 مستند/شهر، براندات غير محدودة، Audit كامل، PDF بلا علامة |
-  | Agency | $79/شهر | 1000 مستند، متعدد المستخدمين، Webhooks + WhatsApp، API + MCP |
-  - **Add-ons:** Brand setup لمرة واحدة، مستندات إضافية.
-  - **الدفع:** Stripe (لما يتوفر المفتاح) — `/billing/*` جاهزة للربط. الأجانب بالدولار.
+  | الباقة | السعر (مصر) | السعر (دولي) | الحدود |
+  |---|---|---|---|
+  | Free | 0 | 0 | 10 مستندات/شهر، براند واحد |
+  | Pro | 1500 ج.م/شهر | $29/شهر | 300 مستند/شهر، Audit كامل، PDF بلا علامة |
+  | Agency | 5000 ج.م/شهر | $99/شهر | بلا حدود، متعدد المستخدمين، Webhooks + WhatsApp، API + MCP |
+  - **الدفع المحلي: InstaPay.** مفيش Stripe ومفيش بوابة كروت. InstaPay تحويل فوري (push) لعنوان IPA، فالمسار: النظام يعرض الـ IPA + مرجع فريد → العميل يحوّل من تطبيق بنكه → يرفع إثبات → المالك/الفريق يوافق → الموافقة هي اللي بتفعّل الباقة.
+  - **الدفع الدولي:** مفيش self-serve. الصفحة بتقول "تواصل مع الفريق لتفعيل خطة Plus"، والفريق يفعّل بكود أو override مباشر.
+  - **أكواد التفعيل (Redeem codes):** الفريق يصدر كود بعد استلام الدفع، والعميل يفعّله داخل التطبيق فوراً. بيتخزن hash بس (زي كلمات السر) — النص الأصلي يظهر مرة واحدة.
   - كل عملية إنشاء مستند بتزوّد `usage_counters` وتتحقق من الباقة قبل التنفيذ.
+  - **الانتهاء:** مفيش scheduler في الـ Worker، فتنقية الاشتراكات المنتهية بتشتغل عند `/me` وعند طلب من لوحة المالك.
 
 ---
 

@@ -33,6 +33,9 @@ import {
 import { exportToHtml, exportToImage } from './services/exportService';
 import QuotationPreview from './components/QuotationPreview';
 import ChannelsPanel from './components/ChannelsPanel';
+import BillingPanel from './components/BillingPanel';
+import AdminPanel from './components/AdminPanel';
+import NotificationsBell from './components/NotificationsBell';
 import AuthGate from './components/AuthGate';
 import { 
   PlusIcon, SparklesIcon, TrashIcon, DocumentTextIcon, CodeBracketIcon, DocumentIcon, PrinterIcon, UserIcon, 
@@ -113,7 +116,7 @@ export default function App() {
   const [attachFile, setAttachFile] = useState<File | null>(null);
   const [audioClip, setAudioClip] = useState<File | null>(null);
   const [isRecording, setIsRecording] = useState(false);
-  const [activeTab, setActiveTab] = useState<'details' | 'items' | 'design' | 'channels' | 'saved'>('details');
+  const [activeTab, setActiveTab] = useState<'details' | 'items' | 'design' | 'channels' | 'billing' | 'admin' | 'saved'>('details');
   const [savedQuotes, setSavedQuotes] = useState<DocumentRecord[]>([]);
   const [docScope, setDocScope] = useState<DocumentScope>('active');
   const [currentDocId, setCurrentDocId] = useState<string | null>(null);
@@ -611,15 +614,16 @@ export default function App() {
             <span className={`text-[10px] font-black px-3 py-1.5 rounded-full tracking-widest ${saveState === 'error' ? 'bg-red-500/80' : saveState === 'saving' ? 'bg-amber-500/80' : 'bg-emerald-500/80'}`}>
               {saveState === 'error' ? 'فشل الحفظ' : saveState === 'saving' ? 'جارٍ الحفظ…' : 'محفوظ'}
             </span>
+            <NotificationsBell />
             <button onClick={() => setIsSetup(false)} className="text-[10px] bg-white/10 px-4 py-2 rounded-full font-black hover:bg-white/20 transition-all tracking-widest uppercase">تعديل الهوية</button>
             <button onClick={handleLogout} className="text-[10px] bg-white/10 px-4 py-2 rounded-full font-black hover:bg-white/20 transition-all tracking-widest uppercase">خروج</button>
           </div>
         </div>
 
         <div className="flex bg-slate-50 shrink-0 border-b border-slate-200 p-2 gap-2">
-          {(['details', 'items', 'design', 'channels', 'saved'] as const).map((tab) => (
+          {(['details', 'items', 'design', 'channels', 'billing', ...(session?.isPlatformAdmin ? (['admin'] as const) : []), 'saved'] as const).map((tab) => (
             <button key={tab} onClick={() => setActiveTab(tab)} className={`flex-1 py-4 text-[11px] font-black transition-all rounded-2xl ${activeTab === tab ? 'bg-indigo-600 text-white shadow-xl shadow-indigo-100' : 'text-slate-400 hover:bg-slate-200 hover:text-slate-600'}`}>
-              {tab === 'details' ? 'المعلومات' : tab === 'items' ? 'البنود' : tab === 'design' ? 'القوالب' : tab === 'channels' ? 'القنوات' : 'الأرشيف'}
+              {tab === 'details' ? 'المعلومات' : tab === 'items' ? 'البنود' : tab === 'design' ? 'القوالب' : tab === 'channels' ? 'القنوات' : tab === 'billing' ? 'الباقة' : tab === 'admin' ? 'المنصة' : 'الأرشيف'}
             </button>
           ))}
         </div>
@@ -954,6 +958,10 @@ export default function App() {
           )}
           
           {activeTab === 'channels' && <ChannelsPanel plan={currentPlan} />}
+          {activeTab === 'billing' && (
+            <BillingPanel currentPlan={session?.plan ?? 'free'} onPlanChanged={() => void refreshUsage()} />
+          )}
+          {activeTab === 'admin' && session?.isPlatformAdmin && <AdminPanel />}
 
           {activeTab === 'saved' && (
             <div className="space-y-4 animate-in slide-in-from-right duration-300">
