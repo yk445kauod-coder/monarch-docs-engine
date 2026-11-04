@@ -7,6 +7,8 @@ import {
   extractDocument,
   renderQuoteDocx,
   renderQuotePdf,
+  renderDeckPptx,
+  renderSheetXlsx,
   ruleBasedProvider,
   defaultProviders,
   chainProvider,
@@ -550,7 +552,7 @@ app.get('/documents/:id', async (c) => {
 });
 
 const renderSchema = z.object({
-  formats: z.array(z.enum(['docx', 'pdf'])).default(['docx']),
+  formats: z.array(z.enum(['docx', 'pdf', 'pptx', 'xlsx'])).default(['docx']),
   brandId: z.string().uuid().optional(),
   /** When true, store the rendered files instead of returning them. */
   persist: z.boolean().default(false),
@@ -560,7 +562,29 @@ const renderSchema = z.object({
 const CONTENT_TYPES = {
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   pdf: 'application/pdf',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 } as const;
+
+type RenderFormat = keyof typeof CONTENT_TYPES;
+
+function renderOne(
+  format: RenderFormat,
+  spec: DocumentSpec & { serial?: string },
+  computed: never,
+  brand: BrandKit,
+): Promise<Uint8Array> {
+  switch (format) {
+    case 'pdf':
+      return renderQuotePdf(spec, computed, brand, { direction: spec.language === 'en' ? 'ltr' : 'rtl' });
+    case 'pptx':
+      return Promise.resolve(renderDeckPptx(spec, computed, brand));
+    case 'xlsx':
+      return Promise.resolve(renderSheetXlsx(spec, computed, brand));
+    default:
+      return renderQuoteDocx(spec, computed, brand);
+  }
+}
 
 app.post('/documents/:id/render', async (c) => {
   const body = renderSchema.safeParse(await c.req.json().catch(() => ({})));
@@ -585,17 +609,14 @@ app.post('/documents/:id/render', async (c) => {
   const store = blobStore(c.env);
   const rendered: Record<string, Uint8Array> = {};
   for (const format of body.data.formats) {
-    rendered[format] =
-      format === 'pdf'
-        ? await renderQuotePdf(spec, computed, brand, { direction: spec.language === 'en' ? 'ltr' : 'rtl' })
-        : await renderQuoteDocx(spec, computed, brand);
+    rendered[format] = await renderOne(format, spec, computed, brand);
   }
 
   const baseName = doc.serial ?? 'document';
   const files: { format: string; key: string; bytes: number; storageKind: string }[] = [];
   for (const [format, bytes] of Object.entries(rendered)) {
     const key = `orgs/${orgId}/documents/${doc.id}/${baseName}.${format}`;
-    await store.put(key, bytes, CONTENT_TYPES[format as keyof typeof CONTENT_TYPES]);
+    await store.put(key, bytes, CONTENT_TYPES[format as RenderFormat]);
     await sql`
       insert into document_files (document_id, r2_key, storage_kind, format, bytes)
       values (${doc.id}, ${key}, ${store.kind}, ${format}, ${bytes.length})`;

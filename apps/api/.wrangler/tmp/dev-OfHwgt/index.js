@@ -37,14 +37,14 @@ var __publicField = (obj, key2, value) => {
   return value;
 };
 
-// .wrangler/tmp/bundle-Il6zim/strip-cf-connecting-ip-header.js
+// .wrangler/tmp/bundle-DibeL5/strip-cf-connecting-ip-header.js
 function stripCfConnectingIPHeader(input, init3) {
   const request = new Request(input, init3);
   request.headers.delete("CF-Connecting-IP");
   return request;
 }
 var init_strip_cf_connecting_ip_header = __esm({
-  ".wrangler/tmp/bundle-Il6zim/strip-cf-connecting-ip-header.js"() {
+  ".wrangler/tmp/bundle-DibeL5/strip-cf-connecting-ip-header.js"() {
     "use strict";
     __name(stripCfConnectingIPHeader, "stripCfConnectingIPHeader");
     globalThis.fetch = new Proxy(globalThis.fetch, {
@@ -513,9 +513,9 @@ var init_read_stream = __esm({
     init_performance2();
     ReadStream = class extends Socket {
       fd;
-      constructor(fd2) {
+      constructor(fd3) {
         super();
-        this.fd = fd2;
+        this.fd = fd3;
       }
       isRaw = false;
       setRawMode(mode) {
@@ -540,9 +540,9 @@ var init_write_stream = __esm({
     init_performance2();
     WriteStream = class extends Socket2 {
       fd;
-      constructor(fd2) {
+      constructor(fd3) {
         super();
-        this.fd = fd2;
+        this.fd = fd3;
       }
       clearLine(dir3, callback) {
         callback && callback();
@@ -1956,24 +1956,24 @@ var require_trees = __commonJS({
     __name(pqdownheap, "pqdownheap");
     function compress_block(s, ltree, dtree) {
       var dist;
-      var lc2;
+      var lc3;
       var lx = 0;
       var code2;
       var extra;
       if (s.last_lit !== 0) {
         do {
           dist = s.pending_buf[s.d_buf + lx * 2] << 8 | s.pending_buf[s.d_buf + lx * 2 + 1];
-          lc2 = s.pending_buf[s.l_buf + lx];
+          lc3 = s.pending_buf[s.l_buf + lx];
           lx++;
           if (dist === 0) {
-            send_code(s, lc2, ltree);
+            send_code(s, lc3, ltree);
           } else {
-            code2 = _length_code[lc2];
+            code2 = _length_code[lc3];
             send_code(s, code2 + LITERALS + 1, ltree);
             extra = extra_lbits[code2];
             if (extra !== 0) {
-              lc2 -= base_length[code2];
-              send_bits(s, lc2, extra);
+              lc3 -= base_length[code2];
+              send_bits(s, lc3, extra);
             }
             dist--;
             code2 = d_code(dist);
@@ -2263,17 +2263,17 @@ var require_trees = __commonJS({
       }
     }
     __name(_tr_flush_block, "_tr_flush_block");
-    function _tr_tally(s, dist, lc2) {
+    function _tr_tally(s, dist, lc3) {
       s.pending_buf[s.d_buf + s.last_lit * 2] = dist >>> 8 & 255;
       s.pending_buf[s.d_buf + s.last_lit * 2 + 1] = dist & 255;
-      s.pending_buf[s.l_buf + s.last_lit] = lc2 & 255;
+      s.pending_buf[s.l_buf + s.last_lit] = lc3 & 255;
       s.last_lit++;
       if (dist === 0) {
-        s.dyn_ltree[lc2 * 2]++;
+        s.dyn_ltree[lc3 * 2]++;
       } else {
         s.matches++;
         dist--;
-        s.dyn_ltree[(_length_code[lc2] + LITERALS + 1) * 2]++;
+        s.dyn_ltree[(_length_code[lc3] + LITERALS + 1) * 2]++;
         s.dyn_dtree[d_code(dist) * 2]++;
       }
       return s.last_lit === s.lit_bufsize - 1;
@@ -2337,13 +2337,13 @@ var require_crc32 = __commonJS({
     }
     __name(makeTable, "makeTable");
     var crcTable = makeTable();
-    function crc32(crc2, buf, len2, pos) {
+    function crc32(crc3, buf, len2, pos) {
       var t = crcTable, end = pos + len2;
-      crc2 ^= -1;
+      crc3 ^= -1;
       for (var i = pos; i < end; i++) {
-        crc2 = crc2 >>> 8 ^ t[(crc2 ^ buf[i]) & 255];
+        crc3 = crc3 >>> 8 ^ t[(crc3 ^ buf[i]) & 255];
       }
-      return crc2 ^ -1;
+      return crc3 ^ -1;
     }
     __name(crc32, "crc32");
     module.exports = crc32;
@@ -2440,11 +2440,11 @@ var require_deflate = __commonJS({
     var BS_FINISH_STARTED = 3;
     var BS_FINISH_DONE = 4;
     var OS_CODE = 3;
-    function err2(strm, errorCode) {
+    function err3(strm, errorCode) {
       strm.msg = msg[errorCode];
       return errorCode;
     }
-    __name(err2, "err");
+    __name(err3, "err");
     function rank(f) {
       return (f << 1) - (f > 4 ? 9 : 0);
     }
@@ -3031,7 +3031,7 @@ var require_deflate = __commonJS({
     function deflateResetKeep(strm) {
       var s;
       if (!strm || !strm.state) {
-        return err2(strm, Z_STREAM_ERROR);
+        return err3(strm, Z_STREAM_ERROR);
       }
       strm.total_in = strm.total_out = 0;
       strm.data_type = Z_UNKNOWN;
@@ -3083,7 +3083,7 @@ var require_deflate = __commonJS({
         windowBits -= 16;
       }
       if (memLevel < 1 || memLevel > MAX_MEM_LEVEL || method !== Z_DEFLATED || windowBits < 8 || windowBits > 15 || level < 0 || level > 9 || strategy < 0 || strategy > Z_FIXED) {
-        return err2(strm, Z_STREAM_ERROR);
+        return err3(strm, Z_STREAM_ERROR);
       }
       if (windowBits === 8) {
         windowBits = 9;
@@ -3122,11 +3122,11 @@ var require_deflate = __commonJS({
       var old_flush, s;
       var beg, val;
       if (!strm || !strm.state || flush > Z_BLOCK || flush < 0) {
-        return strm ? err2(strm, Z_STREAM_ERROR) : Z_STREAM_ERROR;
+        return strm ? err3(strm, Z_STREAM_ERROR) : Z_STREAM_ERROR;
       }
       s = strm.state;
       if (!strm.output || !strm.input && strm.avail_in !== 0 || s.status === FINISH_STATE && flush !== Z_FINISH) {
-        return err2(strm, strm.avail_out === 0 ? Z_BUF_ERROR : Z_STREAM_ERROR);
+        return err3(strm, strm.avail_out === 0 ? Z_BUF_ERROR : Z_STREAM_ERROR);
       }
       s.strm = strm;
       old_flush = s.last_flush;
@@ -3308,10 +3308,10 @@ var require_deflate = __commonJS({
           return Z_OK;
         }
       } else if (strm.avail_in === 0 && rank(flush) <= rank(old_flush) && flush !== Z_FINISH) {
-        return err2(strm, Z_BUF_ERROR);
+        return err3(strm, Z_BUF_ERROR);
       }
       if (s.status === FINISH_STATE && strm.avail_in !== 0) {
-        return err2(strm, Z_BUF_ERROR);
+        return err3(strm, Z_BUF_ERROR);
       }
       if (strm.avail_in !== 0 || s.lookahead !== 0 || flush !== Z_NO_FLUSH && s.status !== FINISH_STATE) {
         var bstate = s.strategy === Z_HUFFMAN_ONLY ? deflate_huff(s, flush) : s.strategy === Z_RLE ? deflate_rle(s, flush) : configuration_table[s.level].func(s, flush);
@@ -3378,10 +3378,10 @@ var require_deflate = __commonJS({
       }
       status = strm.state.status;
       if (status !== INIT_STATE && status !== EXTRA_STATE && status !== NAME_STATE && status !== COMMENT_STATE && status !== HCRC_STATE && status !== BUSY_STATE && status !== FINISH_STATE) {
-        return err2(strm, Z_STREAM_ERROR);
+        return err3(strm, Z_STREAM_ERROR);
       }
       strm.state = null;
-      return status === BUSY_STATE ? err2(strm, Z_DATA_ERROR) : Z_OK;
+      return status === BUSY_STATE ? err3(strm, Z_DATA_ERROR) : Z_OK;
     }
     __name(deflateEnd, "deflateEnd");
     function deflateSetDictionary(strm, dictionary2) {
@@ -6320,24 +6320,24 @@ var require_trees2 = __commonJS({
     __name(pqdownheap, "pqdownheap");
     function compress_block(s, ltree, dtree) {
       var dist;
-      var lc2;
+      var lc3;
       var lx = 0;
       var code2;
       var extra;
       if (s.last_lit !== 0) {
         do {
           dist = s.pending_buf[s.d_buf + lx * 2] << 8 | s.pending_buf[s.d_buf + lx * 2 + 1];
-          lc2 = s.pending_buf[s.l_buf + lx];
+          lc3 = s.pending_buf[s.l_buf + lx];
           lx++;
           if (dist === 0) {
-            send_code(s, lc2, ltree);
+            send_code(s, lc3, ltree);
           } else {
-            code2 = _length_code[lc2];
+            code2 = _length_code[lc3];
             send_code(s, code2 + LITERALS + 1, ltree);
             extra = extra_lbits[code2];
             if (extra !== 0) {
-              lc2 -= base_length[code2];
-              send_bits(s, lc2, extra);
+              lc3 -= base_length[code2];
+              send_bits(s, lc3, extra);
             }
             dist--;
             code2 = d_code(dist);
@@ -6627,17 +6627,17 @@ var require_trees2 = __commonJS({
       }
     }
     __name(_tr_flush_block, "_tr_flush_block");
-    function _tr_tally(s, dist, lc2) {
+    function _tr_tally(s, dist, lc3) {
       s.pending_buf[s.d_buf + s.last_lit * 2] = dist >>> 8 & 255;
       s.pending_buf[s.d_buf + s.last_lit * 2 + 1] = dist & 255;
-      s.pending_buf[s.l_buf + s.last_lit] = lc2 & 255;
+      s.pending_buf[s.l_buf + s.last_lit] = lc3 & 255;
       s.last_lit++;
       if (dist === 0) {
-        s.dyn_ltree[lc2 * 2]++;
+        s.dyn_ltree[lc3 * 2]++;
       } else {
         s.matches++;
         dist--;
-        s.dyn_ltree[(_length_code[lc2] + LITERALS + 1) * 2]++;
+        s.dyn_ltree[(_length_code[lc3] + LITERALS + 1) * 2]++;
         s.dyn_dtree[d_code(dist) * 2]++;
       }
       return s.last_lit === s.lit_bufsize - 1;
@@ -6701,13 +6701,13 @@ var require_crc322 = __commonJS({
     }
     __name(makeTable, "makeTable");
     var crcTable = makeTable();
-    function crc32(crc2, buf, len2, pos) {
+    function crc32(crc3, buf, len2, pos) {
       var t = crcTable, end = pos + len2;
-      crc2 ^= -1;
+      crc3 ^= -1;
       for (var i = pos; i < end; i++) {
-        crc2 = crc2 >>> 8 ^ t[(crc2 ^ buf[i]) & 255];
+        crc3 = crc3 >>> 8 ^ t[(crc3 ^ buf[i]) & 255];
       }
-      return crc2 ^ -1;
+      return crc3 ^ -1;
     }
     __name(crc32, "crc32");
     module.exports = crc32;
@@ -6804,11 +6804,11 @@ var require_deflate3 = __commonJS({
     var BS_FINISH_STARTED = 3;
     var BS_FINISH_DONE = 4;
     var OS_CODE = 3;
-    function err2(strm, errorCode) {
+    function err3(strm, errorCode) {
       strm.msg = msg[errorCode];
       return errorCode;
     }
-    __name(err2, "err");
+    __name(err3, "err");
     function rank(f) {
       return (f << 1) - (f > 4 ? 9 : 0);
     }
@@ -7395,7 +7395,7 @@ var require_deflate3 = __commonJS({
     function deflateResetKeep(strm) {
       var s;
       if (!strm || !strm.state) {
-        return err2(strm, Z_STREAM_ERROR);
+        return err3(strm, Z_STREAM_ERROR);
       }
       strm.total_in = strm.total_out = 0;
       strm.data_type = Z_UNKNOWN;
@@ -7447,7 +7447,7 @@ var require_deflate3 = __commonJS({
         windowBits -= 16;
       }
       if (memLevel < 1 || memLevel > MAX_MEM_LEVEL || method !== Z_DEFLATED || windowBits < 8 || windowBits > 15 || level < 0 || level > 9 || strategy < 0 || strategy > Z_FIXED) {
-        return err2(strm, Z_STREAM_ERROR);
+        return err3(strm, Z_STREAM_ERROR);
       }
       if (windowBits === 8) {
         windowBits = 9;
@@ -7486,11 +7486,11 @@ var require_deflate3 = __commonJS({
       var old_flush, s;
       var beg, val;
       if (!strm || !strm.state || flush > Z_BLOCK || flush < 0) {
-        return strm ? err2(strm, Z_STREAM_ERROR) : Z_STREAM_ERROR;
+        return strm ? err3(strm, Z_STREAM_ERROR) : Z_STREAM_ERROR;
       }
       s = strm.state;
       if (!strm.output || !strm.input && strm.avail_in !== 0 || s.status === FINISH_STATE && flush !== Z_FINISH) {
-        return err2(strm, strm.avail_out === 0 ? Z_BUF_ERROR : Z_STREAM_ERROR);
+        return err3(strm, strm.avail_out === 0 ? Z_BUF_ERROR : Z_STREAM_ERROR);
       }
       s.strm = strm;
       old_flush = s.last_flush;
@@ -7672,10 +7672,10 @@ var require_deflate3 = __commonJS({
           return Z_OK;
         }
       } else if (strm.avail_in === 0 && rank(flush) <= rank(old_flush) && flush !== Z_FINISH) {
-        return err2(strm, Z_BUF_ERROR);
+        return err3(strm, Z_BUF_ERROR);
       }
       if (s.status === FINISH_STATE && strm.avail_in !== 0) {
-        return err2(strm, Z_BUF_ERROR);
+        return err3(strm, Z_BUF_ERROR);
       }
       if (strm.avail_in !== 0 || s.lookahead !== 0 || flush !== Z_NO_FLUSH && s.status !== FINISH_STATE) {
         var bstate = s.strategy === Z_HUFFMAN_ONLY ? deflate_huff(s, flush) : s.strategy === Z_RLE ? deflate_rle(s, flush) : configuration_table[s.level].func(s, flush);
@@ -7742,10 +7742,10 @@ var require_deflate3 = __commonJS({
       }
       status = strm.state.status;
       if (status !== INIT_STATE && status !== EXTRA_STATE && status !== NAME_STATE && status !== COMMENT_STATE && status !== HCRC_STATE && status !== BUSY_STATE && status !== FINISH_STATE) {
-        return err2(strm, Z_STREAM_ERROR);
+        return err3(strm, Z_STREAM_ERROR);
       }
       strm.state = null;
-      return status === BUSY_STATE ? err2(strm, Z_DATA_ERROR) : Z_OK;
+      return status === BUSY_STATE ? err3(strm, Z_DATA_ERROR) : Z_OK;
     }
     __name(deflateEnd, "deflateEnd");
     function deflateSetDictionary(strm, dictionary2) {
@@ -10684,24 +10684,24 @@ var require_trees3 = __commonJS({
     __name(pqdownheap, "pqdownheap");
     function compress_block(s, ltree, dtree) {
       var dist;
-      var lc2;
+      var lc3;
       var lx = 0;
       var code2;
       var extra;
       if (s.last_lit !== 0) {
         do {
           dist = s.pending_buf[s.d_buf + lx * 2] << 8 | s.pending_buf[s.d_buf + lx * 2 + 1];
-          lc2 = s.pending_buf[s.l_buf + lx];
+          lc3 = s.pending_buf[s.l_buf + lx];
           lx++;
           if (dist === 0) {
-            send_code(s, lc2, ltree);
+            send_code(s, lc3, ltree);
           } else {
-            code2 = _length_code[lc2];
+            code2 = _length_code[lc3];
             send_code(s, code2 + LITERALS + 1, ltree);
             extra = extra_lbits[code2];
             if (extra !== 0) {
-              lc2 -= base_length[code2];
-              send_bits(s, lc2, extra);
+              lc3 -= base_length[code2];
+              send_bits(s, lc3, extra);
             }
             dist--;
             code2 = d_code(dist);
@@ -10991,17 +10991,17 @@ var require_trees3 = __commonJS({
       }
     }
     __name(_tr_flush_block, "_tr_flush_block");
-    function _tr_tally(s, dist, lc2) {
+    function _tr_tally(s, dist, lc3) {
       s.pending_buf[s.d_buf + s.last_lit * 2] = dist >>> 8 & 255;
       s.pending_buf[s.d_buf + s.last_lit * 2 + 1] = dist & 255;
-      s.pending_buf[s.l_buf + s.last_lit] = lc2 & 255;
+      s.pending_buf[s.l_buf + s.last_lit] = lc3 & 255;
       s.last_lit++;
       if (dist === 0) {
-        s.dyn_ltree[lc2 * 2]++;
+        s.dyn_ltree[lc3 * 2]++;
       } else {
         s.matches++;
         dist--;
-        s.dyn_ltree[(_length_code[lc2] + LITERALS + 1) * 2]++;
+        s.dyn_ltree[(_length_code[lc3] + LITERALS + 1) * 2]++;
         s.dyn_dtree[d_code(dist) * 2]++;
       }
       return s.last_lit === s.lit_bufsize - 1;
@@ -11065,13 +11065,13 @@ var require_crc323 = __commonJS({
     }
     __name(makeTable, "makeTable");
     var crcTable = makeTable();
-    function crc32(crc2, buf, len2, pos) {
+    function crc32(crc3, buf, len2, pos) {
       var t = crcTable, end = pos + len2;
-      crc2 ^= -1;
+      crc3 ^= -1;
       for (var i = pos; i < end; i++) {
-        crc2 = crc2 >>> 8 ^ t[(crc2 ^ buf[i]) & 255];
+        crc3 = crc3 >>> 8 ^ t[(crc3 ^ buf[i]) & 255];
       }
-      return crc2 ^ -1;
+      return crc3 ^ -1;
     }
     __name(crc32, "crc32");
     module.exports = crc32;
@@ -11168,11 +11168,11 @@ var require_deflate5 = __commonJS({
     var BS_FINISH_STARTED = 3;
     var BS_FINISH_DONE = 4;
     var OS_CODE = 3;
-    function err2(strm, errorCode) {
+    function err3(strm, errorCode) {
       strm.msg = msg[errorCode];
       return errorCode;
     }
-    __name(err2, "err");
+    __name(err3, "err");
     function rank(f) {
       return (f << 1) - (f > 4 ? 9 : 0);
     }
@@ -11759,7 +11759,7 @@ var require_deflate5 = __commonJS({
     function deflateResetKeep(strm) {
       var s;
       if (!strm || !strm.state) {
-        return err2(strm, Z_STREAM_ERROR);
+        return err3(strm, Z_STREAM_ERROR);
       }
       strm.total_in = strm.total_out = 0;
       strm.data_type = Z_UNKNOWN;
@@ -11811,7 +11811,7 @@ var require_deflate5 = __commonJS({
         windowBits -= 16;
       }
       if (memLevel < 1 || memLevel > MAX_MEM_LEVEL || method !== Z_DEFLATED || windowBits < 8 || windowBits > 15 || level < 0 || level > 9 || strategy < 0 || strategy > Z_FIXED) {
-        return err2(strm, Z_STREAM_ERROR);
+        return err3(strm, Z_STREAM_ERROR);
       }
       if (windowBits === 8) {
         windowBits = 9;
@@ -11850,11 +11850,11 @@ var require_deflate5 = __commonJS({
       var old_flush, s;
       var beg, val;
       if (!strm || !strm.state || flush > Z_BLOCK || flush < 0) {
-        return strm ? err2(strm, Z_STREAM_ERROR) : Z_STREAM_ERROR;
+        return strm ? err3(strm, Z_STREAM_ERROR) : Z_STREAM_ERROR;
       }
       s = strm.state;
       if (!strm.output || !strm.input && strm.avail_in !== 0 || s.status === FINISH_STATE && flush !== Z_FINISH) {
-        return err2(strm, strm.avail_out === 0 ? Z_BUF_ERROR : Z_STREAM_ERROR);
+        return err3(strm, strm.avail_out === 0 ? Z_BUF_ERROR : Z_STREAM_ERROR);
       }
       s.strm = strm;
       old_flush = s.last_flush;
@@ -12036,10 +12036,10 @@ var require_deflate5 = __commonJS({
           return Z_OK;
         }
       } else if (strm.avail_in === 0 && rank(flush) <= rank(old_flush) && flush !== Z_FINISH) {
-        return err2(strm, Z_BUF_ERROR);
+        return err3(strm, Z_BUF_ERROR);
       }
       if (s.status === FINISH_STATE && strm.avail_in !== 0) {
-        return err2(strm, Z_BUF_ERROR);
+        return err3(strm, Z_BUF_ERROR);
       }
       if (strm.avail_in !== 0 || s.lookahead !== 0 || flush !== Z_NO_FLUSH && s.status !== FINISH_STATE) {
         var bstate = s.strategy === Z_HUFFMAN_ONLY ? deflate_huff(s, flush) : s.strategy === Z_RLE ? deflate_rle(s, flush) : configuration_table[s.level].func(s, flush);
@@ -12106,10 +12106,10 @@ var require_deflate5 = __commonJS({
       }
       status = strm.state.status;
       if (status !== INIT_STATE && status !== EXTRA_STATE && status !== NAME_STATE && status !== COMMENT_STATE && status !== HCRC_STATE && status !== BUSY_STATE && status !== FINISH_STATE) {
-        return err2(strm, Z_STREAM_ERROR);
+        return err3(strm, Z_STREAM_ERROR);
       }
       strm.state = null;
-      return status === BUSY_STATE ? err2(strm, Z_DATA_ERROR) : Z_OK;
+      return status === BUSY_STATE ? err3(strm, Z_DATA_ERROR) : Z_OK;
     }
     __name(deflateEnd, "deflateEnd");
     function deflateSetDictionary(strm, dictionary2) {
@@ -15048,24 +15048,24 @@ var require_trees4 = __commonJS({
     __name(pqdownheap, "pqdownheap");
     function compress_block(s, ltree, dtree) {
       var dist;
-      var lc2;
+      var lc3;
       var lx = 0;
       var code2;
       var extra;
       if (s.last_lit !== 0) {
         do {
           dist = s.pending_buf[s.d_buf + lx * 2] << 8 | s.pending_buf[s.d_buf + lx * 2 + 1];
-          lc2 = s.pending_buf[s.l_buf + lx];
+          lc3 = s.pending_buf[s.l_buf + lx];
           lx++;
           if (dist === 0) {
-            send_code(s, lc2, ltree);
+            send_code(s, lc3, ltree);
           } else {
-            code2 = _length_code[lc2];
+            code2 = _length_code[lc3];
             send_code(s, code2 + LITERALS + 1, ltree);
             extra = extra_lbits[code2];
             if (extra !== 0) {
-              lc2 -= base_length[code2];
-              send_bits(s, lc2, extra);
+              lc3 -= base_length[code2];
+              send_bits(s, lc3, extra);
             }
             dist--;
             code2 = d_code(dist);
@@ -15355,17 +15355,17 @@ var require_trees4 = __commonJS({
       }
     }
     __name(_tr_flush_block, "_tr_flush_block");
-    function _tr_tally(s, dist, lc2) {
+    function _tr_tally(s, dist, lc3) {
       s.pending_buf[s.d_buf + s.last_lit * 2] = dist >>> 8 & 255;
       s.pending_buf[s.d_buf + s.last_lit * 2 + 1] = dist & 255;
-      s.pending_buf[s.l_buf + s.last_lit] = lc2 & 255;
+      s.pending_buf[s.l_buf + s.last_lit] = lc3 & 255;
       s.last_lit++;
       if (dist === 0) {
-        s.dyn_ltree[lc2 * 2]++;
+        s.dyn_ltree[lc3 * 2]++;
       } else {
         s.matches++;
         dist--;
-        s.dyn_ltree[(_length_code[lc2] + LITERALS + 1) * 2]++;
+        s.dyn_ltree[(_length_code[lc3] + LITERALS + 1) * 2]++;
         s.dyn_dtree[d_code(dist) * 2]++;
       }
       return s.last_lit === s.lit_bufsize - 1;
@@ -15429,13 +15429,13 @@ var require_crc324 = __commonJS({
     }
     __name(makeTable, "makeTable");
     var crcTable = makeTable();
-    function crc32(crc2, buf, len2, pos) {
+    function crc32(crc3, buf, len2, pos) {
       var t = crcTable, end = pos + len2;
-      crc2 ^= -1;
+      crc3 ^= -1;
       for (var i = pos; i < end; i++) {
-        crc2 = crc2 >>> 8 ^ t[(crc2 ^ buf[i]) & 255];
+        crc3 = crc3 >>> 8 ^ t[(crc3 ^ buf[i]) & 255];
       }
-      return crc2 ^ -1;
+      return crc3 ^ -1;
     }
     __name(crc32, "crc32");
     module.exports = crc32;
@@ -15532,11 +15532,11 @@ var require_deflate7 = __commonJS({
     var BS_FINISH_STARTED = 3;
     var BS_FINISH_DONE = 4;
     var OS_CODE = 3;
-    function err2(strm, errorCode) {
+    function err3(strm, errorCode) {
       strm.msg = msg[errorCode];
       return errorCode;
     }
-    __name(err2, "err");
+    __name(err3, "err");
     function rank(f) {
       return (f << 1) - (f > 4 ? 9 : 0);
     }
@@ -16123,7 +16123,7 @@ var require_deflate7 = __commonJS({
     function deflateResetKeep(strm) {
       var s;
       if (!strm || !strm.state) {
-        return err2(strm, Z_STREAM_ERROR);
+        return err3(strm, Z_STREAM_ERROR);
       }
       strm.total_in = strm.total_out = 0;
       strm.data_type = Z_UNKNOWN;
@@ -16175,7 +16175,7 @@ var require_deflate7 = __commonJS({
         windowBits -= 16;
       }
       if (memLevel < 1 || memLevel > MAX_MEM_LEVEL || method !== Z_DEFLATED || windowBits < 8 || windowBits > 15 || level < 0 || level > 9 || strategy < 0 || strategy > Z_FIXED) {
-        return err2(strm, Z_STREAM_ERROR);
+        return err3(strm, Z_STREAM_ERROR);
       }
       if (windowBits === 8) {
         windowBits = 9;
@@ -16214,11 +16214,11 @@ var require_deflate7 = __commonJS({
       var old_flush, s;
       var beg, val;
       if (!strm || !strm.state || flush > Z_BLOCK || flush < 0) {
-        return strm ? err2(strm, Z_STREAM_ERROR) : Z_STREAM_ERROR;
+        return strm ? err3(strm, Z_STREAM_ERROR) : Z_STREAM_ERROR;
       }
       s = strm.state;
       if (!strm.output || !strm.input && strm.avail_in !== 0 || s.status === FINISH_STATE && flush !== Z_FINISH) {
-        return err2(strm, strm.avail_out === 0 ? Z_BUF_ERROR : Z_STREAM_ERROR);
+        return err3(strm, strm.avail_out === 0 ? Z_BUF_ERROR : Z_STREAM_ERROR);
       }
       s.strm = strm;
       old_flush = s.last_flush;
@@ -16400,10 +16400,10 @@ var require_deflate7 = __commonJS({
           return Z_OK;
         }
       } else if (strm.avail_in === 0 && rank(flush) <= rank(old_flush) && flush !== Z_FINISH) {
-        return err2(strm, Z_BUF_ERROR);
+        return err3(strm, Z_BUF_ERROR);
       }
       if (s.status === FINISH_STATE && strm.avail_in !== 0) {
-        return err2(strm, Z_BUF_ERROR);
+        return err3(strm, Z_BUF_ERROR);
       }
       if (strm.avail_in !== 0 || s.lookahead !== 0 || flush !== Z_NO_FLUSH && s.status !== FINISH_STATE) {
         var bstate = s.strategy === Z_HUFFMAN_ONLY ? deflate_huff(s, flush) : s.strategy === Z_RLE ? deflate_rle(s, flush) : configuration_table[s.level].func(s, flush);
@@ -16470,10 +16470,10 @@ var require_deflate7 = __commonJS({
       }
       status = strm.state.status;
       if (status !== INIT_STATE && status !== EXTRA_STATE && status !== NAME_STATE && status !== COMMENT_STATE && status !== HCRC_STATE && status !== BUSY_STATE && status !== FINISH_STATE) {
-        return err2(strm, Z_STREAM_ERROR);
+        return err3(strm, Z_STREAM_ERROR);
       }
       strm.state = null;
-      return status === BUSY_STATE ? err2(strm, Z_DATA_ERROR) : Z_OK;
+      return status === BUSY_STATE ? err3(strm, Z_DATA_ERROR) : Z_OK;
     }
     __name(deflateEnd, "deflateEnd");
     function deflateSetDictionary(strm, dictionary2) {
@@ -18970,14 +18970,14 @@ var require_pako4 = __commonJS({
   }
 });
 
-// .wrangler/tmp/bundle-Il6zim/middleware-loader.entry.ts
+// .wrangler/tmp/bundle-DibeL5/middleware-loader.entry.ts
 init_strip_cf_connecting_ip_header();
 init_modules_watch_stub();
 init_virtual_unenv_global_polyfill_cloudflare_unenv_preset_node_process();
 init_virtual_unenv_global_polyfill_cloudflare_unenv_preset_node_console();
 init_performance2();
 
-// .wrangler/tmp/bundle-Il6zim/middleware-insertion-facade.js
+// .wrangler/tmp/bundle-DibeL5/middleware-insertion-facade.js
 init_strip_cf_connecting_ip_header();
 init_modules_watch_stub();
 init_virtual_unenv_global_polyfill_cloudflare_unenv_preset_node_process();
@@ -20104,13 +20104,13 @@ var compose = /* @__PURE__ */ __name((middleware, onError, onNotFound) => {
       if (handler)
         try {
           res = await handler(context3, () => dispatch(i + 1));
-        } catch (err2) {
-          if (err2 instanceof Error && onError) {
-            context3.error = err2;
-            res = await onError(err2, context3);
+        } catch (err3) {
+          if (err3 instanceof Error && onError) {
+            context3.error = err3;
+            res = await onError(err3, context3);
             isError2 = true;
           } else
-            throw err2;
+            throw err3;
         }
       else if (context3.finalized === false && onNotFound)
         res = await onNotFound(context3);
@@ -20193,12 +20193,12 @@ var createMountedRequest = /* @__PURE__ */ __name((c2, pathPrefix, routePath) =>
 var notFoundHandler = /* @__PURE__ */ __name((c2) => {
   return c2.text("404 Not Found", 404);
 }, "notFoundHandler");
-var errorHandler = /* @__PURE__ */ __name((err2, c2) => {
-  if ("getResponse" in err2) {
-    const res = err2.getResponse();
+var errorHandler = /* @__PURE__ */ __name((err3, c2) => {
+  if ("getResponse" in err3) {
+    const res = err3.getResponse();
     return c2.newResponse(res.body, res);
   }
-  console.error(err2);
+  console.error(err3);
   return c2.text("Internal Server Error", 500);
 }, "errorHandler");
 var Hono = /* @__PURE__ */ __name(class Hono2 {
@@ -20440,10 +20440,10 @@ var Hono = /* @__PURE__ */ __name(class Hono2 {
     this.router.add(method, path, [handler, r]);
     this.routes.push(r);
   }
-  #handleError(err2, c2) {
-    if (err2 instanceof Error)
-      return this.errorHandler(err2, c2);
-    throw err2;
+  #handleError(err3, c2) {
+    if (err3 instanceof Error)
+      return this.errorHandler(err3, c2);
+    throw err3;
   }
   #dispatch(request, executionCtx, env3, method) {
     if (method === "HEAD")
@@ -20463,10 +20463,10 @@ var Hono = /* @__PURE__ */ __name(class Hono2 {
         res = matchResult[0][0][0][0](c2, async () => {
           c2.res = await this.#notFoundHandler(c2);
         });
-      } catch (err2) {
-        return this.#handleError(err2, c2);
+      } catch (err3) {
+        return this.#handleError(err3, c2);
       }
-      return res instanceof Promise ? res.then((resolved) => resolved || (c2.finalized ? c2.res : this.#notFoundHandler(c2))).catch((err2) => this.#handleError(err2, c2)) : res ?? this.#notFoundHandler(c2);
+      return res instanceof Promise ? res.then((resolved) => resolved || (c2.finalized ? c2.res : this.#notFoundHandler(c2))).catch((err3) => this.#handleError(err3, c2)) : res ?? this.#notFoundHandler(c2);
     }
     const composed = compose(matchResult[0], this.errorHandler, this.#notFoundHandler);
     return (async () => {
@@ -20475,8 +20475,8 @@ var Hono = /* @__PURE__ */ __name(class Hono2 {
         if (!context3.finalized)
           throw new Error("Context is not finalized. Did you forget to return a Response object or `await next()`?");
         return context3.res;
-      } catch (err2) {
-        return this.#handleError(err2, c2);
+      } catch (err3) {
+        return this.#handleError(err3, c2);
       }
     })();
   }
@@ -21994,8 +21994,8 @@ var ZodType = class {
         } : {
           issues: ctx.common.issues
         };
-      } catch (err2) {
-        if (err2?.message?.toLowerCase()?.includes("encountered")) {
+      } catch (err3) {
+        if (err3?.message?.toLowerCase()?.includes("encountered")) {
           this["~standard"].async = true;
         }
         ctx.common = {
@@ -23656,9 +23656,9 @@ var ZodObject = class extends ZodType {
   _getCached() {
     if (this._cached !== null)
       return this._cached;
-    const shape = this._def.shape();
-    const keys3 = util.objectKeys(shape);
-    this._cached = { shape, keys: keys3 };
+    const shape2 = this._def.shape();
+    const keys3 = util.objectKeys(shape2);
+    this._cached = { shape: shape2, keys: keys3 };
     return this._cached;
   }
   _parse(input) {
@@ -23673,7 +23673,7 @@ var ZodObject = class extends ZodType {
       return INVALID;
     }
     const { status, ctx } = this._processInputParams(input);
-    const { shape, keys: shapeKeys } = this._getCached();
+    const { shape: shape2, keys: shapeKeys } = this._getCached();
     const extraKeys = [];
     if (!(this._def.catchall instanceof ZodNever && this._def.unknownKeys === "strip")) {
       for (const key2 in ctx.data) {
@@ -23684,7 +23684,7 @@ var ZodObject = class extends ZodType {
     }
     const pairs = [];
     for (const key2 of shapeKeys) {
-      const keyValidator = shape[key2];
+      const keyValidator = shape2[key2];
       const value = ctx.data[key2];
       pairs.push({
         key: { status: "valid", value: key2 },
@@ -23890,27 +23890,27 @@ var ZodObject = class extends ZodType {
     });
   }
   pick(mask) {
-    const shape = {};
+    const shape2 = {};
     for (const key2 of util.objectKeys(mask)) {
       if (mask[key2] && this.shape[key2]) {
-        shape[key2] = this.shape[key2];
+        shape2[key2] = this.shape[key2];
       }
     }
     return new ZodObject({
       ...this._def,
-      shape: () => shape
+      shape: () => shape2
     });
   }
   omit(mask) {
-    const shape = {};
+    const shape2 = {};
     for (const key2 of util.objectKeys(this.shape)) {
       if (!mask[key2]) {
-        shape[key2] = this.shape[key2];
+        shape2[key2] = this.shape[key2];
       }
     }
     return new ZodObject({
       ...this._def,
-      shape: () => shape
+      shape: () => shape2
     });
   }
   /**
@@ -23958,27 +23958,27 @@ var ZodObject = class extends ZodType {
   }
 };
 __name(ZodObject, "ZodObject");
-ZodObject.create = (shape, params) => {
+ZodObject.create = (shape2, params) => {
   return new ZodObject({
-    shape: () => shape,
+    shape: () => shape2,
     unknownKeys: "strip",
     catchall: ZodNever.create(),
     typeName: ZodFirstPartyTypeKind.ZodObject,
     ...processCreateParams(params)
   });
 };
-ZodObject.strictCreate = (shape, params) => {
+ZodObject.strictCreate = (shape2, params) => {
   return new ZodObject({
-    shape: () => shape,
+    shape: () => shape2,
     unknownKeys: "strict",
     catchall: ZodNever.create(),
     typeName: ZodFirstPartyTypeKind.ZodObject,
     ...processCreateParams(params)
   });
 };
-ZodObject.lazycreate = (shape, params) => {
+ZodObject.lazycreate = (shape2, params) => {
   return new ZodObject({
-    shape,
+    shape: shape2,
     unknownKeys: "strip",
     catchall: ZodNever.create(),
     typeName: ZodFirstPartyTypeKind.ZodObject,
@@ -25815,7 +25815,7 @@ P.lessThanOrEqualTo = P.lte = function(y2) {
   return this.cmp(y2) < 1;
 };
 P.logarithm = P.log = function(base) {
-  var isBase10, d, denominator, k, inf, num, sd, r, arg = this, Ctor = arg.constructor, pr = Ctor.precision, rm = Ctor.rounding, guard = 5;
+  var isBase10, d, denominator, k, inf, num2, sd, r, arg = this, Ctor = arg.constructor, pr = Ctor.precision, rm = Ctor.rounding, guard = 5;
   if (base == null) {
     base = new Ctor(10);
     isBase10 = true;
@@ -25841,15 +25841,15 @@ P.logarithm = P.log = function(base) {
   }
   external = false;
   sd = pr + guard;
-  num = naturalLogarithm(arg, sd);
+  num2 = naturalLogarithm(arg, sd);
   denominator = isBase10 ? getLn10(Ctor, sd + 10) : naturalLogarithm(base, sd);
-  r = divide(num, denominator, sd, 1);
+  r = divide(num2, denominator, sd, 1);
   if (checkRoundingDigits(r.d, k = pr, rm)) {
     do {
       sd += 10;
-      num = naturalLogarithm(arg, sd);
+      num2 = naturalLogarithm(arg, sd);
       denominator = isBase10 ? getLn10(Ctor, sd + 10) : naturalLogarithm(base, sd);
-      r = divide(num, denominator, sd, 1);
+      r = divide(num2, denominator, sd, 1);
       if (!inf) {
         if (+digitsToString(r.d).slice(k + 1, k + 15) + 1 == 1e14) {
           r = finalise(r, pr + 1, 0);
@@ -28653,8 +28653,8 @@ var ZodType2 = class {
         } : {
           issues: ctx.common.issues
         };
-      } catch (err2) {
-        if (err2?.message?.toLowerCase()?.includes("encountered")) {
+      } catch (err3) {
+        if (err3?.message?.toLowerCase()?.includes("encountered")) {
           this["~standard"].async = true;
         }
         ctx.common = {
@@ -30315,9 +30315,9 @@ var ZodObject2 = class extends ZodType2 {
   _getCached() {
     if (this._cached !== null)
       return this._cached;
-    const shape = this._def.shape();
-    const keys3 = util2.objectKeys(shape);
-    this._cached = { shape, keys: keys3 };
+    const shape2 = this._def.shape();
+    const keys3 = util2.objectKeys(shape2);
+    this._cached = { shape: shape2, keys: keys3 };
     return this._cached;
   }
   _parse(input) {
@@ -30332,7 +30332,7 @@ var ZodObject2 = class extends ZodType2 {
       return INVALID2;
     }
     const { status, ctx } = this._processInputParams(input);
-    const { shape, keys: shapeKeys } = this._getCached();
+    const { shape: shape2, keys: shapeKeys } = this._getCached();
     const extraKeys = [];
     if (!(this._def.catchall instanceof ZodNever2 && this._def.unknownKeys === "strip")) {
       for (const key2 in ctx.data) {
@@ -30343,7 +30343,7 @@ var ZodObject2 = class extends ZodType2 {
     }
     const pairs = [];
     for (const key2 of shapeKeys) {
-      const keyValidator = shape[key2];
+      const keyValidator = shape2[key2];
       const value = ctx.data[key2];
       pairs.push({
         key: { status: "valid", value: key2 },
@@ -30549,27 +30549,27 @@ var ZodObject2 = class extends ZodType2 {
     });
   }
   pick(mask) {
-    const shape = {};
+    const shape2 = {};
     for (const key2 of util2.objectKeys(mask)) {
       if (mask[key2] && this.shape[key2]) {
-        shape[key2] = this.shape[key2];
+        shape2[key2] = this.shape[key2];
       }
     }
     return new ZodObject2({
       ...this._def,
-      shape: () => shape
+      shape: () => shape2
     });
   }
   omit(mask) {
-    const shape = {};
+    const shape2 = {};
     for (const key2 of util2.objectKeys(this.shape)) {
       if (!mask[key2]) {
-        shape[key2] = this.shape[key2];
+        shape2[key2] = this.shape[key2];
       }
     }
     return new ZodObject2({
       ...this._def,
-      shape: () => shape
+      shape: () => shape2
     });
   }
   /**
@@ -30617,27 +30617,27 @@ var ZodObject2 = class extends ZodType2 {
   }
 };
 __name(ZodObject2, "ZodObject");
-ZodObject2.create = (shape, params) => {
+ZodObject2.create = (shape2, params) => {
   return new ZodObject2({
-    shape: () => shape,
+    shape: () => shape2,
     unknownKeys: "strip",
     catchall: ZodNever2.create(),
     typeName: ZodFirstPartyTypeKind2.ZodObject,
     ...processCreateParams2(params)
   });
 };
-ZodObject2.strictCreate = (shape, params) => {
+ZodObject2.strictCreate = (shape2, params) => {
   return new ZodObject2({
-    shape: () => shape,
+    shape: () => shape2,
     unknownKeys: "strict",
     catchall: ZodNever2.create(),
     typeName: ZodFirstPartyTypeKind2.ZodObject,
     ...processCreateParams2(params)
   });
 };
-ZodObject2.lazycreate = (shape, params) => {
+ZodObject2.lazycreate = (shape2, params) => {
   return new ZodObject2({
-    shape,
+    shape: shape2,
     unknownKeys: "strip",
     catchall: ZodNever2.create(),
     typeName: ZodFirstPartyTypeKind2.ZodObject,
@@ -34670,9 +34670,9 @@ var Run = /* @__PURE__ */ __name(class Run2 extends XmlComponent {
       this.root.push(new Text(options.text));
   }
   get writtenAs() {
-    return this.following.length > 0 ? [this, ...this.following.flatMap((run) => {
+    return this.following.length > 0 ? [this, ...this.following.flatMap((run2) => {
       var _run$writtenAs;
-      return (_run$writtenAs = run.writtenAs) !== null && _run$writtenAs !== void 0 ? _run$writtenAs : run;
+      return (_run$writtenAs = run2.writtenAs) !== null && _run$writtenAs !== void 0 ? _run$writtenAs : run2;
     })] : void 0;
   }
 }, "Run");
@@ -36736,8 +36736,8 @@ var Paragraph = /* @__PURE__ */ __name(class Paragraph2 extends FileChild {
   with(options) {
     return new Paragraph2(_objectSpread2(_objectSpread2({}, this.options), options));
   }
-  addRunToFront(run) {
-    this.root.splice(1, 0, run);
+  addRunToFront(run2) {
+    this.root.splice(1, 0, run2);
     return this;
   }
 }, "Paragraph");
@@ -37360,7 +37360,7 @@ var resolveTableWidth = /* @__PURE__ */ __name((width, availableWidth) => {
   var _resolvePreferredWidt;
   return (_resolvePreferredWidt = resolvePreferredWidth(width, availableWidth)) !== null && _resolvePreferredWidt !== void 0 ? _resolvePreferredWidt : availableWidth;
 }, "resolveTableWidth");
-var countGridColumns = /* @__PURE__ */ __name((rows) => Math.max(0, ...rows.map((row) => row.cells.reduce((count3, cell) => count3 + columnSpanOf(cell), 0))), "countGridColumns");
+var countGridColumns = /* @__PURE__ */ __name((rows) => Math.max(0, ...rows.map((row2) => row2.cells.reduce((count3, cell) => count3 + columnSpanOf(cell), 0))), "countGridColumns");
 var resolveColumnWidths = /* @__PURE__ */ __name(({ rows, width, availableWidth }) => {
   const columnCount = countGridColumns(rows);
   if (columnCount === 0)
@@ -37368,9 +37368,9 @@ var resolveColumnWidths = /* @__PURE__ */ __name(({ rows, width, availableWidth 
   const tableWidth = resolveTableWidth(width, availableWidth);
   const widths = Array.from({ length: columnCount }, () => void 0);
   const spanningCells = [];
-  for (const row of rows) {
+  for (const row2 of rows) {
     let column = 0;
-    for (const cell of row.cells) {
+    for (const cell of row2.cells) {
       const span = columnSpanOf(cell);
       const cellWidth = resolvePreferredWidth(cell.options.width, tableWidth);
       if (cellWidth !== void 0) {
@@ -38063,11 +38063,11 @@ var Table = /* @__PURE__ */ __name(class Table2 extends FileChild {
     this.width = width !== null && width !== void 0 ? width : { size: 100 };
     this.columnWidths = columnWidths;
     this.columnWidthsRevision = columnWidthsRevision;
-    rows.forEach((row, rowIndex) => {
+    rows.forEach((row2, rowIndex) => {
       if (rowIndex === rows.length - 1)
         return;
       let columnIndex = 0;
-      row.cells.forEach((cell) => {
+      row2.cells.forEach((cell) => {
         if (cell.options.rowSpan && cell.options.rowSpan > 1) {
           const lastChild = cell.options.children[cell.options.children.length - 1];
           const continueCell = new TableCell({
@@ -38108,8 +38108,8 @@ var Table = /* @__PURE__ */ __name(class Table2 extends FileChild {
       revision
     }));
     this.root.push(new TableGrid(this.resolvedColumnWidths, columnWidthsRevision));
-    for (const row of rows)
-      this.root.push(row);
+    for (const row2 of rows)
+      this.root.push(row2);
   }
   /**
   * Widths of the grid columns in twips, as they will be written to `w:tblGrid`.
@@ -38131,8 +38131,8 @@ var Table = /* @__PURE__ */ __name(class Table2 extends FileChild {
   * @param cell - A cell of that row
   * @returns The summed width of the grid columns the cell spans, or undefined if the cell cannot be located on the grid
   */
-  getCellWidth(row, cell) {
-    const { cells } = row;
+  getCellWidth(row2, cell) {
+    const { cells } = row2;
     const cellIndex = cells.indexOf(cell);
     if (cellIndex === -1)
       return;
@@ -38171,9 +38171,9 @@ var Table = /* @__PURE__ */ __name(class Table2 extends FileChild {
     const total = this.columnWidths.reduce((sum3, columnWidth) => sum3 + columnWidth, 0);
     const tableWidth = (_resolvePreferredWidt = resolvePreferredWidth(this.width, availableWidth)) !== null && _resolvePreferredWidt !== void 0 ? _resolvePreferredWidt : 0;
     const scale2 = total > 0 && tableWidth > total ? tableWidth / total : 1;
-    for (const row of this.rows) {
+    for (const row2 of this.rows) {
       let column = 0;
-      for (const cell of row.cells) {
+      for (const cell of row2.cells) {
         const span = cell.options.columnSpan || 1;
         const spanned = this.columnWidths.slice(column, column + span);
         const cellWidth = Math.round(spanned.reduce((sum3, columnWidth) => sum3 + columnWidth, 0) * scale2);
@@ -38193,10 +38193,10 @@ var Table = /* @__PURE__ */ __name(class Table2 extends FileChild {
     var _context$file, _stack, _section$AvailableTex;
     const { stack } = context3;
     const cell = stack[stack.length - 1];
-    const row = stack[stack.length - 2];
+    const row2 = stack[stack.length - 2];
     const parentTable = stack[stack.length - 3];
-    if (cell instanceof TableCell && row instanceof TableRow && parentTable instanceof Table2) {
-      const cellWidth = parentTable.getCellWidth(row, cell);
+    if (cell instanceof TableCell && row2 instanceof TableRow && parentTable instanceof Table2) {
+      const cellWidth = parentTable.getCellWidth(row2, cell);
       if (cellWidth !== void 0)
         return cellWidth;
     }
@@ -41891,8 +41891,8 @@ var wfblk = /* @__PURE__ */ __name(function(out, pos, dat) {
 var wblk = /* @__PURE__ */ __name(function(dat, out, final, syms, lf, df, eb, li2, bs2, bl, p2) {
   wbits(out, p2++, final);
   ++lf[256];
-  var _a2 = hTree(lf, 15), dlt = _a2.t, mlb = _a2.l;
-  var _b2 = hTree(df, 15), ddt = _b2.t, mdb = _b2.l;
+  var _a3 = hTree(lf, 15), dlt = _a3.t, mlb = _a3.l;
+  var _b3 = hTree(df, 15), ddt = _b3.t, mdb = _b3.l;
   var _c = lc(dlt), lclt = _c.c, nlc = _c.n;
   var _d = lc(ddt), lcdt = _d.c, ndc = _d.n;
   var lcfreq = new u16(19);
@@ -42210,7 +42210,7 @@ function strFromU8(dat, latin1) {
   } else if (td)
     return td.decode(dat);
   else {
-    var _a2 = dutf8(dat), s = _a2.s, r = _a2.r;
+    var _a3 = dutf8(dat), s = _a3.s, r = _a3.r;
     if (r.length)
       err(8);
     return s;
@@ -42222,7 +42222,7 @@ var slzh = /* @__PURE__ */ __name(function(d, b) {
 }, "slzh");
 var zh = /* @__PURE__ */ __name(function(d, b, z2) {
   var fnl = b2(d, b + 28), efl = b2(d, b + 30), fn = strFromU8(d.subarray(b + 46, b + 46 + fnl), !(b2(d, b + 8) & 2048)), es = b + 46 + fnl;
-  var _a2 = z64hs(d, es, efl, z2, b4(d, b + 20), b4(d, b + 24), b4(d, b + 42)), sc = _a2[0], su = _a2[1], off4 = _a2[2];
+  var _a3 = z64hs(d, es, efl, z2, b4(d, b + 20), b4(d, b + 24), b4(d, b + 42)), sc = _a3[0], su = _a3[1], off4 = _a3[2];
   return [
     b2(d, b + 10),
     sc,
@@ -42266,7 +42266,7 @@ var exfl = /* @__PURE__ */ __name(function(ex) {
   return le;
 }, "exfl");
 var wzh = /* @__PURE__ */ __name(function(d, b, f, fn, u, c2, ce, co2) {
-  var fl2 = fn.length, ex = f.extra, col = co2 && co2.length;
+  var fl3 = fn.length, ex = f.extra, col = co2 && co2.length;
   var exl = exfl(ex);
   wbytes(d, b, ce != null ? 33639248 : 67324752), b += 4;
   if (ce != null)
@@ -42283,7 +42283,7 @@ var wzh = /* @__PURE__ */ __name(function(d, b, f, fn, u, c2, ce, co2) {
     wbytes(d, b + 4, c2 < 0 ? -c2 - 2 : c2);
     wbytes(d, b + 8, f.size);
   }
-  wbytes(d, b + 12, fl2);
+  wbytes(d, b + 12, fl3);
   wbytes(d, b + 14, exl), b += 16;
   if (ce != null) {
     wbytes(d, b, col);
@@ -42291,7 +42291,7 @@ var wzh = /* @__PURE__ */ __name(function(d, b, f, fn, u, c2, ce, co2) {
     wbytes(d, b + 10, ce), b += 14;
   }
   d.set(fn, b);
-  b += fl2;
+  b += fl3;
   if (exl)
     for (var k in ex) {
       var exf = ex[k], l = exf.length;
@@ -42319,7 +42319,7 @@ function zipSync(data2, opts) {
   var o = 0;
   var tot = 0;
   for (var fn in r) {
-    var _a2 = r[fn], file = _a2[0], p2 = _a2[1];
+    var _a3 = r[fn], file = _a3[0], p2 = _a3[1];
     var compression = p2.level == 0 ? 0 : 8;
     var f = strToU8(fn), s = f.length;
     var com = p2.comment, m2 = com && strToU8(com), ms2 = m2 && m2.length;
@@ -42375,7 +42375,7 @@ function unzipSync(data2, opts) {
   }
   var fltr = opts && opts.filter;
   for (var i = 0; i < c2; ++i) {
-    var _a2 = zh(data2, o, z2), c_2 = _a2[0], sc = _a2[1], su = _a2[2], fn = _a2[3], no = _a2[4], off4 = _a2[5], b = slzh(data2, off4);
+    var _a3 = zh(data2, o, z2), c_2 = _a3[0], sc = _a3[1], su = _a3[2], fn = _a3[3], no = _a3[4], off4 = _a3[5], b = slzh(data2, off4);
     o = no;
     if (!fltr || fltr({
       name: fn,
@@ -43553,9 +43553,9 @@ var import_events = (/* @__PURE__ */ __commonJSMin((exports, module) => {
         er = args[0];
       if (er instanceof Error)
         throw er;
-      var err2 = /* @__PURE__ */ new Error("Unhandled error." + (er ? " (" + er.message + ")" : ""));
-      err2.context = er;
-      throw err2;
+      var err3 = /* @__PURE__ */ new Error("Unhandled error." + (er ? " (" + er.message + ")" : ""));
+      err3.context = er;
+      throw err3;
     }
     var handler = events[type];
     if (handler === void 0)
@@ -43790,9 +43790,9 @@ var import_events = (/* @__PURE__ */ __commonJSMin((exports, module) => {
   __name(unwrapListeners2, "unwrapListeners");
   function once4(emitter, name5) {
     return new Promise(function(resolve2, reject) {
-      function errorListener(err2) {
+      function errorListener(err3) {
         emitter.removeListener(name5, resolver);
-        reject(err2);
+        reject(err3);
       }
       __name(errorListener, "errorListener");
       function resolver() {
@@ -45039,14 +45039,14 @@ var TokenNotFoundError = /* @__PURE__ */ __name(class extends Error {
   }
 }, "TokenNotFoundError");
 var findRunElementPathWithToken = /* @__PURE__ */ __name((paragraphElement, token) => {
-  const run = renderParagraphNode({
+  const run2 = renderParagraphNode({
     element: paragraphElement,
     index: 0,
     parent: void 0
   }).runs.find(({ parts }) => parts.some(({ text }) => text.includes(token)));
-  if (!run)
+  if (!run2)
     throw new TokenNotFoundError(token);
-  return run.path;
+  return run2.path;
 }, "findRunElementPathWithToken");
 var splitRunElement = /* @__PURE__ */ __name((runElement, token) => {
   var _runElement$elements$, _runElement$elements;
@@ -45081,9 +45081,9 @@ var replaceTokenInParagraphElement = /* @__PURE__ */ __name(({ paragraphElement,
   const startIndex = renderedParagraph.text.indexOf(originalText, fromIndex);
   const endIndex = startIndex + originalText.length - 1;
   let replaceMode = ReplaceMode.START;
-  for (const run of renderedParagraph.runs) {
-    const runElement = elementAtPath(paragraphElement, run.path);
-    for (const { text, index, start, end } of run.parts)
+  for (const run2 of renderedParagraph.runs) {
+    const runElement = elementAtPath(paragraphElement, run2.path);
+    for (const { text, index, start, end } of run2.parts)
       switch (replaceMode) {
         case ReplaceMode.START:
           if (startIndex >= start && startIndex <= end) {
@@ -45498,13 +45498,13 @@ var patchTableRows = /* @__PURE__ */ __name(({ json, key: key2, patch, delimiter
   const fieldStart = `${start}${key2}.`;
   for (const rows of findRowsToRepeat(json, fieldStart)) {
     const fields = fieldsIn(rows.elements, fieldStart, end);
-    const copies = patch.rows.flatMap((row, index) => {
+    const copies = patch.rows.flatMap((row2, index) => {
       const copy = {
         type: "element",
         name: "w:tbl",
         elements: [...index === 0 ? rows.elements.map(copyOf) : renumberDrawings(withoutIds(rows.elements))]
       };
-      const fieldPatches = new Map(Object.entries(row).flatMap(([field, p2]) => p2 === void 0 ? [] : [[field, p2]]));
+      const fieldPatches = new Map(Object.entries(row2).flatMap(([field, p2]) => p2 === void 0 ? [] : [[field, p2]]));
       for (const [field, fieldPatch] of fieldPatches)
         patchPlaceholder(copy, `${key2}.${field}`, fieldPatch);
       for (const field of fields.filter((f) => !fieldPatches.has(f)))
@@ -45518,14 +45518,14 @@ var patchTableRows = /* @__PURE__ */ __name(({ json, key: key2, patch, delimiter
 }, "patchTableRows");
 var findRowsToRepeat = /* @__PURE__ */ __name((json, fieldStart) => {
   const found = findLocationOfText(json, fieldStart).flatMap((paragraph) => {
-    const row = rowHolding(json, paragraph.pathToParagraph);
-    return row ? [row] : [];
+    const row2 = rowHolding(json, paragraph.pathToParagraph);
+    return row2 ? [row2] : [];
   });
-  const rows = found.filter((row) => !found.some((other) => isInside(row.path, other.path))).filter((row, index, all) => all.findIndex((other) => other.row === row.row) === index);
-  return [...new Set(rows.map((row) => row.parent))].flatMap((parent) => {
+  const rows = found.filter((row2) => !found.some((other) => isInside(row2.path, other.path))).filter((row2, index, all) => all.findIndex((other) => other.row === row2.row) === index);
+  return [...new Set(rows.map((row2) => row2.parent))].flatMap((parent) => {
     const siblingRows = parent.elements.filter((e) => e.name === "w:tr");
-    const positions = rows.filter((row) => row.parent === parent).map((row) => siblingRows.indexOf(row.row)).sort((a2, b) => a2 - b);
-    const { table: table11 } = rows.find((row) => row.parent === parent);
+    const positions = rows.filter((row2) => row2.parent === parent).map((row2) => siblingRows.indexOf(row2.row)).sort((a2, b) => a2 - b);
+    const { table: table11 } = rows.find((row2) => row2.parent === parent);
     return positions.reduce((all, position) => {
       const previous = all[all.length - 1];
       return (previous === null || previous === void 0 ? void 0 : previous[previous.length - 1]) === position - 1 ? [...all.slice(0, -1), [...previous, position]] : [...all, [position]];
@@ -45542,7 +45542,7 @@ var findRowsToRepeat = /* @__PURE__ */ __name((json, fieldStart) => {
 }, "findRowsToRepeat");
 var rowHolding = /* @__PURE__ */ __name((json, pathToParagraph) => {
   let element = json;
-  let row;
+  let row2;
   let table11;
   for (let i = 1; i < pathToParagraph.length; i++) {
     const child2 = element.elements[pathToParagraph[i]];
@@ -45552,7 +45552,7 @@ var rowHolding = /* @__PURE__ */ __name((json, pathToParagraph) => {
         parent: element
       };
     if (child2.name === "w:tr")
-      row = {
+      row2 = {
         parent: element,
         table: table11,
         row: child2,
@@ -45560,7 +45560,7 @@ var rowHolding = /* @__PURE__ */ __name((json, pathToParagraph) => {
       };
     element = child2;
   }
-  return row;
+  return row2;
 }, "rowHolding");
 var isInside = /* @__PURE__ */ __name((path, ancestorPath) => path.length > ancestorPath.length && ancestorPath.every((index, i) => path[i] === index), "isInside");
 var hasRows = /* @__PURE__ */ __name((table11) => {
@@ -45666,10 +45666,10 @@ var removeShapeTypesIn = /* @__PURE__ */ __name((part) => {
 }, "removeShapeTypesIn");
 var assertValidPatch = /* @__PURE__ */ __name((key2, patch, { inTableRow }) => {
   if ((patch === null || patch === void 0 ? void 0 : patch.type) === PatchType.TABLE_ROWS && Array.isArray(patch.rows)) {
-    for (const row of patch.rows) {
-      if (typeof row !== "object" || row === null)
+    for (const row2 of patch.rows) {
+      if (typeof row2 !== "object" || row2 === null)
         throw new Error(`Invalid patch "${key2}". Expected each of its rows to be an object of patches, by the name of their field`);
-      for (const [field, fieldPatch] of Object.entries(row))
+      for (const [field, fieldPatch] of Object.entries(row2))
         if (fieldPatch !== void 0)
           assertValidPatch(`${key2}.${field}`, fieldPatch, { inTableRow: true });
     }
@@ -46325,11 +46325,11 @@ var toCharCode = /* @__PURE__ */ __name(function(character) {
 var toCodePoint = /* @__PURE__ */ __name(function(character) {
   return character.codePointAt(0);
 }, "toCodePoint");
-var toHexStringOfMinLength = /* @__PURE__ */ __name(function(num, minLength) {
-  return padStart(num.toString(16), minLength, "0").toUpperCase();
+var toHexStringOfMinLength = /* @__PURE__ */ __name(function(num2, minLength) {
+  return padStart(num2.toString(16), minLength, "0").toUpperCase();
 }, "toHexStringOfMinLength");
-var toHexString = /* @__PURE__ */ __name(function(num) {
-  return toHexStringOfMinLength(num, 2);
+var toHexString = /* @__PURE__ */ __name(function(num2) {
+  return toHexStringOfMinLength(num2, 2);
 }, "toHexString");
 var charFromCode = /* @__PURE__ */ __name(function(code2) {
   return String.fromCharCode(code2);
@@ -46386,7 +46386,7 @@ var charAtIndex = /* @__PURE__ */ __name(function(text, index) {
 var charSplit = /* @__PURE__ */ __name(function(text) {
   var chars3 = [];
   for (var idx = 0, len2 = text.length; idx < len2; ) {
-    var _a2 = charAtIndex(text, idx), c2 = _a2[0], cLen = _a2[1];
+    var _a3 = charAtIndex(text, idx), c2 = _a3[0], cLen = _a3[1];
     chars3.push(c2);
     idx += cLen;
   }
@@ -46437,13 +46437,13 @@ var parseDate = /* @__PURE__ */ __name(function(dateStr) {
   var match2 = dateStr.match(dateRegex3);
   if (!match2)
     return void 0;
-  var year = match2[1], _a2 = match2[2], month = _a2 === void 0 ? "01" : _a2, _b2 = match2[3], day = _b2 === void 0 ? "01" : _b2, _c = match2[4], hours = _c === void 0 ? "00" : _c, _d = match2[5], mins = _d === void 0 ? "00" : _d, _e2 = match2[6], secs = _e2 === void 0 ? "00" : _e2, _f = match2[7], offsetSign = _f === void 0 ? "Z" : _f, _g = match2[8], offsetHours = _g === void 0 ? "00" : _g, _h = match2[9], offsetMins = _h === void 0 ? "00" : _h;
+  var year = match2[1], _a3 = match2[2], month = _a3 === void 0 ? "01" : _a3, _b3 = match2[3], day = _b3 === void 0 ? "01" : _b3, _c = match2[4], hours = _c === void 0 ? "00" : _c, _d = match2[5], mins = _d === void 0 ? "00" : _d, _e2 = match2[6], secs = _e2 === void 0 ? "00" : _e2, _f = match2[7], offsetSign = _f === void 0 ? "Z" : _f, _g = match2[8], offsetHours = _g === void 0 ? "00" : _g, _h = match2[9], offsetMins = _h === void 0 ? "00" : _h;
   var tzOffset = offsetSign === "Z" ? "Z" : "" + offsetSign + offsetHours + ":" + offsetMins;
   var date = /* @__PURE__ */ new Date(year + "-" + month + "-" + day + "T" + hours + ":" + mins + ":" + secs + tzOffset);
   return date;
 }, "parseDate");
 var findLastMatch = /* @__PURE__ */ __name(function(value, regex2) {
-  var _a2;
+  var _a3;
   var position = 0;
   var lastMatch;
   while (position < value.length) {
@@ -46451,7 +46451,7 @@ var findLastMatch = /* @__PURE__ */ __name(function(value, regex2) {
     if (!match2)
       return { match: lastMatch, pos: position };
     lastMatch = match2;
-    position += ((_a2 = match2.index) !== null && _a2 !== void 0 ? _a2 : 0) + match2[0].length;
+    position += ((_a3 = match2.index) !== null && _a3 !== void 0 ? _a3 : 0) + match2[0].length;
   }
   return { match: lastMatch, pos: position };
 }, "findLastMatch");
@@ -46700,25 +46700,25 @@ init_modules_watch_stub();
 init_virtual_unenv_global_polyfill_cloudflare_unenv_preset_node_process();
 init_virtual_unenv_global_polyfill_cloudflare_unenv_preset_node_console();
 init_performance2();
-var numberToString = /* @__PURE__ */ __name(function(num) {
-  var numStr = String(num);
-  if (Math.abs(num) < 1) {
-    var e = parseInt(num.toString().split("e-")[1]);
+var numberToString = /* @__PURE__ */ __name(function(num2) {
+  var numStr = String(num2);
+  if (Math.abs(num2) < 1) {
+    var e = parseInt(num2.toString().split("e-")[1]);
     if (e) {
-      var negative = num < 0;
+      var negative = num2 < 0;
       if (negative)
-        num *= -1;
-      num *= Math.pow(10, e - 1);
-      numStr = "0." + new Array(e).join("0") + num.toString().substring(2);
+        num2 *= -1;
+      num2 *= Math.pow(10, e - 1);
+      numStr = "0." + new Array(e).join("0") + num2.toString().substring(2);
       if (negative)
         numStr = "-" + numStr;
     }
   } else {
-    var e = parseInt(num.toString().split("+")[1]);
+    var e = parseInt(num2.toString().split("+")[1]);
     if (e > 20) {
       e -= 20;
-      num /= Math.pow(10, e);
-      numStr = num.toString() + new Array(e + 1).join("0");
+      num2 /= Math.pow(10, e);
+      numStr = num2.toString() + new Array(e + 1).join("0");
     }
   }
   return numStr;
@@ -46923,8 +46923,8 @@ var Font = (
         acc[metric.N] = metric.WX;
         return acc;
       }, {});
-      font.KernPairXAmounts = font.KernPairs.reduce(function(acc, _a2) {
-        var name1 = _a2[0], name22 = _a2[1], width = _a2[2];
+      font.KernPairXAmounts = font.KernPairs.reduce(function(acc, _a3) {
+        var name1 = _a3[0], name22 = _a3[1], width = _a3[2];
         if (!acc[name1])
           acc[name1] = {};
         acc[name1][name22] = width;
@@ -47312,8 +47312,8 @@ var UnexpectedObjectTypeError = (
     function UnexpectedObjectTypeError2(expected, actual) {
       var _this = this;
       var name5 = /* @__PURE__ */ __name(function(t) {
-        var _a2, _b2;
-        return (_a2 = t === null || t === void 0 ? void 0 : t.name) !== null && _a2 !== void 0 ? _a2 : (_b2 = t === null || t === void 0 ? void 0 : t.constructor) === null || _b2 === void 0 ? void 0 : _b2.name;
+        var _a3, _b3;
+        return (_a3 = t === null || t === void 0 ? void 0 : t.name) !== null && _a3 !== void 0 ? _a3 : (_b3 = t === null || t === void 0 ? void 0 : t.constructor) === null || _b3 === void 0 ? void 0 : _b3.name;
       }, "name");
       var expectedTypes = Array.isArray(expected) ? expected.map(name5) : [name5(expected)];
       var msg = "Expected instance of " + expectedTypes.join(" or ") + ", " + ("but got instance of " + (actual ? name5(actual) : actual));
@@ -47385,9 +47385,9 @@ var UnrecognizedStreamTypeError = (
   function(_super) {
     __extends(UnrecognizedStreamTypeError2, _super);
     function UnrecognizedStreamTypeError2(stream2) {
-      var _a2, _b2, _c;
+      var _a3, _b3, _c;
       var _this = this;
-      var streamType = (_c = (_b2 = (_a2 = stream2 === null || stream2 === void 0 ? void 0 : stream2.contructor) === null || _a2 === void 0 ? void 0 : _a2.name) !== null && _b2 !== void 0 ? _b2 : stream2 === null || stream2 === void 0 ? void 0 : stream2.name) !== null && _c !== void 0 ? _c : stream2;
+      var streamType = (_c = (_b3 = (_a3 = stream2 === null || stream2 === void 0 ? void 0 : stream2.contructor) === null || _a3 === void 0 ? void 0 : _a3.name) !== null && _b3 !== void 0 ? _b3 : stream2 === null || stream2 === void 0 ? void 0 : stream2.name) !== null && _c !== void 0 ? _c : stream2;
       var msg = "Unrecognized stream type: " + streamType;
       _this = _super.call(this, msg) || this;
       return _this;
@@ -47918,20 +47918,20 @@ var PDFArray = (
       return this.array[index];
     };
     PDFArray2.prototype.lookupMaybe = function(index) {
-      var _a2;
+      var _a3;
       var types2 = [];
       for (var _i = 1; _i < arguments.length; _i++) {
         types2[_i - 1] = arguments[_i];
       }
-      return (_a2 = this.context).lookupMaybe.apply(_a2, __spreadArrays([this.get(index)], types2));
+      return (_a3 = this.context).lookupMaybe.apply(_a3, __spreadArrays([this.get(index)], types2));
     };
     PDFArray2.prototype.lookup = function(index) {
-      var _a2;
+      var _a3;
       var types2 = [];
       for (var _i = 1; _i < arguments.length; _i++) {
         types2[_i - 1] = arguments[_i];
       }
-      return (_a2 = this.context).lookup.apply(_a2, __spreadArrays([this.get(index)], types2));
+      return (_a3 = this.context).lookup.apply(_a3, __spreadArrays([this.get(index)], types2));
     };
     PDFArray2.prototype.asRectangle = function() {
       if (this.size() !== 4)
@@ -48317,25 +48317,25 @@ var PDFDict = (
       return value !== void 0 && value !== PDFNull_default;
     };
     PDFDict2.prototype.lookupMaybe = function(key2) {
-      var _a2;
+      var _a3;
       var types2 = [];
       for (var _i = 1; _i < arguments.length; _i++) {
         types2[_i - 1] = arguments[_i];
       }
       var preservePDFNull = types2.includes(PDFNull_default);
-      var value = (_a2 = this.context).lookupMaybe.apply(_a2, __spreadArrays([this.get(key2, preservePDFNull)], types2));
+      var value = (_a3 = this.context).lookupMaybe.apply(_a3, __spreadArrays([this.get(key2, preservePDFNull)], types2));
       if (value === PDFNull_default && !preservePDFNull)
         return void 0;
       return value;
     };
     PDFDict2.prototype.lookup = function(key2) {
-      var _a2;
+      var _a3;
       var types2 = [];
       for (var _i = 1; _i < arguments.length; _i++) {
         types2[_i - 1] = arguments[_i];
       }
       var preservePDFNull = types2.includes(PDFNull_default);
-      var value = (_a2 = this.context).lookup.apply(_a2, __spreadArrays([this.get(key2, preservePDFNull)], types2));
+      var value = (_a3 = this.context).lookup.apply(_a3, __spreadArrays([this.get(key2, preservePDFNull)], types2));
       if (value === PDFNull_default && !preservePDFNull)
         return void 0;
       return value;
@@ -48361,7 +48361,7 @@ var PDFDict = (
       var clone2 = PDFDict2.withContext(context3 || this.context);
       var entries = this.entries();
       for (var idx = 0, len2 = entries.length; idx < len2; idx++) {
-        var _a2 = entries[idx], key2 = _a2[0], value = _a2[1];
+        var _a3 = entries[idx], key2 = _a3[0], value = _a3[1];
         clone2.set(key2, value);
       }
       return clone2;
@@ -48370,7 +48370,7 @@ var PDFDict = (
       var dictString = "<<\n";
       var entries = this.entries();
       for (var idx = 0, len2 = entries.length; idx < len2; idx++) {
-        var _a2 = entries[idx], key2 = _a2[0], value = _a2[1];
+        var _a3 = entries[idx], key2 = _a3[0], value = _a3[1];
         dictString += key2.toString() + " " + value.toString() + "\n";
       }
       dictString += ">>";
@@ -48380,7 +48380,7 @@ var PDFDict = (
       var size = 5;
       var entries = this.entries();
       for (var idx = 0, len2 = entries.length; idx < len2; idx++) {
-        var _a2 = entries[idx], key2 = _a2[0], value = _a2[1];
+        var _a3 = entries[idx], key2 = _a3[0], value = _a3[1];
         size += key2.sizeInBytes() + value.sizeInBytes() + 2;
       }
       return size;
@@ -48392,7 +48392,7 @@ var PDFDict = (
       buffer2[offset++] = CharCodes_default.Newline;
       var entries = this.entries();
       for (var idx = 0, len2 = entries.length; idx < len2; idx++) {
-        var _a2 = entries[idx], key2 = _a2[0], value = _a2[1];
+        var _a3 = entries[idx], key2 = _a3[0], value = _a3[1];
         offset += key2.copyBytesInto(buffer2, offset);
         buffer2[offset++] = CharCodes_default.Space;
         offset += value.copyBytesInto(buffer2, offset);
@@ -48789,19 +48789,19 @@ var PDFContentStream = (
     }
     __name(PDFContentStream2, "PDFContentStream");
     PDFContentStream2.prototype.push = function() {
-      var _a2;
+      var _a3;
       var operators = [];
       for (var _i = 0; _i < arguments.length; _i++) {
         operators[_i] = arguments[_i];
       }
-      (_a2 = this.operators).push.apply(_a2, operators);
+      (_a3 = this.operators).push.apply(_a3, operators);
     };
     PDFContentStream2.prototype.clone = function(context3) {
       var operators = new Array(this.operators.length);
       for (var idx = 0, len2 = this.operators.length; idx < len2; idx++) {
         operators[idx] = this.operators[idx].clone(context3);
       }
-      var _a2 = this, dict = _a2.dict, encode = _a2.encode;
+      var _a3 = this, dict = _a3.dict, encode = _a3.encode;
       return PDFContentStream2.of(dict.clone(context3), operators, encode);
     };
     PDFContentStream2.prototype.getContentsString = function() {
@@ -48863,9 +48863,9 @@ var SimpleRNG = (
 );
 
 // ../../node_modules/pdf-lib/es/core/PDFContext.js
-var byAscendingObjectNumber = /* @__PURE__ */ __name(function(_a2, _b2) {
-  var a2 = _a2[0];
-  var b = _b2[0];
+var byAscendingObjectNumber = /* @__PURE__ */ __name(function(_a3, _b3) {
+  var a2 = _a3[0];
+  var b = _b3[0];
   return a2.objectNumber - b.objectNumber;
 }, "byAscendingObjectNumber");
 var PDFContext = (
@@ -48941,7 +48941,7 @@ var PDFContext = (
     PDFContext2.prototype.getObjectRef = function(pdfObject) {
       var entries = Array.from(this.indirectObjects.entries());
       for (var idx = 0, len2 = entries.length; idx < len2; idx++) {
-        var _a2 = entries[idx], ref = _a2[0], object = _a2[1];
+        var _a3 = entries[idx], ref = _a3[0], object = _a3[1];
         if (object === pdfObject) {
           return ref;
         }
@@ -49069,7 +49069,7 @@ var PDFPageLeaf = (
       var clone2 = PDFPageLeaf2.fromMapWithContext(/* @__PURE__ */ new Map(), context3 || this.context, this.autoNormalizeCTM);
       var entries = this.entries();
       for (var idx = 0, len2 = entries.length; idx < len2; idx++) {
-        var _a2 = entries[idx], key2 = _a2[0], value = _a2[1];
+        var _a3 = entries[idx], key2 = _a3[0], value = _a3[1];
         clone2.set(key2, value);
       }
       return clone2;
@@ -49283,7 +49283,7 @@ var PDFObjectCopier = (
         _this.traversedObjects.set(originalDict, clonedDict);
         var entries = originalDict.entries();
         for (var idx = 0, len2 = entries.length; idx < len2; idx++) {
-          var _a2 = entries[idx], key2 = _a2[0], value = _a2[1];
+          var _a3 = entries[idx], key2 = _a3[0], value = _a3[1];
           clonedDict.set(key2, _this.copy(value));
         }
         return clonedDict;
@@ -49308,7 +49308,7 @@ var PDFObjectCopier = (
         _this.traversedObjects.set(originalStream, clonedStream);
         var entries = originalStream.dict.entries();
         for (var idx = 0, len2 = entries.length; idx < len2; idx++) {
-          var _a2 = entries[idx], key2 = _a2[0], value = _a2[1];
+          var _a3 = entries[idx], key2 = _a3[0], value = _a3[1];
           clonedStream.dict.set(key2, _this.copy(value));
         }
         return clonedStream;
@@ -49591,7 +49591,7 @@ var PDFObjectStream = (
     PDFObjectStream2.prototype.getContentsString = function() {
       var value = this.offsetsString;
       for (var idx = 0, len2 = this.objects.length; idx < len2; idx++) {
-        var _a2 = this.objects[idx], object = _a2[1];
+        var _a3 = this.objects[idx], object = _a3[1];
         value += object + "\n";
       }
       return value;
@@ -49600,7 +49600,7 @@ var PDFObjectStream = (
       var buffer2 = new Uint8Array(this.getUnencodedContentsSize());
       var offset = copyStringIntoBuffer(this.offsetsString, buffer2, 0);
       for (var idx = 0, len2 = this.objects.length; idx < len2; idx++) {
-        var _a2 = this.objects[idx], object = _a2[1];
+        var _a3 = this.objects[idx], object = _a3[1];
         offset += object.copyBytesInto(buffer2, offset);
         buffer2[offset++] = CharCodes_default.Newline;
       }
@@ -49612,7 +49612,7 @@ var PDFObjectStream = (
     PDFObjectStream2.prototype.computeOffsetsString = function() {
       var offsetsString = "";
       for (var idx = 0, len2 = this.offsets.length; idx < len2; idx++) {
-        var _a2 = this.offsets[idx], objectNumber = _a2[0], offset = _a2[1];
+        var _a3 = this.offsets[idx], objectNumber = _a3[0], offset = _a3[1];
         offsetsString += objectNumber + " " + offset + " ";
       }
       return offsetsString;
@@ -49621,7 +49621,7 @@ var PDFObjectStream = (
       var offset = 0;
       var offsets = new Array(this.objects.length);
       for (var idx = 0, len2 = this.objects.length; idx < len2; idx++) {
-        var _a2 = this.objects[idx], ref = _a2[0], object = _a2[1];
+        var _a3 = this.objects[idx], ref = _a3[0], object = _a3[1];
         offsets[idx] = [ref.objectNumber, offset];
         offset += object.sizeInBytes() + 1;
       }
@@ -49655,13 +49655,13 @@ var PDFWriter = (
     __name(PDFWriter2, "PDFWriter");
     PDFWriter2.prototype.serializeToBuffer = function() {
       return __awaiter(this, void 0, void 0, function() {
-        var _a2, size, header, indirectObjects, xref, trailerDict, trailer, offset, buffer2, idx, len2, _b2, ref, object, objectNumber, generationNumber, n;
+        var _a3, size, header, indirectObjects, xref, trailerDict, trailer, offset, buffer2, idx, len2, _b3, ref, object, objectNumber, generationNumber, n;
         return __generator(this, function(_c) {
           switch (_c.label) {
             case 0:
               return [4, this.computeBufferSize()];
             case 1:
-              _a2 = _c.sent(), size = _a2.size, header = _a2.header, indirectObjects = _a2.indirectObjects, xref = _a2.xref, trailerDict = _a2.trailerDict, trailer = _a2.trailer;
+              _a3 = _c.sent(), size = _a3.size, header = _a3.header, indirectObjects = _a3.indirectObjects, xref = _a3.xref, trailerDict = _a3.trailerDict, trailer = _a3.trailer;
               offset = 0;
               buffer2 = new Uint8Array(size);
               offset += header.copyBytesInto(buffer2, offset);
@@ -49672,7 +49672,7 @@ var PDFWriter = (
             case 2:
               if (!(idx < len2))
                 return [3, 5];
-              _b2 = indirectObjects[idx], ref = _b2[0], object = _b2[1];
+              _b3 = indirectObjects[idx], ref = _b3[0], object = _b3[1];
               objectNumber = String(ref.objectNumber);
               offset += copyStringIntoBuffer(objectNumber, buffer2, offset);
               buffer2[offset++] = CharCodes_default.Space;
@@ -49719,8 +49719,8 @@ var PDFWriter = (
         });
       });
     };
-    PDFWriter2.prototype.computeIndirectObjectSize = function(_a2) {
-      var ref = _a2[0], object = _a2[1];
+    PDFWriter2.prototype.computeIndirectObjectSize = function(_a3) {
+      var ref = _a3[0], object = _a3[1];
       var refSize = ref.sizeInBytes() + 3;
       var objectSize = object.sizeInBytes() + 9;
       return refSize + objectSize;
@@ -49737,15 +49737,15 @@ var PDFWriter = (
     PDFWriter2.prototype.computeBufferSize = function() {
       return __awaiter(this, void 0, void 0, function() {
         var header, size, xref, indirectObjects, idx, len2, indirectObject, ref, xrefOffset, trailerDict, trailer;
-        return __generator(this, function(_a2) {
-          switch (_a2.label) {
+        return __generator(this, function(_a3) {
+          switch (_a3.label) {
             case 0:
               header = PDFHeader_default.forVersion(1, 7);
               size = header.sizeInBytes() + 2;
               xref = PDFCrossRefSection_default.create();
               indirectObjects = this.context.enumerateIndirectObjects();
               idx = 0, len2 = indirectObjects.length;
-              _a2.label = 1;
+              _a3.label = 1;
             case 1:
               if (!(idx < len2))
                 return [3, 4];
@@ -49757,8 +49757,8 @@ var PDFWriter = (
                 return [3, 3];
               return [4, waitForTick()];
             case 2:
-              _a2.sent();
-              _a2.label = 3;
+              _a3.sent();
+              _a3.label = 3;
             case 3:
               idx++;
               return [3, 1];
@@ -49891,7 +49891,7 @@ var PDFCrossRefStream = (
         var entryTuples = _this.entryTuplesCache.access();
         var widths = [0, 0, 0];
         for (var idx = 0, len2 = entryTuples.length; idx < len2; idx++) {
-          var _a2 = entryTuples[idx], first = _a2[0], second = _a2[1], third = _a2[2];
+          var _a3 = entryTuples[idx], first = _a3[0], second = _a3[1], third = _a3[2];
           var firstSize = sizeInBytes(first);
           var secondSize = sizeInBytes(second);
           var thirdSize = sizeInBytes(third);
@@ -49937,7 +49937,7 @@ var PDFCrossRefStream = (
       this.contentsCache.invalidate();
     };
     PDFCrossRefStream2.prototype.clone = function(context3) {
-      var _a2 = this, dict = _a2.dict, entries = _a2.entries, encode = _a2.encode;
+      var _a3 = this, dict = _a3.dict, entries = _a3.entries, encode = _a3.encode;
       return PDFCrossRefStream2.of(dict.clone(context3), entries.slice(), encode);
     };
     PDFCrossRefStream2.prototype.getContentsString = function() {
@@ -49945,7 +49945,7 @@ var PDFCrossRefStream = (
       var byteWidths = this.maxByteWidthsCache.access();
       var value = "";
       for (var entryIdx = 0, entriesLen = entryTuples.length; entryIdx < entriesLen; entryIdx++) {
-        var _a2 = entryTuples[entryIdx], first = _a2[0], second = _a2[1], third = _a2[2];
+        var _a3 = entryTuples[entryIdx], first = _a3[0], second = _a3[1], third = _a3[2];
         var firstBytes = reverseArray(bytesFor(first));
         var secondBytes = reverseArray(bytesFor(second));
         var thirdBytes = reverseArray(bytesFor(third));
@@ -49967,7 +49967,7 @@ var PDFCrossRefStream = (
       var buffer2 = new Uint8Array(this.getUnencodedContentsSize());
       var offset = 0;
       for (var entryIdx = 0, entriesLen = entryTuples.length; entryIdx < entriesLen; entryIdx++) {
-        var _a2 = entryTuples[entryIdx], first = _a2[0], second = _a2[1], third = _a2[2];
+        var _a3 = entryTuples[entryIdx], first = _a3[0], second = _a3[1], third = _a3[2];
         var firstBytes = reverseArray(bytesFor(first));
         var secondBytes = reverseArray(bytesFor(second));
         var thirdBytes = reverseArray(bytesFor(third));
@@ -50030,8 +50030,8 @@ var PDFStreamWriter = (
     PDFStreamWriter2.prototype.computeBufferSize = function() {
       return __awaiter(this, void 0, void 0, function() {
         var objectNumber, header, size, xrefStream, uncompressedObjects, compressedObjects, objectStreamRefs, indirectObjects, idx, len2, indirectObject, ref, object, shouldNotCompress, chunk, objectStreamRef, idx, len2, chunk, ref, objectStream, xrefStreamRef, xrefOffset, trailer;
-        return __generator(this, function(_a2) {
-          switch (_a2.label) {
+        return __generator(this, function(_a3) {
+          switch (_a3.label) {
             case 0:
               objectNumber = this.context.largestObjectNumber + 1;
               header = PDFHeader_default.forVersion(1, 7);
@@ -50042,7 +50042,7 @@ var PDFStreamWriter = (
               objectStreamRefs = [];
               indirectObjects = this.context.enumerateIndirectObjects();
               idx = 0, len2 = indirectObjects.length;
-              _a2.label = 1;
+              _a3.label = 1;
             case 1:
               if (!(idx < len2))
                 return [3, 6];
@@ -50058,8 +50058,8 @@ var PDFStreamWriter = (
                 return [3, 3];
               return [4, waitForTick()];
             case 2:
-              _a2.sent();
-              _a2.label = 3;
+              _a3.sent();
+              _a3.label = 3;
             case 3:
               return [3, 5];
             case 4:
@@ -50073,13 +50073,13 @@ var PDFStreamWriter = (
               }
               xrefStream.addCompressedEntry(ref, objectStreamRef, chunk.length);
               chunk.push(indirectObject);
-              _a2.label = 5;
+              _a3.label = 5;
             case 5:
               idx++;
               return [3, 1];
             case 6:
               idx = 0, len2 = compressedObjects.length;
-              _a2.label = 7;
+              _a3.label = 7;
             case 7:
               if (!(idx < len2))
                 return [3, 10];
@@ -50093,8 +50093,8 @@ var PDFStreamWriter = (
                 return [3, 9];
               return [4, waitForTick()];
             case 8:
-              _a2.sent();
-              _a2.label = 9;
+              _a3.sent();
+              _a3.label = 9;
             case 9:
               idx++;
               return [3, 7];
@@ -50245,8 +50245,8 @@ var StandardFontEmbedder = (
       if (options === void 0) {
         options = {};
       }
-      var _a2 = options.descender, descender = _a2 === void 0 ? true : _a2;
-      var _b2 = this.font, Ascender = _b2.Ascender, Descender = _b2.Descender, FontBBox = _b2.FontBBox;
+      var _a3 = options.descender, descender = _a3 === void 0 ? true : _a3;
+      var _b3 = this.font, Ascender = _b3.Ascender, Descender = _b3.Descender, FontBBox = _b3.FontBBox;
       var yTop = Ascender || FontBBox[3];
       var yBottom = Descender || FontBBox[1];
       var height = yTop - yBottom;
@@ -50255,7 +50255,7 @@ var StandardFontEmbedder = (
       return height / 1e3 * size;
     };
     StandardFontEmbedder2.prototype.sizeOfFontAtHeight = function(height) {
-      var _a2 = this.font, Ascender = _a2.Ascender, Descender = _a2.Descender, FontBBox = _a2.FontBBox;
+      var _a3 = this.font, Ascender = _a3.Ascender, Descender = _a3.Descender, FontBBox = _a3.FontBBox;
       var yTop = Ascender || FontBBox[3];
       var yBottom = Descender || FontBBox[1];
       return 1e3 * height / (yTop - yBottom);
@@ -50318,8 +50318,8 @@ var createCmap = /* @__PURE__ */ __name(function(glyphs, glyphId) {
   return fillCmapTemplate(bfChars);
 }, "createCmap");
 var fillCmapTemplate = /* @__PURE__ */ __name(function(bfChars) {
-  return "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo <<\n  /Registry (Adobe)\n  /Ordering (UCS)\n  /Supplement 0\n>> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000><ffff>\nendcodespacerange\n" + bfChars.length + " beginbfchar\n" + bfChars.map(function(_a2) {
-    var glyphId = _a2[0], codePoint = _a2[1];
+  return "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo <<\n  /Registry (Adobe)\n  /Ordering (UCS)\n  /Supplement 0\n>> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000><ffff>\nendcodespacerange\n" + bfChars.length + " beginbfchar\n" + bfChars.map(function(_a3) {
+    var glyphId = _a3[0], codePoint = _a3[1];
     return glyphId + " " + codePoint;
   }).join("\n") + "\nendbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend";
 }, "fillCmapTemplate");
@@ -50534,12 +50534,12 @@ var CustomFontEmbedder = (
     CustomFontEmbedder2.for = function(fontkit2, fontData, customName, fontFeatures) {
       return __awaiter(this, void 0, void 0, function() {
         var font;
-        return __generator(this, function(_a2) {
-          switch (_a2.label) {
+        return __generator(this, function(_a3) {
+          switch (_a3.label) {
             case 0:
               return [4, fontkit2.create(fontData)];
             case 1:
-              font = _a2.sent();
+              font = _a3.sent();
               return [2, new CustomFontEmbedder2(font, fontData, customName, fontFeatures)];
           }
         });
@@ -50566,8 +50566,8 @@ var CustomFontEmbedder = (
       if (options === void 0) {
         options = {};
       }
-      var _a2 = options.descender, descender = _a2 === void 0 ? true : _a2;
-      var _b2 = this.font, ascent = _b2.ascent, descent = _b2.descent, bbox = _b2.bbox;
+      var _a3 = options.descender, descender = _a3 === void 0 ? true : _a3;
+      var _b3 = this.font, ascent = _b3.ascent, descent = _b3.descent, bbox = _b3.bbox;
       var yTop = (ascent || bbox.maxY) * this.scale;
       var yBottom = (descent || bbox.minY) * this.scale;
       var height = yTop - yBottom;
@@ -50576,7 +50576,7 @@ var CustomFontEmbedder = (
       return height / 1e3 * size;
     };
     CustomFontEmbedder2.prototype.sizeOfFontAtHeight = function(height) {
-      var _a2 = this.font, ascent = _a2.ascent, descent = _a2.descent, bbox = _a2.bbox;
+      var _a3 = this.font, ascent = _a3.ascent, descent = _a3.descent, bbox = _a3.bbox;
       var yTop = (ascent || bbox.maxY) * this.scale;
       var yBottom = (descent || bbox.minY) * this.scale;
       return 1e3 * height / (yTop - yBottom);
@@ -50588,12 +50588,12 @@ var CustomFontEmbedder = (
     CustomFontEmbedder2.prototype.embedFontDict = function(context3, ref) {
       return __awaiter(this, void 0, void 0, function() {
         var cidFontDictRef, unicodeCMapRef, fontDict;
-        return __generator(this, function(_a2) {
-          switch (_a2.label) {
+        return __generator(this, function(_a3) {
+          switch (_a3.label) {
             case 0:
               return [4, this.embedCIDFontDict(context3)];
             case 1:
-              cidFontDictRef = _a2.sent();
+              cidFontDictRef = _a3.sent();
               unicodeCMapRef = this.embedUnicodeCmap(context3);
               fontDict = context3.obj({
                 Type: "Font",
@@ -50623,12 +50623,12 @@ var CustomFontEmbedder = (
     CustomFontEmbedder2.prototype.embedCIDFontDict = function(context3) {
       return __awaiter(this, void 0, void 0, function() {
         var fontDescriptorRef, cidFontDict;
-        return __generator(this, function(_a2) {
-          switch (_a2.label) {
+        return __generator(this, function(_a3) {
+          switch (_a3.label) {
             case 0:
               return [4, this.embedFontDescriptor(context3)];
             case 1:
-              fontDescriptorRef = _a2.sent();
+              fontDescriptorRef = _a3.sent();
               cidFontDict = context3.obj({
                 Type: "Font",
                 Subtype: this.isCFF() ? "CIDFontType0" : "CIDFontType2",
@@ -50649,7 +50649,7 @@ var CustomFontEmbedder = (
     };
     CustomFontEmbedder2.prototype.embedFontDescriptor = function(context3) {
       return __awaiter(this, void 0, void 0, function() {
-        var fontStreamRef, scale2, _a2, italicAngle, ascent, descent, capHeight, xHeight, _b2, minX, minY, maxX, maxY, fontDescriptor;
+        var fontStreamRef, scale2, _a3, italicAngle, ascent, descent, capHeight, xHeight, _b3, minX, minY, maxX, maxY, fontDescriptor;
         var _c;
         return __generator(this, function(_d) {
           switch (_d.label) {
@@ -50658,8 +50658,8 @@ var CustomFontEmbedder = (
             case 1:
               fontStreamRef = _d.sent();
               scale2 = this.scale;
-              _a2 = this.font, italicAngle = _a2.italicAngle, ascent = _a2.ascent, descent = _a2.descent, capHeight = _a2.capHeight, xHeight = _a2.xHeight;
-              _b2 = this.font.bbox, minX = _b2.minX, minY = _b2.minY, maxX = _b2.maxX, maxY = _b2.maxY;
+              _a3 = this.font, italicAngle = _a3.italicAngle, ascent = _a3.ascent, descent = _a3.descent, capHeight = _a3.capHeight, xHeight = _a3.xHeight;
+              _b3 = this.font.bbox, minX = _b3.minX, minY = _b3.minY, maxX = _b3.maxX, maxY = _b3.maxY;
               fontDescriptor = context3.obj((_c = {
                 Type: "FontDescriptor",
                 FontName: this.baseFontName,
@@ -50681,21 +50681,21 @@ var CustomFontEmbedder = (
     };
     CustomFontEmbedder2.prototype.serializeFont = function() {
       return __awaiter(this, void 0, void 0, function() {
-        return __generator(this, function(_a2) {
+        return __generator(this, function(_a3) {
           return [2, this.fontData];
         });
       });
     };
     CustomFontEmbedder2.prototype.embedFontStream = function(context3) {
       return __awaiter(this, void 0, void 0, function() {
-        var fontStream, _a2, _b2;
+        var fontStream, _a3, _b3;
         return __generator(this, function(_c) {
           switch (_c.label) {
             case 0:
-              _b2 = (_a2 = context3).flateStream;
+              _b3 = (_a3 = context3).flateStream;
               return [4, this.serializeFont()];
             case 1:
-              fontStream = _b2.apply(_a2, [_c.sent(), {
+              fontStream = _b3.apply(_a3, [_c.sent(), {
                 Subtype: this.isCFF() ? "CIDFontType0C" : void 0
               }]);
               return [2, context3.register(fontStream)];
@@ -50761,12 +50761,12 @@ var CustomFontSubsetEmbedder = (
     CustomFontSubsetEmbedder2.for = function(fontkit2, fontData, customFontName, fontFeatures) {
       return __awaiter(this, void 0, void 0, function() {
         var font;
-        return __generator(this, function(_a2) {
-          switch (_a2.label) {
+        return __generator(this, function(_a3) {
+          switch (_a3.label) {
             case 0:
               return [4, fontkit2.create(fontData)];
             case 1:
-              font = _a2.sent();
+              font = _a3.sent();
               return [2, new CustomFontSubsetEmbedder2(font, fontData, customFontName, fontFeatures)];
           }
         });
@@ -50799,8 +50799,8 @@ var CustomFontSubsetEmbedder = (
           return parts.push(bytes);
         }).on("end", function() {
           return resolve2(mergeUint8Arrays(parts));
-        }).on("error", function(err2) {
-          return reject(err2);
+        }).on("error", function(err3) {
+          return reject(err3);
         });
       });
     };
@@ -50846,9 +50846,9 @@ var FileEmbedder = (
     };
     FileEmbedder2.prototype.embedIntoContext = function(context3, ref) {
       return __awaiter(this, void 0, void 0, function() {
-        var _a2, mimeType, description, creationDate, modificationDate, afRelationship, embeddedFileStream, embeddedFileStreamRef, fileSpecDict;
-        return __generator(this, function(_b2) {
-          _a2 = this.options, mimeType = _a2.mimeType, description = _a2.description, creationDate = _a2.creationDate, modificationDate = _a2.modificationDate, afRelationship = _a2.afRelationship;
+        var _a3, mimeType, description, creationDate, modificationDate, afRelationship, embeddedFileStream, embeddedFileStreamRef, fileSpecDict;
+        return __generator(this, function(_b3) {
+          _a3 = this.options, mimeType = _a3.mimeType, description = _a3.description, creationDate = _a3.creationDate, modificationDate = _a3.modificationDate, afRelationship = _a3.afRelationship;
           embeddedFileStream = context3.flateStream(this.fileData, {
             Type: "EmbeddedFile",
             Subtype: mimeType !== null && mimeType !== void 0 ? mimeType : void 0,
@@ -50933,7 +50933,7 @@ var JpegEmbedder = (
     JpegEmbedder2.for = function(imageData) {
       return __awaiter(this, void 0, void 0, function() {
         var dataView, soi, pos, marker, bitsPerComponent, height, width, channelByte, channelName, colorSpace;
-        return __generator(this, function(_a2) {
+        return __generator(this, function(_a3) {
           dataView = new DataView(imageData.buffer);
           soi = dataView.getUint16(0);
           if (soi !== 65496)
@@ -50966,7 +50966,7 @@ var JpegEmbedder = (
     JpegEmbedder2.prototype.embedIntoContext = function(context3, ref) {
       return __awaiter(this, void 0, void 0, function() {
         var xObject;
-        return __generator(this, function(_a2) {
+        return __generator(this, function(_a3) {
           xObject = context3.stream(this.imageData, {
             Type: "XObject",
             Subtype: "Image",
@@ -51201,7 +51201,7 @@ UPNG.decode = function(buff) {
   var data2 = new Uint8Array(buff), offset = 8, bin = UPNG._bin, rUs = bin.readUshort, rUi = bin.readUint;
   var out = { tabs: {}, frames: [] };
   var dd = new Uint8Array(data2.length), doff = 0;
-  var fd2, foff = 0;
+  var fd3, foff = 0;
   var mgck = [137, 80, 78, 71, 13, 10, 26, 10];
   for (var i = 0; i < 8; i++)
     if (data2[i] != mgck[i])
@@ -51219,11 +51219,11 @@ UPNG.decode = function(buff) {
       doff += len2;
     } else if (type == "acTL") {
       out.tabs[type] = { num_frames: rUi(data2, offset), num_plays: rUi(data2, offset + 4) };
-      fd2 = new Uint8Array(data2.length);
+      fd3 = new Uint8Array(data2.length);
     } else if (type == "fcTL") {
       if (foff != 0) {
         var fr = out.frames[out.frames.length - 1];
-        fr.data = UPNG.decode._decompress(out, fd2.slice(0, foff), fr.rect.width, fr.rect.height);
+        fr.data = UPNG.decode._decompress(out, fd3.slice(0, foff), fr.rect.width, fr.rect.height);
         foff = 0;
       }
       var rct = { x: rUi(data2, offset + 12), y: rUi(data2, offset + 16), width: rUi(data2, offset + 4), height: rUi(data2, offset + 8) };
@@ -51233,7 +51233,7 @@ UPNG.decode = function(buff) {
       out.frames.push(frm);
     } else if (type == "fdAT") {
       for (var i = 0; i < len2 - 4; i++)
-        fd2[foff + i] = data2[offset + i + 4];
+        fd3[foff + i] = data2[offset + i + 4];
       foff += len2 - 4;
     } else if (type == "pHYs") {
       out.tabs[type] = [bin.readUint(data2, offset), bin.readUint(data2, offset + 4), data2[offset + 8]];
@@ -51294,12 +51294,12 @@ UPNG.decode = function(buff) {
       break;
     }
     offset += len2;
-    var crc2 = bin.readUint(data2, offset);
+    var crc3 = bin.readUint(data2, offset);
     offset += 4;
   }
   if (foff != 0) {
     var fr = out.frames[out.frames.length - 1];
-    fr.data = UPNG.decode._decompress(out, fd2.slice(0, foff), fr.rect.width, fr.rect.height);
+    fr.data = UPNG.decode._decompress(out, fd3.slice(0, foff), fr.rect.width, fr.rect.height);
     foff = 0;
   }
   out.data = UPNG.decode._decompress(out, dd, out.width, out.height);
@@ -51605,28 +51605,28 @@ UPNG.decode._readInterlace = function(data2, out) {
     }
     var bpll = Math.ceil(sw * bpp / 8);
     UPNG.decode._filterZero(data2, out, di, sw, sh);
-    var y2 = 0, row = starting_row[pass];
-    while (row < h) {
+    var y2 = 0, row2 = starting_row[pass];
+    while (row2 < h) {
       var col = starting_col[pass];
       var cdi = di + y2 * bpll << 3;
       while (col < w2) {
         if (bpp == 1) {
           var val = data2[cdi >> 3];
           val = val >> 7 - (cdi & 7) & 1;
-          img[row * bpl + (col >> 3)] |= val << 7 - ((col & 7) << 0);
+          img[row2 * bpl + (col >> 3)] |= val << 7 - ((col & 7) << 0);
         }
         if (bpp == 2) {
           var val = data2[cdi >> 3];
           val = val >> 6 - (cdi & 7) & 3;
-          img[row * bpl + (col >> 2)] |= val << 6 - ((col & 3) << 1);
+          img[row2 * bpl + (col >> 2)] |= val << 6 - ((col & 3) << 1);
         }
         if (bpp == 4) {
           var val = data2[cdi >> 3];
           val = val >> 4 - (cdi & 7) & 15;
-          img[row * bpl + (col >> 1)] |= val << 4 - ((col & 1) << 2);
+          img[row2 * bpl + (col >> 1)] |= val << 4 - ((col & 1) << 2);
         }
         if (bpp >= 8) {
-          var ii = row * bpl + col * cbpp;
+          var ii = row2 * bpl + col * cbpp;
           for (var j = 0; j < cbpp; j++)
             img[ii + j] = data2[(cdi >> 3) + j];
         }
@@ -51634,7 +51634,7 @@ UPNG.decode._readInterlace = function(data2, out) {
         col += ci;
       }
       y2++;
-      row += ri;
+      row2 += ri;
     }
     if (sw * sh != 0)
       di += sh * (1 + bpll);
@@ -51835,7 +51835,7 @@ UPNG.encodeLL = function(bufs, w2, h, cc, ac, depth, dels, tabs) {
 UPNG.encode._main = function(nimg, w2, h, dels, tabs) {
   if (tabs == null)
     tabs = {};
-  var crc2 = UPNG.crc.crc, wUi = UPNG._bin.writeUint, wUs = UPNG._bin.writeUshort, wAs = UPNG._bin.writeASCII;
+  var crc3 = UPNG.crc.crc, wUi = UPNG._bin.writeUint, wUs = UPNG._bin.writeUshort, wAs = UPNG._bin.writeASCII;
   var offset = 8, anim = nimg.frames.length > 1, pltAlpha = false;
   var leng = 8 + (16 + 5 + 4) + (anim ? 20 : 0);
   if (tabs["sRGB"] != null)
@@ -51880,7 +51880,7 @@ UPNG.encode._main = function(nimg, w2, h, dels, tabs) {
   offset++;
   data2[offset] = 0;
   offset++;
-  wUi(data2, offset, crc2(data2, offset - 17, 17));
+  wUi(data2, offset, crc3(data2, offset - 17, 17));
   offset += 4;
   if (tabs["sRGB"] != null) {
     wUi(data2, offset, 1);
@@ -51889,7 +51889,7 @@ UPNG.encode._main = function(nimg, w2, h, dels, tabs) {
     offset += 4;
     data2[offset] = tabs["sRGB"];
     offset++;
-    wUi(data2, offset, crc2(data2, offset - 5, 5));
+    wUi(data2, offset, crc3(data2, offset - 5, 5));
     offset += 4;
   }
   if (tabs["pHYs"] != null) {
@@ -51903,7 +51903,7 @@ UPNG.encode._main = function(nimg, w2, h, dels, tabs) {
     offset += 4;
     data2[offset] = tabs["pHYs"][2];
     offset++;
-    wUi(data2, offset, crc2(data2, offset - 13, 13));
+    wUi(data2, offset, crc3(data2, offset - 13, 13));
     offset += 4;
   }
   if (anim) {
@@ -51915,7 +51915,7 @@ UPNG.encode._main = function(nimg, w2, h, dels, tabs) {
     offset += 4;
     wUi(data2, offset, tabs["loop"] != null ? tabs["loop"] : 0);
     offset += 4;
-    wUi(data2, offset, crc2(data2, offset - 12, 12));
+    wUi(data2, offset, crc3(data2, offset - 12, 12));
     offset += 4;
   }
   if (nimg.ctype == 3) {
@@ -51931,7 +51931,7 @@ UPNG.encode._main = function(nimg, w2, h, dels, tabs) {
       data2[offset + ti + 2] = b;
     }
     offset += dl * 3;
-    wUi(data2, offset, crc2(data2, offset - dl * 3 - 4, dl * 3 + 4));
+    wUi(data2, offset, crc3(data2, offset - dl * 3 - 4, dl * 3 + 4));
     offset += 4;
     if (pltAlpha) {
       wUi(data2, offset, dl);
@@ -51941,7 +51941,7 @@ UPNG.encode._main = function(nimg, w2, h, dels, tabs) {
       for (var i = 0; i < dl; i++)
         data2[offset + i] = nimg.plte[i] >>> 24 & 255;
       offset += dl;
-      wUi(data2, offset, crc2(data2, offset - dl - 4, dl + 4));
+      wUi(data2, offset, crc3(data2, offset - dl - 4, dl + 4));
       offset += 4;
     }
   }
@@ -51971,7 +51971,7 @@ UPNG.encode._main = function(nimg, w2, h, dels, tabs) {
       offset++;
       data2[offset] = fr.blend;
       offset++;
-      wUi(data2, offset, crc2(data2, offset - 30, 30));
+      wUi(data2, offset, crc3(data2, offset - 30, 30));
       offset += 4;
     }
     var imgd = fr.cimg, dl = imgd.length;
@@ -51986,14 +51986,14 @@ UPNG.encode._main = function(nimg, w2, h, dels, tabs) {
     }
     data2.set(imgd, offset);
     offset += dl;
-    wUi(data2, offset, crc2(data2, ioff, offset - ioff));
+    wUi(data2, offset, crc3(data2, ioff, offset - ioff));
     offset += 4;
   }
   wUi(data2, offset, 0);
   offset += 4;
   wAs(data2, offset, "IEND");
   offset += 4;
-  wUi(data2, offset, crc2(data2, offset - 4, 4));
+  wUi(data2, offset, crc3(data2, offset - 4, 4));
   offset += 4;
   return data2.buffer;
 };
@@ -52345,9 +52345,9 @@ UPNG.quantize = function(abuf, ps) {
   }
   return { abuf: nimg.buffer, inds, plte: leafs };
 };
-UPNG.quantize.getKDtree = function(nimg, ps, err2) {
-  if (err2 == null)
-    err2 = 1e-4;
+UPNG.quantize.getKDtree = function(nimg, ps, err3) {
+  if (err3 == null)
+    err3 = 1e-4;
   var nimg32 = new Uint32Array(nimg.buffer);
   var root = { i0: 0, i1: nimg.length, bst: null, est: null, tdst: 0, left: null, right: null };
   root.bst = UPNG.quantize.stats(nimg, root.i0, root.i1);
@@ -52360,7 +52360,7 @@ UPNG.quantize.getKDtree = function(nimg, ps, err2) {
         maxL = leafs[i].est.L;
         mi2 = i;
       }
-    if (maxL < err2)
+    if (maxL < err3)
       break;
     var node = leafs[mi2];
     var s0 = UPNG.quantize.splitPixels(nimg, nimg32, node.i0, node.i1, node.est.e, node.est.eMq255);
@@ -52369,19 +52369,19 @@ UPNG.quantize.getKDtree = function(nimg, ps, err2) {
       node.est.L = 0;
       continue;
     }
-    var ln3 = { i0: node.i0, i1: s0, bst: null, est: null, tdst: 0, left: null, right: null };
-    ln3.bst = UPNG.quantize.stats(nimg, ln3.i0, ln3.i1);
-    ln3.est = UPNG.quantize.estats(ln3.bst);
+    var ln4 = { i0: node.i0, i1: s0, bst: null, est: null, tdst: 0, left: null, right: null };
+    ln4.bst = UPNG.quantize.stats(nimg, ln4.i0, ln4.i1);
+    ln4.est = UPNG.quantize.estats(ln4.bst);
     var rn = { i0: s0, i1: node.i1, bst: null, est: null, tdst: 0, left: null, right: null };
-    rn.bst = { R: [], m: [], N: node.bst.N - ln3.bst.N };
+    rn.bst = { R: [], m: [], N: node.bst.N - ln4.bst.N };
     for (var i = 0; i < 16; i++)
-      rn.bst.R[i] = node.bst.R[i] - ln3.bst.R[i];
+      rn.bst.R[i] = node.bst.R[i] - ln4.bst.R[i];
     for (var i = 0; i < 4; i++)
-      rn.bst.m[i] = node.bst.m[i] - ln3.bst.m[i];
+      rn.bst.m[i] = node.bst.m[i] - ln4.bst.m[i];
     rn.est = UPNG.quantize.estats(rn.bst);
-    node.left = ln3;
+    node.left = ln4;
     node.right = rn;
-    leafs[mi2] = ln3;
+    leafs[mi2] = ln4;
     leafs.push(rn);
   }
   leafs.sort(function(a2, b) {
@@ -52402,11 +52402,11 @@ UPNG.quantize.getNearest = function(nd, r, g, b, a2) {
     node0 = nd.right;
     node1 = nd.left;
   }
-  var ln3 = UPNG.quantize.getNearest(node0, r, g, b, a2);
-  if (ln3.tdst <= planeDst * planeDst)
-    return ln3;
+  var ln4 = UPNG.quantize.getNearest(node0, r, g, b, a2);
+  if (ln4.tdst <= planeDst * planeDst)
+    return ln4;
   var rn = UPNG.quantize.getNearest(node1, r, g, b, a2);
-  return rn.tdst < ln3.tdst ? rn : ln3;
+  return rn.tdst < ln4.tdst ? rn : ln4;
 };
 UPNG.quantize.planeDst = function(est, r, g, b, a2) {
   var e = est.e;
@@ -52597,7 +52597,7 @@ var PNG = (
       if (frames.length > 1)
         throw new Error("Animated PNGs are not supported");
       var frame = new Uint8Array(frames[0]);
-      var _a2 = splitAlphaChannel(frame), rgbChannel = _a2.rgbChannel, alphaChannel = _a2.alphaChannel;
+      var _a3 = splitAlphaChannel(frame), rgbChannel = _a3.rgbChannel, alphaChannel = _a3.alphaChannel;
       this.rgbChannel = rgbChannel;
       var hasAlphaValues = alphaChannel.some(function(a2) {
         return a2 < 255;
@@ -52632,7 +52632,7 @@ var PngEmbedder = (
     PngEmbedder2.for = function(imageData) {
       return __awaiter(this, void 0, void 0, function() {
         var png;
-        return __generator(this, function(_a2) {
+        return __generator(this, function(_a3) {
           png = PNG.load(imageData);
           return [2, new PngEmbedder2(png)];
         });
@@ -52641,7 +52641,7 @@ var PngEmbedder = (
     PngEmbedder2.prototype.embedIntoContext = function(context3, ref) {
       return __awaiter(this, void 0, void 0, function() {
         var SMask, xObject;
-        return __generator(this, function(_a2) {
+        return __generator(this, function(_a3) {
           SMask = this.embedAlphaChannel(context3);
           xObject = context3.flateStream(this.image.rgbChannel, {
             Type: "XObject",
@@ -54185,8 +54185,8 @@ var decodeStream = /* @__PURE__ */ __name(function(stream2, encoding, params) {
   }
   throw new UnsupportedEncodingError(encoding.asString());
 }, "decodeStream");
-var decodePDFRawStream = /* @__PURE__ */ __name(function(_a2) {
-  var dict = _a2.dict, contents = _a2.contents;
+var decodePDFRawStream = /* @__PURE__ */ __name(function(_a3) {
+  var dict = _a3.dict, contents = _a3.contents;
   var stream2 = new Stream_default(contents);
   var Filter = dict.lookup(PDFName_default.of("Filter"));
   var DecodeParms = dict.lookup(PDFName_default.of("DecodeParms"));
@@ -54226,20 +54226,20 @@ var PDFPageEmbedder = (
     __name(PDFPageEmbedder2, "PDFPageEmbedder");
     PDFPageEmbedder2.for = function(page, boundingBox, transformationMatrix) {
       return __awaiter(this, void 0, void 0, function() {
-        return __generator(this, function(_a2) {
+        return __generator(this, function(_a3) {
           return [2, new PDFPageEmbedder2(page, boundingBox, transformationMatrix)];
         });
       });
     };
     PDFPageEmbedder2.prototype.embedIntoContext = function(context3, ref) {
       return __awaiter(this, void 0, void 0, function() {
-        var _a2, Contents, Resources, decodedContents, _b2, left, bottom, right, top, xObject;
+        var _a3, Contents, Resources, decodedContents, _b3, left, bottom, right, top, xObject;
         return __generator(this, function(_c) {
-          _a2 = this.page.normalizedEntries(), Contents = _a2.Contents, Resources = _a2.Resources;
+          _a3 = this.page.normalizedEntries(), Contents = _a3.Contents, Resources = _a3.Resources;
           if (!Contents)
             throw new MissingPageContentsEmbeddingError();
           decodedContents = this.decodeContents(Contents);
-          _b2 = this.boundingBox, left = _b2.left, bottom = _b2.bottom, right = _b2.right, top = _b2.top;
+          _b3 = this.boundingBox, left = _b3.left, bottom = _b3.bottom, right = _b3.right, top = _b3.top;
           xObject = context3.flateStream(decodedContents, {
             Type: "XObject",
             Subtype: "Form",
@@ -54382,52 +54382,52 @@ var ViewerPreferences = (
       return void 0;
     };
     ViewerPreferences2.prototype.getHideToolbar = function() {
-      var _a2, _b2;
-      return (_b2 = (_a2 = this.HideToolbar()) === null || _a2 === void 0 ? void 0 : _a2.asBoolean()) !== null && _b2 !== void 0 ? _b2 : false;
+      var _a3, _b3;
+      return (_b3 = (_a3 = this.HideToolbar()) === null || _a3 === void 0 ? void 0 : _a3.asBoolean()) !== null && _b3 !== void 0 ? _b3 : false;
     };
     ViewerPreferences2.prototype.getHideMenubar = function() {
-      var _a2, _b2;
-      return (_b2 = (_a2 = this.HideMenubar()) === null || _a2 === void 0 ? void 0 : _a2.asBoolean()) !== null && _b2 !== void 0 ? _b2 : false;
+      var _a3, _b3;
+      return (_b3 = (_a3 = this.HideMenubar()) === null || _a3 === void 0 ? void 0 : _a3.asBoolean()) !== null && _b3 !== void 0 ? _b3 : false;
     };
     ViewerPreferences2.prototype.getHideWindowUI = function() {
-      var _a2, _b2;
-      return (_b2 = (_a2 = this.HideWindowUI()) === null || _a2 === void 0 ? void 0 : _a2.asBoolean()) !== null && _b2 !== void 0 ? _b2 : false;
+      var _a3, _b3;
+      return (_b3 = (_a3 = this.HideWindowUI()) === null || _a3 === void 0 ? void 0 : _a3.asBoolean()) !== null && _b3 !== void 0 ? _b3 : false;
     };
     ViewerPreferences2.prototype.getFitWindow = function() {
-      var _a2, _b2;
-      return (_b2 = (_a2 = this.FitWindow()) === null || _a2 === void 0 ? void 0 : _a2.asBoolean()) !== null && _b2 !== void 0 ? _b2 : false;
+      var _a3, _b3;
+      return (_b3 = (_a3 = this.FitWindow()) === null || _a3 === void 0 ? void 0 : _a3.asBoolean()) !== null && _b3 !== void 0 ? _b3 : false;
     };
     ViewerPreferences2.prototype.getCenterWindow = function() {
-      var _a2, _b2;
-      return (_b2 = (_a2 = this.CenterWindow()) === null || _a2 === void 0 ? void 0 : _a2.asBoolean()) !== null && _b2 !== void 0 ? _b2 : false;
+      var _a3, _b3;
+      return (_b3 = (_a3 = this.CenterWindow()) === null || _a3 === void 0 ? void 0 : _a3.asBoolean()) !== null && _b3 !== void 0 ? _b3 : false;
     };
     ViewerPreferences2.prototype.getDisplayDocTitle = function() {
-      var _a2, _b2;
-      return (_b2 = (_a2 = this.DisplayDocTitle()) === null || _a2 === void 0 ? void 0 : _a2.asBoolean()) !== null && _b2 !== void 0 ? _b2 : false;
+      var _a3, _b3;
+      return (_b3 = (_a3 = this.DisplayDocTitle()) === null || _a3 === void 0 ? void 0 : _a3.asBoolean()) !== null && _b3 !== void 0 ? _b3 : false;
     };
     ViewerPreferences2.prototype.getNonFullScreenPageMode = function() {
-      var _a2, _b2;
-      var mode = (_a2 = this.NonFullScreenPageMode()) === null || _a2 === void 0 ? void 0 : _a2.decodeText();
-      return (_b2 = asEnum(mode, NonFullScreenPageMode)) !== null && _b2 !== void 0 ? _b2 : NonFullScreenPageMode.UseNone;
+      var _a3, _b3;
+      var mode = (_a3 = this.NonFullScreenPageMode()) === null || _a3 === void 0 ? void 0 : _a3.decodeText();
+      return (_b3 = asEnum(mode, NonFullScreenPageMode)) !== null && _b3 !== void 0 ? _b3 : NonFullScreenPageMode.UseNone;
     };
     ViewerPreferences2.prototype.getReadingDirection = function() {
-      var _a2, _b2;
-      var direction2 = (_a2 = this.Direction()) === null || _a2 === void 0 ? void 0 : _a2.decodeText();
-      return (_b2 = asEnum(direction2, ReadingDirection)) !== null && _b2 !== void 0 ? _b2 : ReadingDirection.L2R;
+      var _a3, _b3;
+      var direction2 = (_a3 = this.Direction()) === null || _a3 === void 0 ? void 0 : _a3.decodeText();
+      return (_b3 = asEnum(direction2, ReadingDirection)) !== null && _b3 !== void 0 ? _b3 : ReadingDirection.L2R;
     };
     ViewerPreferences2.prototype.getPrintScaling = function() {
-      var _a2, _b2;
-      var scaling = (_a2 = this.PrintScaling()) === null || _a2 === void 0 ? void 0 : _a2.decodeText();
-      return (_b2 = asEnum(scaling, PrintScaling)) !== null && _b2 !== void 0 ? _b2 : PrintScaling.AppDefault;
+      var _a3, _b3;
+      var scaling = (_a3 = this.PrintScaling()) === null || _a3 === void 0 ? void 0 : _a3.decodeText();
+      return (_b3 = asEnum(scaling, PrintScaling)) !== null && _b3 !== void 0 ? _b3 : PrintScaling.AppDefault;
     };
     ViewerPreferences2.prototype.getDuplex = function() {
-      var _a2;
-      var duplex = (_a2 = this.Duplex()) === null || _a2 === void 0 ? void 0 : _a2.decodeText();
+      var _a3;
+      var duplex = (_a3 = this.Duplex()) === null || _a3 === void 0 ? void 0 : _a3.decodeText();
       return asEnum(duplex, Duplex);
     };
     ViewerPreferences2.prototype.getPickTrayByPDFSize = function() {
-      var _a2;
-      return (_a2 = this.PickTrayByPDFSize()) === null || _a2 === void 0 ? void 0 : _a2.asBoolean();
+      var _a3;
+      return (_a3 = this.PickTrayByPDFSize()) === null || _a3 === void 0 ? void 0 : _a3.asBoolean();
     };
     ViewerPreferences2.prototype.getPrintPageRange = function() {
       var rng = this.PrintPageRange();
@@ -54442,8 +54442,8 @@ var ViewerPreferences = (
       return pageRanges;
     };
     ViewerPreferences2.prototype.getNumCopies = function() {
-      var _a2, _b2;
-      return (_b2 = (_a2 = this.NumCopies()) === null || _a2 === void 0 ? void 0 : _a2.asNumber()) !== null && _b2 !== void 0 ? _b2 : 1;
+      var _a3, _b3;
+      return (_b3 = (_a3 = this.NumCopies()) === null || _a3 === void 0 ? void 0 : _a3.asNumber()) !== null && _b3 !== void 0 ? _b3 : 1;
     };
     ViewerPreferences2.prototype.setHideToolbar = function(hideToolbar) {
       var HideToolbar = this.dict.context.obj(hideToolbar);
@@ -54610,8 +54610,8 @@ var PDFAcroField = (
       return parent.getFullyQualifiedName() + "." + this.getPartialName();
     };
     PDFAcroField2.prototype.getPartialName = function() {
-      var _a2;
-      return (_a2 = this.T()) === null || _a2 === void 0 ? void 0 : _a2.decodeText();
+      var _a3;
+      return (_a3 = this.T()) === null || _a3 === void 0 ? void 0 : _a3.decodeText();
     };
     PDFAcroField2.prototype.setPartialName = function(partialName) {
       if (!partialName)
@@ -54630,8 +54630,8 @@ var PDFAcroField = (
       return DA === null || DA === void 0 ? void 0 : DA.asString();
     };
     PDFAcroField2.prototype.setFontSize = function(fontSize) {
-      var _a2;
-      var name5 = (_a2 = this.getFullyQualifiedName()) !== null && _a2 !== void 0 ? _a2 : "";
+      var _a3;
+      var name5 = (_a3 = this.getFullyQualifiedName()) !== null && _a3 !== void 0 ? _a3 : "";
       var da = this.getDefaultAppearance();
       if (!da)
         throw new MissingDAEntryError(name5);
@@ -54645,8 +54645,8 @@ var PDFAcroField = (
       this.setDefaultAppearance(modifiedDa);
     };
     PDFAcroField2.prototype.getFlags = function() {
-      var _a2, _b2;
-      return (_b2 = (_a2 = this.Ff()) === null || _a2 === void 0 ? void 0 : _a2.asNumber()) !== null && _b2 !== void 0 ? _b2 : 0;
+      var _a3, _b3;
+      return (_b3 = (_a3 = this.Ff()) === null || _a3 === void 0 ? void 0 : _a3.asNumber()) !== null && _b3 !== void 0 ? _b3 : 0;
     };
     PDFAcroField2.prototype.setFlags = function(flags2) {
       this.dict.set(PDFName_default.of("Ff"), PDFNumber_default.of(flags2));
@@ -54715,8 +54715,8 @@ var BorderStyle2 = (
       return void 0;
     };
     BorderStyle3.prototype.getWidth = function() {
-      var _a2, _b2;
-      return (_b2 = (_a2 = this.W()) === null || _a2 === void 0 ? void 0 : _a2.asNumber()) !== null && _b2 !== void 0 ? _b2 : 1;
+      var _a3, _b3;
+      return (_b3 = (_a3 = this.W()) === null || _a3 === void 0 ? void 0 : _a3.asNumber()) !== null && _b3 !== void 0 ? _b3 : 1;
     };
     BorderStyle3.prototype.setWidth = function(width) {
       var W = this.dict.context.obj(width);
@@ -54754,9 +54754,9 @@ var PDFAnnotation = (
       return this.dict.context.lookupMaybe(numberOrRef, PDFNumber_default);
     };
     PDFAnnotation2.prototype.getRectangle = function() {
-      var _a2;
+      var _a3;
       var Rect = this.Rect();
-      return (_a2 = Rect === null || Rect === void 0 ? void 0 : Rect.asRectangle()) !== null && _a2 !== void 0 ? _a2 : { x: 0, y: 0, width: 0, height: 0 };
+      return (_a3 = Rect === null || Rect === void 0 ? void 0 : Rect.asRectangle()) !== null && _a3 !== void 0 ? _a3 : { x: 0, y: 0, width: 0, height: 0 };
     };
     PDFAnnotation2.prototype.setRectangle = function(rect) {
       var x2 = rect.x, y2 = rect.y, width = rect.width, height = rect.height;
@@ -54820,8 +54820,8 @@ var PDFAnnotation = (
       return { normal: N, rollover: R, down: D };
     };
     PDFAnnotation2.prototype.getFlags = function() {
-      var _a2, _b2;
-      return (_b2 = (_a2 = this.F()) === null || _a2 === void 0 ? void 0 : _a2.asNumber()) !== null && _b2 !== void 0 ? _b2 : 0;
+      var _a3, _b3;
+      return (_b3 = (_a3 = this.F()) === null || _a3 === void 0 ? void 0 : _a3.asNumber()) !== null && _b3 !== void 0 ? _b3 : 0;
     };
     PDFAnnotation2.prototype.setFlags = function(flags2) {
       this.dict.set(PDFName_default.of("F"), PDFNumber_default.of(flags2));
@@ -54902,8 +54902,8 @@ var AppearanceCharacteristics = (
       return void 0;
     };
     AppearanceCharacteristics2.prototype.getRotation = function() {
-      var _a2;
-      return (_a2 = this.R()) === null || _a2 === void 0 ? void 0 : _a2.asNumber();
+      var _a3;
+      return (_a3 = this.R()) === null || _a3 === void 0 ? void 0 : _a3.asNumber();
     };
     AppearanceCharacteristics2.prototype.getBorderColor = function() {
       var BC = this.BC();
@@ -55050,8 +55050,8 @@ var PDFWidgetAnnotation = (
       return bs2;
     };
     PDFWidgetAnnotation2.prototype.getOnValue = function() {
-      var _a2;
-      var normal = (_a2 = this.getAppearances()) === null || _a2 === void 0 ? void 0 : _a2.normal;
+      var _a3;
+      var normal = (_a3 = this.getAppearances()) === null || _a3 === void 0 ? void 0 : _a3.normal;
       if (normal instanceof PDFDict_default) {
         var keys3 = normal.keys();
         for (var idx = 0, len2 = keys3.length; idx < len2; idx++) {
@@ -55183,24 +55183,24 @@ var PDFAcroButton = (
       }
     };
     PDFAcroButton2.prototype.normalizeExportValues = function() {
-      var _a2, _b2, _c, _d;
-      var exportValues = (_a2 = this.getExportValues()) !== null && _a2 !== void 0 ? _a2 : [];
+      var _a3, _b3, _c, _d;
+      var exportValues = (_a3 = this.getExportValues()) !== null && _a3 !== void 0 ? _a3 : [];
       var Opt = [];
       var widgets = this.getWidgets();
       for (var idx = 0, len2 = widgets.length; idx < len2; idx++) {
         var widget = widgets[idx];
-        var exportVal = (_b2 = exportValues[idx]) !== null && _b2 !== void 0 ? _b2 : PDFHexString_default.fromText((_d = (_c = widget.getOnValue()) === null || _c === void 0 ? void 0 : _c.decodeText()) !== null && _d !== void 0 ? _d : "");
+        var exportVal = (_b3 = exportValues[idx]) !== null && _b3 !== void 0 ? _b3 : PDFHexString_default.fromText((_d = (_c = widget.getOnValue()) === null || _c === void 0 ? void 0 : _c.decodeText()) !== null && _d !== void 0 ? _d : "");
         Opt.push(exportVal);
       }
       this.setOpt(Opt);
     };
     PDFAcroButton2.prototype.addOpt = function(opt, useExistingOptIdx) {
-      var _a2;
+      var _a3;
       this.normalizeExportValues();
       var optText = opt.decodeText();
       var existingIdx;
       if (useExistingOptIdx) {
-        var exportValues = (_a2 = this.getExportValues()) !== null && _a2 !== void 0 ? _a2 : [];
+        var exportValues = (_a3 = this.getExportValues()) !== null && _a3 !== void 0 ? _a3 : [];
         for (var idx = 0, len2 = exportValues.length; idx < len2; idx++) {
           var exportVal = exportValues[idx];
           if (exportVal.decodeText() === optText)
@@ -55237,8 +55237,8 @@ var PDFAcroCheckBox = (
     }
     __name(PDFAcroCheckBox2, "PDFAcroCheckBox");
     PDFAcroCheckBox2.prototype.setValue = function(value) {
-      var _a2;
-      var onValue = (_a2 = this.getOnValue()) !== null && _a2 !== void 0 ? _a2 : PDFName_default.of("Yes");
+      var _a3;
+      var onValue = (_a3 = this.getOnValue()) !== null && _a3 !== void 0 ? _a3 : PDFName_default.of("Yes");
       if (value !== onValue && value !== PDFName_default.of("Off")) {
         throw new InvalidAcroFieldValueError();
       }
@@ -55409,7 +55409,7 @@ var PDFAcroChoice = (
     PDFAcroChoice2.prototype.setOptions = function(options) {
       var newOpt = new Array(options.length);
       for (var idx = 0, len2 = options.length; idx < len2; idx++) {
-        var _a2 = options[idx], value = _a2.value, display = _a2.display;
+        var _a3 = options[idx], value = _a3.value, display = _a3.display;
         newOpt[idx] = this.dict.context.obj([value, display || value]);
       }
       this.dict.set(PDFName_default.of("Opt"), this.dict.context.obj(newOpt));
@@ -55582,15 +55582,15 @@ var PDFAcroText = (
       this.dict.delete(PDFName_default.of("MaxLen"));
     };
     PDFAcroText2.prototype.getMaxLength = function() {
-      var _a2;
-      return (_a2 = this.MaxLen()) === null || _a2 === void 0 ? void 0 : _a2.asNumber();
+      var _a3;
+      return (_a3 = this.MaxLen()) === null || _a3 === void 0 ? void 0 : _a3.asNumber();
     };
     PDFAcroText2.prototype.setQuadding = function(quadding) {
       this.dict.set(PDFName_default.of("Q"), PDFNumber_default.of(quadding));
     };
     PDFAcroText2.prototype.getQuadding = function() {
-      var _a2;
-      return (_a2 = this.Q()) === null || _a2 === void 0 ? void 0 : _a2.asNumber();
+      var _a3;
+      return (_a3 = this.Q()) === null || _a3 === void 0 ? void 0 : _a3.asNumber();
     };
     PDFAcroText2.prototype.setValue = function(value) {
       this.dict.set(PDFName_default.of("V"), value);
@@ -55787,10 +55787,10 @@ var createPDFAcroTerminal = /* @__PURE__ */ __name(function(dict, ref) {
   return PDFAcroTerminal_default.fromDict(dict, ref);
 }, "createPDFAcroTerminal");
 var createPDFAcroButton = /* @__PURE__ */ __name(function(dict, ref) {
-  var _a2;
+  var _a3;
   var ffNumberOrRef = getInheritableAttribute(dict, PDFName_default.of("Ff"));
   var ffNumber = dict.context.lookupMaybe(ffNumberOrRef, PDFNumber_default);
-  var flags2 = (_a2 = ffNumber === null || ffNumber === void 0 ? void 0 : ffNumber.asNumber()) !== null && _a2 !== void 0 ? _a2 : 0;
+  var flags2 = (_a3 = ffNumber === null || ffNumber === void 0 ? void 0 : ffNumber.asNumber()) !== null && _a3 !== void 0 ? _a3 : 0;
   if (flagIsSet(flags2, AcroButtonFlags.PushButton)) {
     return PDFAcroPushButton_default.fromDict(dict, ref);
   } else if (flagIsSet(flags2, AcroButtonFlags.Radio)) {
@@ -55800,10 +55800,10 @@ var createPDFAcroButton = /* @__PURE__ */ __name(function(dict, ref) {
   }
 }, "createPDFAcroButton");
 var createPDFAcroChoice = /* @__PURE__ */ __name(function(dict, ref) {
-  var _a2;
+  var _a3;
   var ffNumberOrRef = getInheritableAttribute(dict, PDFName_default.of("Ff"));
   var ffNumber = dict.context.lookupMaybe(ffNumberOrRef, PDFNumber_default);
-  var flags2 = (_a2 = ffNumber === null || ffNumber === void 0 ? void 0 : ffNumber.asNumber()) !== null && _a2 !== void 0 ? _a2 : 0;
+  var flags2 = (_a3 = ffNumber === null || ffNumber === void 0 ? void 0 : ffNumber.asNumber()) !== null && _a3 !== void 0 ? _a3 : 0;
   if (flagIsSet(flags2, AcroChoiceFlags.Combo)) {
     return PDFAcroComboBox_default.fromDict(dict, ref);
   } else {
@@ -56640,9 +56640,9 @@ var PDFObjectStreamParser = (
     __name(PDFObjectStreamParser2, "PDFObjectStreamParser");
     PDFObjectStreamParser2.prototype.parseIntoContext = function() {
       return __awaiter(this, void 0, void 0, function() {
-        var offsetsAndObjectNumbers, idx, len2, _a2, objectNumber, offset, object, ref;
-        return __generator(this, function(_b2) {
-          switch (_b2.label) {
+        var offsetsAndObjectNumbers, idx, len2, _a3, objectNumber, offset, object, ref;
+        return __generator(this, function(_b3) {
+          switch (_b3.label) {
             case 0:
               if (this.alreadyParsed) {
                 throw new ReparseError("PDFObjectStreamParser", "parseIntoContext");
@@ -56650,11 +56650,11 @@ var PDFObjectStreamParser = (
               this.alreadyParsed = true;
               offsetsAndObjectNumbers = this.parseOffsetsAndObjectNumbers();
               idx = 0, len2 = offsetsAndObjectNumbers.length;
-              _b2.label = 1;
+              _b3.label = 1;
             case 1:
               if (!(idx < len2))
                 return [3, 4];
-              _a2 = offsetsAndObjectNumbers[idx], objectNumber = _a2.objectNumber, offset = _a2.offset;
+              _a3 = offsetsAndObjectNumbers[idx], objectNumber = _a3.objectNumber, offset = _a3.offset;
               this.bytes.moveTo(this.firstOffset + offset);
               object = this.parseObject();
               ref = PDFRef_default.of(objectNumber, 0);
@@ -56663,8 +56663,8 @@ var PDFObjectStreamParser = (
                 return [3, 3];
               return [4, waitForTick()];
             case 2:
-              _b2.sent();
-              _b2.label = 3;
+              _b3.sent();
+              _b3.label = 3;
             case 3:
               idx++;
               return [3, 1];
@@ -56752,9 +56752,9 @@ var PDFXRefStreamParser = (
     };
     PDFXRefStreamParser2.prototype.parseEntries = function() {
       var entries = [];
-      var _a2 = this.byteWidths, typeFieldWidth = _a2[0], offsetFieldWidth = _a2[1], genFieldWidth = _a2[2];
+      var _a3 = this.byteWidths, typeFieldWidth = _a3[0], offsetFieldWidth = _a3[1], genFieldWidth = _a3[2];
       for (var subsectionIdx = 0, subsectionLen = this.subsections.length; subsectionIdx < subsectionLen; subsectionIdx++) {
-        var _b2 = this.subsections[subsectionIdx], firstObjectNumber = _b2.firstObjectNumber, length_2 = _b2.length;
+        var _b3 = this.subsections[subsectionIdx], firstObjectNumber = _b3.firstObjectNumber, length_2 = _b3.length;
         for (var objIdx = 0; objIdx < length_2; objIdx++) {
           var type = 0;
           for (var idx = 0, len2 = typeFieldWidth; idx < len2; idx++) {
@@ -56820,21 +56820,21 @@ var PDFParser = (
     PDFParser2.prototype.parseDocument = function() {
       return __awaiter(this, void 0, void 0, function() {
         var prevOffset, offset;
-        return __generator(this, function(_a2) {
-          switch (_a2.label) {
+        return __generator(this, function(_a3) {
+          switch (_a3.label) {
             case 0:
               if (this.alreadyParsed) {
                 throw new ReparseError("PDFParser", "parseDocument");
               }
               this.alreadyParsed = true;
               this.context.header = this.parseHeader();
-              _a2.label = 1;
+              _a3.label = 1;
             case 1:
               if (!!this.bytes.done())
                 return [3, 3];
               return [4, this.parseDocumentSection()];
             case 2:
-              _a2.sent();
+              _a3.sent();
               offset = this.bytes.offset();
               if (offset === prevOffset) {
                 throw new StalledParserError(this.bytes.position());
@@ -56860,7 +56860,7 @@ var PDFParser = (
       if (!isValidCatalog(catalog)) {
         var indirectObjects = this.context.enumerateIndirectObjects();
         for (var idx = 0, len2 = indirectObjects.length; idx < len2; idx++) {
-          var _a2 = indirectObjects[idx], ref = _a2[0], object = _a2[1];
+          var _a3 = indirectObjects[idx], ref = _a3[0], object = _a3[1];
           if (isValidCatalog(object)) {
             this.context.trailerInfo.Root = ref;
           }
@@ -56905,8 +56905,8 @@ var PDFParser = (
     PDFParser2.prototype.parseIndirectObject = function() {
       return __awaiter(this, void 0, void 0, function() {
         var ref, object;
-        return __generator(this, function(_a2) {
-          switch (_a2.label) {
+        return __generator(this, function(_a3) {
+          switch (_a3.label) {
             case 0:
               ref = this.parseIndirectObjectHeader();
               this.skipWhitespaceAndComments();
@@ -56917,7 +56917,7 @@ var PDFParser = (
                 return [3, 2];
               return [4, PDFObjectStreamParser_default.forStream(object, this.shouldWaitForTick).parseIntoContext()];
             case 1:
-              _a2.sent();
+              _a3.sent();
               return [3, 3];
             case 2:
               if (object instanceof PDFRawStream_default && object.dict.lookup(PDFName_default.of("Type")) === PDFName_default.of("XRef")) {
@@ -56925,7 +56925,7 @@ var PDFParser = (
               } else {
                 this.context.assign(ref, object);
               }
-              _a2.label = 3;
+              _a3.label = 3;
             case 3:
               return [2, ref];
           }
@@ -56961,24 +56961,24 @@ var PDFParser = (
     PDFParser2.prototype.parseIndirectObjects = function() {
       return __awaiter(this, void 0, void 0, function() {
         var initialOffset, e_1;
-        return __generator(this, function(_a2) {
-          switch (_a2.label) {
+        return __generator(this, function(_a3) {
+          switch (_a3.label) {
             case 0:
               this.skipWhitespaceAndComments();
-              _a2.label = 1;
+              _a3.label = 1;
             case 1:
               if (!(!this.bytes.done() && IsDigit[this.bytes.peek()]))
                 return [3, 8];
               initialOffset = this.bytes.offset();
-              _a2.label = 2;
+              _a3.label = 2;
             case 2:
-              _a2.trys.push([2, 4, , 5]);
+              _a3.trys.push([2, 4, , 5]);
               return [4, this.parseIndirectObject()];
             case 3:
-              _a2.sent();
+              _a3.sent();
               return [3, 5];
             case 4:
-              e_1 = _a2.sent();
+              e_1 = _a3.sent();
               this.bytes.moveTo(initialOffset);
               this.tryToParseInvalidIndirectObject();
               return [3, 5];
@@ -56989,8 +56989,8 @@ var PDFParser = (
                 return [3, 7];
               return [4, waitForTick()];
             case 6:
-              _a2.sent();
-              _a2.label = 7;
+              _a3.sent();
+              _a3.label = 7;
             case 7:
               return [3, 1];
             case 8:
@@ -57059,12 +57059,12 @@ var PDFParser = (
     };
     PDFParser2.prototype.parseDocumentSection = function() {
       return __awaiter(this, void 0, void 0, function() {
-        return __generator(this, function(_a2) {
-          switch (_a2.label) {
+        return __generator(this, function(_a3) {
+          switch (_a3.label) {
             case 0:
               return [4, this.parseIndirectObjects()];
             case 1:
-              _a2.sent();
+              _a3.sent();
               this.maybeParseCrossRefSection();
               this.maybeParseTrailerDict();
               this.maybeParseTrailer();
@@ -57145,11 +57145,11 @@ var AnnotationFlags;
 var asPDFName = /* @__PURE__ */ __name(function(name5) {
   return name5 instanceof PDFName_default ? name5 : PDFName_default.of(name5);
 }, "asPDFName");
-var asPDFNumber = /* @__PURE__ */ __name(function(num) {
-  return num instanceof PDFNumber_default ? num : PDFNumber_default.of(num);
+var asPDFNumber = /* @__PURE__ */ __name(function(num2) {
+  return num2 instanceof PDFNumber_default ? num2 : PDFNumber_default.of(num2);
 }, "asPDFNumber");
-var asNumber = /* @__PURE__ */ __name(function(num) {
-  return num instanceof PDFNumber_default ? num.asNumber() : num;
+var asNumber = /* @__PURE__ */ __name(function(num2) {
+  return num2 instanceof PDFNumber_default ? num2.asNumber() : num2;
 }, "asNumber");
 
 // ../../node_modules/pdf-lib/es/api/rotations.js
@@ -57861,13 +57861,13 @@ var drawPage = /* @__PURE__ */ __name(function(name5, options) {
   ].filter(Boolean);
 }, "drawPage");
 var drawLine = /* @__PURE__ */ __name(function(options) {
-  var _a2, _b2;
+  var _a3, _b3;
   return [
     pushGraphicsState(),
     options.graphicsState && setGraphicsState(options.graphicsState),
     options.color && setStrokingColor(options.color),
     setLineWidth(options.thickness),
-    setDashPattern((_a2 = options.dashArray) !== null && _a2 !== void 0 ? _a2 : [], (_b2 = options.dashPhase) !== null && _b2 !== void 0 ? _b2 : 0),
+    setDashPattern((_a3 = options.dashArray) !== null && _a3 !== void 0 ? _a3 : [], (_b3 = options.dashPhase) !== null && _b3 !== void 0 ? _b3 : 0),
     moveTo(options.start.x, options.start.y),
     options.lineCap && setLineCap(options.lineCap),
     moveTo(options.start.x, options.start.y),
@@ -57877,7 +57877,7 @@ var drawLine = /* @__PURE__ */ __name(function(options) {
   ].filter(Boolean);
 }, "drawLine");
 var drawRectangle = /* @__PURE__ */ __name(function(options) {
-  var _a2, _b2;
+  var _a3, _b3;
   return [
     pushGraphicsState(),
     options.graphicsState && setGraphicsState(options.graphicsState),
@@ -57885,7 +57885,7 @@ var drawRectangle = /* @__PURE__ */ __name(function(options) {
     options.borderColor && setStrokingColor(options.borderColor),
     setLineWidth(options.borderWidth),
     options.borderLineCap && setLineCap(options.borderLineCap),
-    setDashPattern((_a2 = options.borderDashArray) !== null && _a2 !== void 0 ? _a2 : [], (_b2 = options.borderDashPhase) !== null && _b2 !== void 0 ? _b2 : 0),
+    setDashPattern((_a3 = options.borderDashArray) !== null && _a3 !== void 0 ? _a3 : [], (_b3 = options.borderDashPhase) !== null && _b3 !== void 0 ? _b3 : 0),
     translate(options.x, options.y),
     rotateRadians(toRadians(options.rotate)),
     skewRadians(toRadians(options.xSkew), toRadians(options.ySkew)),
@@ -57947,7 +57947,7 @@ var drawEllipseCurves = /* @__PURE__ */ __name(function(config4) {
   ];
 }, "drawEllipseCurves");
 var drawEllipse = /* @__PURE__ */ __name(function(options) {
-  var _a2, _b2, _c;
+  var _a3, _b3, _c;
   return __spreadArrays([
     pushGraphicsState(),
     options.graphicsState && setGraphicsState(options.graphicsState),
@@ -57955,7 +57955,7 @@ var drawEllipse = /* @__PURE__ */ __name(function(options) {
     options.borderColor && setStrokingColor(options.borderColor),
     setLineWidth(options.borderWidth),
     options.borderLineCap && setLineCap(options.borderLineCap),
-    setDashPattern((_a2 = options.borderDashArray) !== null && _a2 !== void 0 ? _a2 : [], (_b2 = options.borderDashPhase) !== null && _b2 !== void 0 ? _b2 : 0)
+    setDashPattern((_a3 = options.borderDashArray) !== null && _a3 !== void 0 ? _a3 : [], (_b3 = options.borderDashPhase) !== null && _b3 !== void 0 ? _b3 : 0)
   ], options.rotate === void 0 ? drawEllipsePath({
     x: options.x,
     y: options.y,
@@ -57974,19 +57974,19 @@ var drawEllipse = /* @__PURE__ */ __name(function(options) {
   ]).filter(Boolean);
 }, "drawEllipse");
 var drawSvgPath = /* @__PURE__ */ __name(function(path, options) {
-  var _a2, _b2, _c;
+  var _a3, _b3, _c;
   return __spreadArrays([
     pushGraphicsState(),
     options.graphicsState && setGraphicsState(options.graphicsState),
     translate(options.x, options.y),
-    rotateRadians(toRadians((_a2 = options.rotate) !== null && _a2 !== void 0 ? _a2 : degrees(0))),
+    rotateRadians(toRadians((_a3 = options.rotate) !== null && _a3 !== void 0 ? _a3 : degrees(0))),
     // SVG path Y axis is opposite pdf-lib's
     options.scale ? scale(options.scale, -options.scale) : scale(1, -1),
     options.color && setFillingColor(options.color),
     options.borderColor && setStrokingColor(options.borderColor),
     options.borderWidth && setLineWidth(options.borderWidth),
     options.borderLineCap && setLineCap(options.borderLineCap),
-    setDashPattern((_b2 = options.borderDashArray) !== null && _b2 !== void 0 ? _b2 : [], (_c = options.borderDashPhase) !== null && _c !== void 0 ? _c : 0)
+    setDashPattern((_b3 = options.borderDashArray) !== null && _b3 !== void 0 ? _b3 : [], (_c = options.borderDashPhase) !== null && _c !== void 0 ? _c : 0)
   ], svgPathToOperators(path), [
     // prettier-ignore
     options.color && options.borderWidth ? fillAndStroke() : options.color ? fill() : options.borderColor ? stroke() : closePath(),
@@ -58115,7 +58115,7 @@ var drawTextLines = /* @__PURE__ */ __name(function(lines, options) {
     setFontAndSize(options.font, options.size)
   ];
   for (var idx = 0, len2 = lines.length; idx < len2; idx++) {
-    var _a2 = lines[idx], encoded = _a2.encoded, x2 = _a2.x, y2 = _a2.y;
+    var _a3 = lines[idx], encoded = _a3.encoded, x2 = _a3.x, y2 = _a3.y;
     operators.push(rotateAndSkewTextRadiansAndTranslate(toRadians(options.rotate), toRadians(options.xSkew), toRadians(options.ySkew), x2, y2), showText(encoded));
   }
   operators.push(endText());
@@ -58333,10 +58333,10 @@ var UnexpectedFieldTypeError = (
   function(_super) {
     __extends(UnexpectedFieldTypeError2, _super);
     function UnexpectedFieldTypeError2(name5, expected, actual) {
-      var _a2, _b2;
+      var _a3, _b3;
       var _this = this;
       var expectedType = expected === null || expected === void 0 ? void 0 : expected.name;
-      var actualType = (_b2 = (_a2 = actual === null || actual === void 0 ? void 0 : actual.constructor) === null || _a2 === void 0 ? void 0 : _a2.name) !== null && _b2 !== void 0 ? _b2 : actual;
+      var actualType = (_b3 = (_a3 = actual === null || actual === void 0 ? void 0 : actual.constructor) === null || _a3 === void 0 ? void 0 : _a3.name) !== null && _b3 !== void 0 ? _b3 : actual;
       var msg = 'Expected field "' + name5 + '" to be of type ' + expectedType + ", " + ("but it is actually of type " + actualType);
       _this = _super.call(this, msg) || this;
       return _this;
@@ -58535,7 +58535,7 @@ var lastIndexOfWhitespace = /* @__PURE__ */ __name(function(line) {
   return void 0;
 }, "lastIndexOfWhitespace");
 var splitOutLines = /* @__PURE__ */ __name(function(input, maxWidth, font, fontSize) {
-  var _a2;
+  var _a3;
   var lastWhitespaceIdx = input.length;
   while (lastWhitespaceIdx > 0) {
     var line = input.substring(0, lastWhitespaceIdx);
@@ -58545,7 +58545,7 @@ var splitOutLines = /* @__PURE__ */ __name(function(input, maxWidth, font, fontS
       var remainder = input.substring(lastWhitespaceIdx) || void 0;
       return { line, encoded, width, remainder };
     }
-    lastWhitespaceIdx = (_a2 = lastIndexOfWhitespace(line)) !== null && _a2 !== void 0 ? _a2 : 0;
+    lastWhitespaceIdx = (_a3 = lastIndexOfWhitespace(line)) !== null && _a3 !== void 0 ? _a3 : 0;
   }
   return {
     line: input,
@@ -58554,8 +58554,8 @@ var splitOutLines = /* @__PURE__ */ __name(function(input, maxWidth, font, fontS
     remainder: void 0
   };
 }, "splitOutLines");
-var layoutMultilineText = /* @__PURE__ */ __name(function(text, _a2) {
-  var alignment = _a2.alignment, fontSize = _a2.fontSize, font = _a2.font, bounds = _a2.bounds;
+var layoutMultilineText = /* @__PURE__ */ __name(function(text, _a3) {
+  var alignment = _a3.alignment, fontSize = _a3.fontSize, font = _a3.font, bounds = _a3.bounds;
   var lines = lineSplit(cleanText(text));
   if (fontSize === void 0 || fontSize === 0) {
     fontSize = computeFontSize(lines, font, bounds, true);
@@ -58571,7 +58571,7 @@ var layoutMultilineText = /* @__PURE__ */ __name(function(text, _a2) {
   for (var idx = 0, len2 = lines.length; idx < len2; idx++) {
     var prevRemainder = lines[idx];
     while (prevRemainder !== void 0) {
-      var _b2 = splitOutLines(prevRemainder, bounds.width, font, fontSize), line = _b2.line, encoded = _b2.encoded, width = _b2.width, remainder = _b2.remainder;
+      var _b3 = splitOutLines(prevRemainder, bounds.width, font, fontSize), line = _b3.line, encoded = _b3.encoded, width = _b3.width, remainder = _b3.remainder;
       var x2 = alignment === TextAlignment.Left ? bounds.x : alignment === TextAlignment.Center ? bounds.x + bounds.width / 2 - width / 2 : alignment === TextAlignment.Right ? bounds.x + bounds.width - width : bounds.x;
       y2 -= lineHeight;
       if (x2 < minX)
@@ -58598,8 +58598,8 @@ var layoutMultilineText = /* @__PURE__ */ __name(function(text, _a2) {
     }
   };
 }, "layoutMultilineText");
-var layoutCombedText = /* @__PURE__ */ __name(function(text, _a2) {
-  var fontSize = _a2.fontSize, font = _a2.font, bounds = _a2.bounds, cellCount = _a2.cellCount;
+var layoutCombedText = /* @__PURE__ */ __name(function(text, _a3) {
+  var fontSize = _a3.fontSize, font = _a3.font, bounds = _a3.bounds, cellCount = _a3.cellCount;
   var line = mergeLines(cleanText(text));
   if (line.length > cellCount) {
     throw new CombedTextLayoutError(line.length, cellCount);
@@ -58618,7 +58618,7 @@ var layoutCombedText = /* @__PURE__ */ __name(function(text, _a2) {
   var cellOffset = 0;
   var charOffset = 0;
   while (cellOffset < cellCount) {
-    var _b2 = charAtIndex(line, charOffset), char = _b2[0], charLength = _b2[1];
+    var _b3 = charAtIndex(line, charOffset), char = _b3[0], charLength = _b3[1];
     var encoded = font.encodeText(char);
     var width = font.widthOfTextAtSize(char, fontSize);
     var cellCenter = bounds.x + (cellWidth * cellOffset + cellWidth / 2);
@@ -58646,8 +58646,8 @@ var layoutCombedText = /* @__PURE__ */ __name(function(text, _a2) {
     }
   };
 }, "layoutCombedText");
-var layoutSinglelineText = /* @__PURE__ */ __name(function(text, _a2) {
-  var alignment = _a2.alignment, fontSize = _a2.fontSize, font = _a2.font, bounds = _a2.bounds;
+var layoutSinglelineText = /* @__PURE__ */ __name(function(text, _a3) {
+  var alignment = _a3.alignment, fontSize = _a3.fontSize, font = _a3.font, bounds = _a3.bounds;
   var line = mergeLines(cleanText(text));
   if (fontSize === void 0 || fontSize === 0) {
     fontSize = computeFontSize([line], font, bounds);
@@ -58672,18 +58672,18 @@ var normalizeAppearance = /* @__PURE__ */ __name(function(appearance) {
 }, "normalizeAppearance");
 var tfRegex2 = /\/([^\0\t\n\f\r\ ]+)[\0\t\n\f\r\ ]+(\d*\.\d+|\d+)[\0\t\n\f\r\ ]+Tf/;
 var getDefaultFontSize = /* @__PURE__ */ __name(function(field) {
-  var _a2, _b2;
-  var da = (_a2 = field.getDefaultAppearance()) !== null && _a2 !== void 0 ? _a2 : "";
-  var daMatch = (_b2 = findLastMatch(da, tfRegex2).match) !== null && _b2 !== void 0 ? _b2 : [];
+  var _a3, _b3;
+  var da = (_a3 = field.getDefaultAppearance()) !== null && _a3 !== void 0 ? _a3 : "";
+  var daMatch = (_b3 = findLastMatch(da, tfRegex2).match) !== null && _b3 !== void 0 ? _b3 : [];
   var defaultFontSize = Number(daMatch[2]);
   return isFinite(defaultFontSize) ? defaultFontSize : void 0;
 }, "getDefaultFontSize");
 var colorRegex = /(\d*\.\d+|\d+)[\0\t\n\f\r\ ]*(\d*\.\d+|\d+)?[\0\t\n\f\r\ ]*(\d*\.\d+|\d+)?[\0\t\n\f\r\ ]*(\d*\.\d+|\d+)?[\0\t\n\f\r\ ]+(g|rg|k)/;
 var getDefaultColor = /* @__PURE__ */ __name(function(field) {
-  var _a2;
-  var da = (_a2 = field.getDefaultAppearance()) !== null && _a2 !== void 0 ? _a2 : "";
+  var _a3;
+  var da = (_a3 = field.getDefaultAppearance()) !== null && _a3 !== void 0 ? _a3 : "";
   var daMatch = findLastMatch(da, colorRegex).match;
-  var _b2 = daMatch !== null && daMatch !== void 0 ? daMatch : [], c1 = _b2[1], c2 = _b2[2], c3 = _b2[3], c4 = _b2[4], colorSpace = _b2[5];
+  var _b3 = daMatch !== null && daMatch !== void 0 ? daMatch : [], c1 = _b3[1], c2 = _b3[2], c3 = _b3[3], c4 = _b3[4], colorSpace = _b3[5];
   if (colorSpace === "g" && c1) {
     return grayscale(Number(c1));
   }
@@ -58696,29 +58696,29 @@ var getDefaultColor = /* @__PURE__ */ __name(function(field) {
   return void 0;
 }, "getDefaultColor");
 var updateDefaultAppearance = /* @__PURE__ */ __name(function(field, color, font, fontSize) {
-  var _a2;
+  var _a3;
   if (fontSize === void 0) {
     fontSize = 0;
   }
   var da = [
     setFillingColor(color).toString(),
-    setFontAndSize((_a2 = font === null || font === void 0 ? void 0 : font.name) !== null && _a2 !== void 0 ? _a2 : "dummy__noop", fontSize).toString()
+    setFontAndSize((_a3 = font === null || font === void 0 ? void 0 : font.name) !== null && _a3 !== void 0 ? _a3 : "dummy__noop", fontSize).toString()
   ].join("\n");
   field.setDefaultAppearance(da);
 }, "updateDefaultAppearance");
 var defaultCheckBoxAppearanceProvider = /* @__PURE__ */ __name(function(checkBox, widget) {
-  var _a2, _b2, _c;
+  var _a3, _b3, _c;
   var widgetColor = getDefaultColor(widget);
   var fieldColor = getDefaultColor(checkBox.acroField);
   var rectangle = widget.getRectangle();
   var ap = widget.getAppearanceCharacteristics();
   var bs2 = widget.getBorderStyle();
-  var borderWidth = (_a2 = bs2 === null || bs2 === void 0 ? void 0 : bs2.getWidth()) !== null && _a2 !== void 0 ? _a2 : 0;
+  var borderWidth = (_a3 = bs2 === null || bs2 === void 0 ? void 0 : bs2.getWidth()) !== null && _a3 !== void 0 ? _a3 : 0;
   var rotation = reduceRotation(ap === null || ap === void 0 ? void 0 : ap.getRotation());
   var _d = adjustDimsForRotation(rectangle, rotation), width = _d.width, height = _d.height;
   var rotate = rotateInPlace(__assign(__assign({}, rectangle), { rotation }));
   var black = rgb(0, 0, 0);
-  var borderColor = (_b2 = componentsToColor(ap === null || ap === void 0 ? void 0 : ap.getBorderColor())) !== null && _b2 !== void 0 ? _b2 : black;
+  var borderColor = (_b3 = componentsToColor(ap === null || ap === void 0 ? void 0 : ap.getBorderColor())) !== null && _b3 !== void 0 ? _b3 : black;
   var normalBackgroundColor = componentsToColor(ap === null || ap === void 0 ? void 0 : ap.getBackgroundColor());
   var downBackgroundColor = componentsToColor(ap === null || ap === void 0 ? void 0 : ap.getBackgroundColor(), 0.8);
   var textColor = (_c = widgetColor !== null && widgetColor !== void 0 ? widgetColor : fieldColor) !== null && _c !== void 0 ? _c : black;
@@ -58749,18 +58749,18 @@ var defaultCheckBoxAppearanceProvider = /* @__PURE__ */ __name(function(checkBox
   };
 }, "defaultCheckBoxAppearanceProvider");
 var defaultRadioGroupAppearanceProvider = /* @__PURE__ */ __name(function(radioGroup, widget) {
-  var _a2, _b2, _c;
+  var _a3, _b3, _c;
   var widgetColor = getDefaultColor(widget);
   var fieldColor = getDefaultColor(radioGroup.acroField);
   var rectangle = widget.getRectangle();
   var ap = widget.getAppearanceCharacteristics();
   var bs2 = widget.getBorderStyle();
-  var borderWidth = (_a2 = bs2 === null || bs2 === void 0 ? void 0 : bs2.getWidth()) !== null && _a2 !== void 0 ? _a2 : 0;
+  var borderWidth = (_a3 = bs2 === null || bs2 === void 0 ? void 0 : bs2.getWidth()) !== null && _a3 !== void 0 ? _a3 : 0;
   var rotation = reduceRotation(ap === null || ap === void 0 ? void 0 : ap.getRotation());
   var _d = adjustDimsForRotation(rectangle, rotation), width = _d.width, height = _d.height;
   var rotate = rotateInPlace(__assign(__assign({}, rectangle), { rotation }));
   var black = rgb(0, 0, 0);
-  var borderColor = (_b2 = componentsToColor(ap === null || ap === void 0 ? void 0 : ap.getBorderColor())) !== null && _b2 !== void 0 ? _b2 : black;
+  var borderColor = (_b3 = componentsToColor(ap === null || ap === void 0 ? void 0 : ap.getBorderColor())) !== null && _b3 !== void 0 ? _b3 : black;
   var normalBackgroundColor = componentsToColor(ap === null || ap === void 0 ? void 0 : ap.getBackgroundColor());
   var downBackgroundColor = componentsToColor(ap === null || ap === void 0 ? void 0 : ap.getBackgroundColor(), 0.8);
   var textColor = (_c = widgetColor !== null && widgetColor !== void 0 ? widgetColor : fieldColor) !== null && _c !== void 0 ? _c : black;
@@ -58790,7 +58790,7 @@ var defaultRadioGroupAppearanceProvider = /* @__PURE__ */ __name(function(radioG
   };
 }, "defaultRadioGroupAppearanceProvider");
 var defaultButtonAppearanceProvider = /* @__PURE__ */ __name(function(button, widget, font) {
-  var _a2, _b2, _c, _d, _e2;
+  var _a3, _b3, _c, _d, _e2;
   var widgetColor = getDefaultColor(widget);
   var fieldColor = getDefaultColor(button.acroField);
   var widgetFontSize = getDefaultFontSize(widget);
@@ -58799,8 +58799,8 @@ var defaultButtonAppearanceProvider = /* @__PURE__ */ __name(function(button, wi
   var ap = widget.getAppearanceCharacteristics();
   var bs2 = widget.getBorderStyle();
   var captions = ap === null || ap === void 0 ? void 0 : ap.getCaptions();
-  var normalText = (_a2 = captions === null || captions === void 0 ? void 0 : captions.normal) !== null && _a2 !== void 0 ? _a2 : "";
-  var downText = (_c = (_b2 = captions === null || captions === void 0 ? void 0 : captions.down) !== null && _b2 !== void 0 ? _b2 : normalText) !== null && _c !== void 0 ? _c : "";
+  var normalText = (_a3 = captions === null || captions === void 0 ? void 0 : captions.normal) !== null && _a3 !== void 0 ? _a3 : "";
+  var downText = (_c = (_b3 = captions === null || captions === void 0 ? void 0 : captions.down) !== null && _b3 !== void 0 ? _b3 : normalText) !== null && _c !== void 0 ? _c : "";
   var borderWidth = (_d = bs2 === null || bs2 === void 0 ? void 0 : bs2.getWidth()) !== null && _d !== void 0 ? _d : 0;
   var rotation = reduceRotation(ap === null || ap === void 0 ? void 0 : ap.getRotation());
   var _f = adjustDimsForRotation(rectangle, rotation), width = _f.width, height = _f.height;
@@ -58851,7 +58851,7 @@ var defaultButtonAppearanceProvider = /* @__PURE__ */ __name(function(button, wi
   };
 }, "defaultButtonAppearanceProvider");
 var defaultTextFieldAppearanceProvider = /* @__PURE__ */ __name(function(textField, widget, font) {
-  var _a2, _b2, _c, _d;
+  var _a3, _b3, _c, _d;
   var widgetColor = getDefaultColor(widget);
   var fieldColor = getDefaultColor(textField.acroField);
   var widgetFontSize = getDefaultFontSize(widget);
@@ -58859,8 +58859,8 @@ var defaultTextFieldAppearanceProvider = /* @__PURE__ */ __name(function(textFie
   var rectangle = widget.getRectangle();
   var ap = widget.getAppearanceCharacteristics();
   var bs2 = widget.getBorderStyle();
-  var text = (_a2 = textField.getText()) !== null && _a2 !== void 0 ? _a2 : "";
-  var borderWidth = (_b2 = bs2 === null || bs2 === void 0 ? void 0 : bs2.getWidth()) !== null && _b2 !== void 0 ? _b2 : 0;
+  var text = (_a3 = textField.getText()) !== null && _a3 !== void 0 ? _a3 : "";
+  var borderWidth = (_b3 = bs2 === null || bs2 === void 0 ? void 0 : bs2.getWidth()) !== null && _b3 !== void 0 ? _b3 : 0;
   var rotation = reduceRotation(ap === null || ap === void 0 ? void 0 : ap.getRotation());
   var _e2 = adjustDimsForRotation(rectangle, rotation), width = _e2.width, height = _e2.height;
   var rotate = rotateInPlace(__assign(__assign({}, rectangle), { rotation }));
@@ -58927,7 +58927,7 @@ var defaultTextFieldAppearanceProvider = /* @__PURE__ */ __name(function(textFie
   return __spreadArrays(rotate, drawTextField(options));
 }, "defaultTextFieldAppearanceProvider");
 var defaultDropdownAppearanceProvider = /* @__PURE__ */ __name(function(dropdown, widget, font) {
-  var _a2, _b2, _c;
+  var _a3, _b3, _c;
   var widgetColor = getDefaultColor(widget);
   var fieldColor = getDefaultColor(dropdown.acroField);
   var widgetFontSize = getDefaultFontSize(widget);
@@ -58935,8 +58935,8 @@ var defaultDropdownAppearanceProvider = /* @__PURE__ */ __name(function(dropdown
   var rectangle = widget.getRectangle();
   var ap = widget.getAppearanceCharacteristics();
   var bs2 = widget.getBorderStyle();
-  var text = (_a2 = dropdown.getSelected()[0]) !== null && _a2 !== void 0 ? _a2 : "";
-  var borderWidth = (_b2 = bs2 === null || bs2 === void 0 ? void 0 : bs2.getWidth()) !== null && _b2 !== void 0 ? _b2 : 0;
+  var text = (_a3 = dropdown.getSelected()[0]) !== null && _a3 !== void 0 ? _a3 : "";
+  var borderWidth = (_b3 = bs2 === null || bs2 === void 0 ? void 0 : bs2.getWidth()) !== null && _b3 !== void 0 ? _b3 : 0;
   var rotation = reduceRotation(ap === null || ap === void 0 ? void 0 : ap.getRotation());
   var _d = adjustDimsForRotation(rectangle, rotation), width = _d.width, height = _d.height;
   var rotate = rotateInPlace(__assign(__assign({}, rectangle), { rotation }));
@@ -58979,7 +58979,7 @@ var defaultDropdownAppearanceProvider = /* @__PURE__ */ __name(function(dropdown
   return __spreadArrays(rotate, drawTextField(options));
 }, "defaultDropdownAppearanceProvider");
 var defaultOptionListAppearanceProvider = /* @__PURE__ */ __name(function(optionList, widget, font) {
-  var _a2, _b2;
+  var _a3, _b3;
   var widgetColor = getDefaultColor(widget);
   var fieldColor = getDefaultColor(optionList.acroField);
   var widgetFontSize = getDefaultFontSize(widget);
@@ -58987,7 +58987,7 @@ var defaultOptionListAppearanceProvider = /* @__PURE__ */ __name(function(option
   var rectangle = widget.getRectangle();
   var ap = widget.getAppearanceCharacteristics();
   var bs2 = widget.getBorderStyle();
-  var borderWidth = (_a2 = bs2 === null || bs2 === void 0 ? void 0 : bs2.getWidth()) !== null && _a2 !== void 0 ? _a2 : 0;
+  var borderWidth = (_a3 = bs2 === null || bs2 === void 0 ? void 0 : bs2.getWidth()) !== null && _a3 !== void 0 ? _a3 : 0;
   var rotation = reduceRotation(ap === null || ap === void 0 ? void 0 : ap.getRotation());
   var _c = adjustDimsForRotation(rectangle, rotation), width = _c.width, height = _c.height;
   var rotate = rotateInPlace(__assign(__assign({}, rectangle), { rotation }));
@@ -59024,7 +59024,7 @@ var defaultOptionListAppearanceProvider = /* @__PURE__ */ __name(function(option
       selectedLines.push(idx);
   }
   var blue = rgb(153 / 255, 193 / 255, 218 / 255);
-  var textColor = (_b2 = widgetColor !== null && widgetColor !== void 0 ? widgetColor : fieldColor) !== null && _b2 !== void 0 ? _b2 : black;
+  var textColor = (_b3 = widgetColor !== null && widgetColor !== void 0 ? widgetColor : fieldColor) !== null && _b3 !== void 0 ? _b3 : black;
   if (widgetColor || widgetFontSize !== void 0) {
     updateDefaultAppearance(widget, textColor, font, fontSize);
   } else {
@@ -59100,16 +59100,16 @@ var PDFEmbeddedPage = (
     };
     PDFEmbeddedPage2.prototype.embed = function() {
       return __awaiter(this, void 0, void 0, function() {
-        return __generator(this, function(_a2) {
-          switch (_a2.label) {
+        return __generator(this, function(_a3) {
+          switch (_a3.label) {
             case 0:
               if (!!this.alreadyEmbedded)
                 return [3, 2];
               return [4, this.embedder.embedIntoContext(this.doc.context, this.ref)];
             case 1:
-              _a2.sent();
+              _a3.sent();
               this.alreadyEmbedded = true;
-              _a2.label = 2;
+              _a3.label = 2;
             case 2:
               return [
                 2
@@ -59161,11 +59161,11 @@ var PDFFont = (
       return this.embedder.widthOfTextAtSize(text, size);
     };
     PDFFont2.prototype.heightAtSize = function(size, options) {
-      var _a2;
+      var _a3;
       assertIs(size, "size", ["number"]);
       assertOrUndefined(options === null || options === void 0 ? void 0 : options.descender, "options.descender", ["boolean"]);
       return this.embedder.heightOfFontAtSize(size, {
-        descender: (_a2 = options === null || options === void 0 ? void 0 : options.descender) !== null && _a2 !== void 0 ? _a2 : true
+        descender: (_a3 = options === null || options === void 0 ? void 0 : options.descender) !== null && _a3 !== void 0 ? _a3 : true
       });
     };
     PDFFont2.prototype.sizeAtHeight = function(height) {
@@ -59181,16 +59181,16 @@ var PDFFont = (
     };
     PDFFont2.prototype.embed = function() {
       return __awaiter(this, void 0, void 0, function() {
-        return __generator(this, function(_a2) {
-          switch (_a2.label) {
+        return __generator(this, function(_a3) {
+          switch (_a3.label) {
             case 0:
               if (!this.modified)
                 return [3, 2];
               return [4, this.embedder.embedIntoContext(this.doc.context, this.ref)];
             case 1:
-              _a2.sent();
+              _a3.sent();
               this.modified = false;
-              _a2.label = 2;
+              _a3.label = 2;
             case 2:
               return [
                 2
@@ -59248,9 +59248,9 @@ var PDFImage = (
     };
     PDFImage2.prototype.embed = function() {
       return __awaiter(this, void 0, void 0, function() {
-        var _a2, doc, ref;
-        return __generator(this, function(_b2) {
-          switch (_b2.label) {
+        var _a3, doc, ref;
+        return __generator(this, function(_b3) {
+          switch (_b3.label) {
             case 0:
               if (!this.embedder)
                 return [
@@ -59258,12 +59258,12 @@ var PDFImage = (
                   /*return*/
                 ];
               if (!this.embedTask) {
-                _a2 = this, doc = _a2.doc, ref = _a2.ref;
+                _a3 = this, doc = _a3.doc, ref = _a3.ref;
                 this.embedTask = this.embedder.embedIntoContext(doc.context, ref);
               }
               return [4, this.embedTask];
             case 1:
-              _b2.sent();
+              _b3.sent();
               this.embedder = void 0;
               return [
                 2
@@ -59353,8 +59353,8 @@ var PDFField = (
     }
     __name(PDFField2, "PDFField");
     PDFField2.prototype.getName = function() {
-      var _a2;
-      return (_a2 = this.acroField.getFullyQualifiedName()) !== null && _a2 !== void 0 ? _a2 : "";
+      var _a3;
+      return (_a3 = this.acroField.getFullyQualifiedName()) !== null && _a3 !== void 0 ? _a3 : "";
     };
     PDFField2.prototype.isReadOnly = function() {
       return this.acroField.hasFlag(AcroFieldFlags.ReadOnly);
@@ -59399,7 +59399,7 @@ var PDFField = (
       return this.doc.getForm().fieldIsDirty(this.ref);
     };
     PDFField2.prototype.createWidget = function(options) {
-      var _a2;
+      var _a3;
       var textColor = options.textColor;
       var backgroundColor = options.backgroundColor;
       var borderColor = options.borderColor;
@@ -59434,30 +59434,30 @@ var PDFField = (
       widget.setFlagTo(AnnotationFlags.Hidden, hidden);
       widget.setFlagTo(AnnotationFlags.Invisible, false);
       if (textColor) {
-        var da = (_a2 = this.acroField.getDefaultAppearance()) !== null && _a2 !== void 0 ? _a2 : "";
+        var da = (_a3 = this.acroField.getDefaultAppearance()) !== null && _a3 !== void 0 ? _a3 : "";
         var newDa = da + "\n" + setFillingColor(textColor).toString();
         this.acroField.setDefaultAppearance(newDa);
       }
       return widget;
     };
-    PDFField2.prototype.updateWidgetAppearanceWithFont = function(widget, font, _a2) {
-      var normal = _a2.normal, rollover = _a2.rollover, down = _a2.down;
+    PDFField2.prototype.updateWidgetAppearanceWithFont = function(widget, font, _a3) {
+      var normal = _a3.normal, rollover = _a3.rollover, down = _a3.down;
       this.updateWidgetAppearances(widget, {
         normal: this.createAppearanceStream(widget, normal, font),
         rollover: rollover && this.createAppearanceStream(widget, rollover, font),
         down: down && this.createAppearanceStream(widget, down, font)
       });
     };
-    PDFField2.prototype.updateOnOffWidgetAppearance = function(widget, onValue, _a2) {
-      var normal = _a2.normal, rollover = _a2.rollover, down = _a2.down;
+    PDFField2.prototype.updateOnOffWidgetAppearance = function(widget, onValue, _a3) {
+      var normal = _a3.normal, rollover = _a3.rollover, down = _a3.down;
       this.updateWidgetAppearances(widget, {
         normal: this.createAppearanceDict(widget, normal, onValue),
         rollover: rollover && this.createAppearanceDict(widget, rollover, onValue),
         down: down && this.createAppearanceDict(widget, down, onValue)
       });
     };
-    PDFField2.prototype.updateWidgetAppearances = function(widget, _a2) {
-      var normal = _a2.normal, rollover = _a2.rollover, down = _a2.down;
+    PDFField2.prototype.updateWidgetAppearances = function(widget, _a3) {
+      var normal = _a3.normal, rollover = _a3.rollover, down = _a3.down;
       widget.setNormalAppearance(normal);
       if (rollover) {
         widget.setRolloverAppearance(rollover);
@@ -59471,10 +59471,10 @@ var PDFField = (
       }
     };
     PDFField2.prototype.createAppearanceStream = function(widget, appearance, font) {
-      var _a2;
+      var _a3;
       var context3 = this.acroField.dict.context;
-      var _b2 = widget.getRectangle(), width = _b2.width, height = _b2.height;
-      var Resources = font && { Font: (_a2 = {}, _a2[font.name] = font.ref, _a2) };
+      var _b3 = widget.getRectangle(), width = _b3.width, height = _b3.height;
+      var Resources = font && { Font: (_a3 = {}, _a3[font.name] = font.ref, _a3) };
       var stream2 = context3.formXObject(appearance, {
         Resources,
         BBox: context3.obj([0, 0, width, height]),
@@ -59484,13 +59484,13 @@ var PDFField = (
       return streamRef;
     };
     PDFField2.prototype.createImageAppearanceStream = function(widget, image, alignment) {
-      var _a2;
-      var _b2;
+      var _a3;
+      var _b3;
       var context3 = this.acroField.dict.context;
       var rectangle = widget.getRectangle();
       var ap = widget.getAppearanceCharacteristics();
       var bs2 = widget.getBorderStyle();
-      var borderWidth = (_b2 = bs2 === null || bs2 === void 0 ? void 0 : bs2.getWidth()) !== null && _b2 !== void 0 ? _b2 : 0;
+      var borderWidth = (_b3 = bs2 === null || bs2 === void 0 ? void 0 : bs2.getWidth()) !== null && _b3 !== void 0 ? _b3 : 0;
       var rotation = reduceRotation(ap === null || ap === void 0 ? void 0 : ap.getRotation());
       var rotate = rotateInPlace(__assign(__assign({}, rectangle), { rotation }));
       var adj = adjustDimsForRotation(rectangle, rotation);
@@ -59514,7 +59514,7 @@ var PDFField = (
       }
       var imageName = this.doc.context.addRandomSuffix("Image", 10);
       var appearance = __spreadArrays(rotate, drawImage(imageName, options));
-      var Resources = { XObject: (_a2 = {}, _a2[imageName] = image.ref, _a2) };
+      var Resources = { XObject: (_a3 = {}, _a3[imageName] = image.ref, _a3) };
       var stream2 = context3.formXObject(appearance, {
         Resources,
         BBox: context3.obj([0, 0, rectangle.width, rectangle.height]),
@@ -59551,8 +59551,8 @@ var PDFCheckBox = (
     }
     __name(PDFCheckBox2, "PDFCheckBox");
     PDFCheckBox2.prototype.check = function() {
-      var _a2;
-      var onValue = (_a2 = this.acroField.getOnValue()) !== null && _a2 !== void 0 ? _a2 : PDFName_default.of("Yes");
+      var _a3;
+      var onValue = (_a3 = this.acroField.getOnValue()) !== null && _a3 !== void 0 ? _a3 : PDFName_default.of("Yes");
       this.markAsDirty();
       this.acroField.setValue(onValue);
     };
@@ -59565,7 +59565,7 @@ var PDFCheckBox = (
       return !!onValue && onValue === this.acroField.getValue();
     };
     PDFCheckBox2.prototype.addToPage = function(page, options) {
-      var _a2, _b2, _c, _d, _e2, _f;
+      var _a3, _b3, _c, _d, _e2, _f;
       assertIs(page, "page", [[PDFPage_default, "PDFPage"]]);
       assertFieldAppearanceOptions(options);
       if (!options)
@@ -59579,8 +59579,8 @@ var PDFCheckBox = (
       if (!("borderWidth" in options))
         options.borderWidth = 1;
       var widget = this.createWidget({
-        x: (_a2 = options.x) !== null && _a2 !== void 0 ? _a2 : 0,
-        y: (_b2 = options.y) !== null && _b2 !== void 0 ? _b2 : 0,
+        x: (_a3 = options.x) !== null && _a3 !== void 0 ? _a3 : 0,
+        y: (_b3 = options.y) !== null && _b3 !== void 0 ? _b3 : 0,
         width: (_c = options.width) !== null && _c !== void 0 ? _c : 50,
         height: (_d = options.height) !== null && _d !== void 0 ? _d : 50,
         textColor: options.textColor,
@@ -59598,12 +59598,12 @@ var PDFCheckBox = (
       page.node.addAnnot(widgetRef);
     };
     PDFCheckBox2.prototype.needsAppearancesUpdate = function() {
-      var _a2;
+      var _a3;
       var widgets = this.acroField.getWidgets();
       for (var idx = 0, len2 = widgets.length; idx < len2; idx++) {
         var widget = widgets[idx];
         var state = widget.getAppearanceState();
-        var normal = (_a2 = widget.getAppearances()) === null || _a2 === void 0 ? void 0 : _a2.normal;
+        var normal = (_a3 = widget.getAppearances()) === null || _a3 === void 0 ? void 0 : _a3.normal;
         if (!(normal instanceof PDFDict_default))
           return true;
         if (state && !normal.has(state))
@@ -59615,12 +59615,12 @@ var PDFCheckBox = (
       this.updateAppearances();
     };
     PDFCheckBox2.prototype.updateAppearances = function(provider) {
-      var _a2;
+      var _a3;
       assertOrUndefined(provider, "provider", [Function]);
       var widgets = this.acroField.getWidgets();
       for (var idx = 0, len2 = widgets.length; idx < len2; idx++) {
         var widget = widgets[idx];
-        var onValue = (_a2 = widget.getOnValue()) !== null && _a2 !== void 0 ? _a2 : PDFName_default.of("Yes");
+        var onValue = (_a3 = widget.getOnValue()) !== null && _a3 !== void 0 ? _a3 : PDFName_default.of("Yes");
         if (!onValue)
           continue;
         this.updateWidgetAppearance(widget, onValue, provider);
@@ -59663,7 +59663,7 @@ var PDFDropdown = (
       var rawOptions = this.acroField.getOptions();
       var options = new Array(rawOptions.length);
       for (var idx = 0, len2 = options.length; idx < len2; idx++) {
-        var _a2 = rawOptions[idx], display = _a2.display, value = _a2.value;
+        var _a3 = rawOptions[idx], display = _a3.display, value = _a3.value;
         options[idx] = (display !== null && display !== void 0 ? display : value).decodeText();
       }
       return options;
@@ -59777,7 +59777,7 @@ var PDFDropdown = (
       this.acroField.setFlagTo(AcroChoiceFlags.CommitOnSelChange, false);
     };
     PDFDropdown2.prototype.addToPage = function(page, options) {
-      var _a2, _b2, _c, _d, _e2, _f, _g;
+      var _a3, _b3, _c, _d, _e2, _f, _g;
       assertIs(page, "page", [[PDFPage_default, "PDFPage"]]);
       assertFieldAppearanceOptions(options);
       if (!options)
@@ -59791,8 +59791,8 @@ var PDFDropdown = (
       if (!("borderWidth" in options))
         options.borderWidth = 1;
       var widget = this.createWidget({
-        x: (_a2 = options.x) !== null && _a2 !== void 0 ? _a2 : 0,
-        y: (_b2 = options.y) !== null && _b2 !== void 0 ? _b2 : 0,
+        x: (_a3 = options.x) !== null && _a3 !== void 0 ? _a3 : 0,
+        y: (_b3 = options.y) !== null && _b3 !== void 0 ? _b3 : 0,
         width: (_c = options.width) !== null && _c !== void 0 ? _c : 200,
         height: (_d = options.height) !== null && _d !== void 0 ? _d : 50,
         textColor: options.textColor,
@@ -59810,13 +59810,13 @@ var PDFDropdown = (
       page.node.addAnnot(widgetRef);
     };
     PDFDropdown2.prototype.needsAppearancesUpdate = function() {
-      var _a2;
+      var _a3;
       if (this.isDirty())
         return true;
       var widgets = this.acroField.getWidgets();
       for (var idx = 0, len2 = widgets.length; idx < len2; idx++) {
         var widget = widgets[idx];
-        var hasAppearances = ((_a2 = widget.getAppearances()) === null || _a2 === void 0 ? void 0 : _a2.normal) instanceof PDFStream_default;
+        var hasAppearances = ((_a3 = widget.getAppearances()) === null || _a3 === void 0 ? void 0 : _a3.normal) instanceof PDFStream_default;
         if (!hasAppearances)
           return true;
       }
@@ -59870,7 +59870,7 @@ var PDFOptionList = (
       var rawOptions = this.acroField.getOptions();
       var options = new Array(rawOptions.length);
       for (var idx = 0, len2 = options.length; idx < len2; idx++) {
-        var _a2 = rawOptions[idx], display = _a2.display, value = _a2.value;
+        var _a3 = rawOptions[idx], display = _a3.display, value = _a3.value;
         options[idx] = (display !== null && display !== void 0 ? display : value).decodeText();
       }
       return options;
@@ -59964,7 +59964,7 @@ var PDFOptionList = (
       this.acroField.setFlagTo(AcroChoiceFlags.CommitOnSelChange, false);
     };
     PDFOptionList2.prototype.addToPage = function(page, options) {
-      var _a2, _b2, _c, _d, _e2, _f, _g;
+      var _a3, _b3, _c, _d, _e2, _f, _g;
       assertIs(page, "page", [[PDFPage_default, "PDFPage"]]);
       assertFieldAppearanceOptions(options);
       if (!options)
@@ -59978,8 +59978,8 @@ var PDFOptionList = (
       if (!("borderWidth" in options))
         options.borderWidth = 1;
       var widget = this.createWidget({
-        x: (_a2 = options.x) !== null && _a2 !== void 0 ? _a2 : 0,
-        y: (_b2 = options.y) !== null && _b2 !== void 0 ? _b2 : 0,
+        x: (_a3 = options.x) !== null && _a3 !== void 0 ? _a3 : 0,
+        y: (_b3 = options.y) !== null && _b3 !== void 0 ? _b3 : 0,
         width: (_c = options.width) !== null && _c !== void 0 ? _c : 200,
         height: (_d = options.height) !== null && _d !== void 0 ? _d : 100,
         textColor: options.textColor,
@@ -59997,13 +59997,13 @@ var PDFOptionList = (
       page.node.addAnnot(widgetRef);
     };
     PDFOptionList2.prototype.needsAppearancesUpdate = function() {
-      var _a2;
+      var _a3;
       if (this.isDirty())
         return true;
       var widgets = this.acroField.getWidgets();
       for (var idx = 0, len2 = widgets.length; idx < len2; idx++) {
         var widget = widgets[idx];
-        var hasAppearances = ((_a2 = widget.getAppearances()) === null || _a2 === void 0 ? void 0 : _a2.normal) instanceof PDFStream_default;
+        var hasAppearances = ((_a3 = widget.getAppearances()) === null || _a3 === void 0 ? void 0 : _a3.normal) instanceof PDFStream_default;
         if (!hasAppearances)
           return true;
       }
@@ -60129,13 +60129,13 @@ var PDFRadioGroup = (
       this.acroField.setFlagTo(AcroButtonFlags.RadiosInUnison, true);
     };
     PDFRadioGroup2.prototype.addOptionToPage = function(option, page, options) {
-      var _a2, _b2, _c, _d, _e2, _f, _g, _h, _j;
+      var _a3, _b3, _c, _d, _e2, _f, _g, _h, _j;
       assertIs(option, "option", ["string"]);
       assertIs(page, "page", [[PDFPage_default, "PDFPage"]]);
       assertFieldAppearanceOptions(options);
       var widget = this.createWidget({
-        x: (_a2 = options === null || options === void 0 ? void 0 : options.x) !== null && _a2 !== void 0 ? _a2 : 0,
-        y: (_b2 = options === null || options === void 0 ? void 0 : options.y) !== null && _b2 !== void 0 ? _b2 : 0,
+        x: (_a3 = options === null || options === void 0 ? void 0 : options.x) !== null && _a3 !== void 0 ? _a3 : 0,
+        y: (_b3 = options === null || options === void 0 ? void 0 : options.y) !== null && _b3 !== void 0 ? _b3 : 0,
         width: (_c = options === null || options === void 0 ? void 0 : options.width) !== null && _c !== void 0 ? _c : 50,
         height: (_d = options === null || options === void 0 ? void 0 : options.height) !== null && _d !== void 0 ? _d : 50,
         textColor: (_e2 = options === null || options === void 0 ? void 0 : options.textColor) !== null && _e2 !== void 0 ? _e2 : rgb(0, 0, 0),
@@ -60153,12 +60153,12 @@ var PDFRadioGroup = (
       page.node.addAnnot(widgetRef);
     };
     PDFRadioGroup2.prototype.needsAppearancesUpdate = function() {
-      var _a2;
+      var _a3;
       var widgets = this.acroField.getWidgets();
       for (var idx = 0, len2 = widgets.length; idx < len2; idx++) {
         var widget = widgets[idx];
         var state = widget.getAppearanceState();
-        var normal = (_a2 = widget.getAppearances()) === null || _a2 === void 0 ? void 0 : _a2.normal;
+        var normal = (_a3 = widget.getAppearances()) === null || _a3 === void 0 ? void 0 : _a3.normal;
         if (!(normal instanceof PDFDict_default))
           return true;
         if (state && !normal.has(state))
@@ -60381,7 +60381,7 @@ var PDFTextField = (
       this.acroField.setFlagTo(AcroTextFlags.RichText, false);
     };
     PDFTextField2.prototype.addToPage = function(page, options) {
-      var _a2, _b2, _c, _d, _e2, _f, _g;
+      var _a3, _b3, _c, _d, _e2, _f, _g;
       assertIs(page, "page", [[PDFPage_default, "PDFPage"]]);
       assertFieldAppearanceOptions(options);
       if (!options)
@@ -60395,8 +60395,8 @@ var PDFTextField = (
       if (!("borderWidth" in options))
         options.borderWidth = 1;
       var widget = this.createWidget({
-        x: (_a2 = options.x) !== null && _a2 !== void 0 ? _a2 : 0,
-        y: (_b2 = options.y) !== null && _b2 !== void 0 ? _b2 : 0,
+        x: (_a3 = options.x) !== null && _a3 !== void 0 ? _a3 : 0,
+        y: (_b3 = options.y) !== null && _b3 !== void 0 ? _b3 : 0,
         width: (_c = options.width) !== null && _c !== void 0 ? _c : 200,
         height: (_d = options.height) !== null && _d !== void 0 ? _d : 50,
         textColor: options.textColor,
@@ -60414,13 +60414,13 @@ var PDFTextField = (
       page.node.addAnnot(widgetRef);
     };
     PDFTextField2.prototype.needsAppearancesUpdate = function() {
-      var _a2;
+      var _a3;
       if (this.isDirty())
         return true;
       var widgets = this.acroField.getWidgets();
       for (var idx = 0, len2 = widgets.length; idx < len2; idx++) {
         var widget = widgets[idx];
-        var hasAppearances = ((_a2 = widget.getAppearances()) === null || _a2 === void 0 ? void 0 : _a2.normal) instanceof PDFStream_default;
+        var hasAppearances = ((_a3 = widget.getAppearances()) === null || _a3 === void 0 ? void 0 : _a3.normal) instanceof PDFStream_default;
         if (!hasAppearances)
           return true;
       }
@@ -60504,7 +60504,7 @@ var PDFForm = (
       var allFields = this.acroForm.getAllFields();
       var fields = [];
       for (var idx = 0, len2 = allFields.length; idx < len2; idx++) {
-        var _a2 = allFields[idx], acroField = _a2[0], ref = _a2[1];
+        var _a3 = allFields[idx], acroField = _a3[0], ref = _a3[1];
         var field = convertToPDFField(acroField, ref, this.doc);
         if (field)
           fields.push(field);
@@ -60728,11 +60728,11 @@ var PDFForm = (
       return page;
     };
     PDFForm2.prototype.findWidgetAppearanceRef = function(field, widget) {
-      var _a2;
+      var _a3;
       var refOrDict = widget.getNormalAppearance();
       if (refOrDict instanceof PDFDict_default && (field instanceof PDFCheckBox_default || field instanceof PDFRadioGroup_default)) {
         var value = field.acroField.getValue();
-        var ref = (_a2 = refOrDict.get(value)) !== null && _a2 !== void 0 ? _a2 : refOrDict.get(PDFName_default.of("Off"));
+        var ref = (_a3 = refOrDict.get(value)) !== null && _a3 !== void 0 ? _a3 : refOrDict.get(PDFName_default.of("Off"));
         if (ref instanceof PDFRef_default) {
           refOrDict = ref;
         }
@@ -60769,7 +60769,7 @@ var PDFForm = (
     PDFForm2.prototype.findNonTerminal = function(partialName, parent) {
       var fields = parent instanceof PDFAcroForm_default ? this.acroForm.getFields() : createPDFAcroFields(parent.Kids());
       for (var idx = 0, len2 = fields.length; idx < len2; idx++) {
-        var _a2 = fields[idx], field = _a2[0], ref = _a2[1];
+        var _a3 = fields[idx], field = _a3[0], ref = _a3[1];
         if (field.getPartialName() === partialName) {
           if (field instanceof PDFAcroNonTerminal_default)
             return [field, ref];
@@ -60821,9 +60821,9 @@ var splitFieldName = /* @__PURE__ */ __name(function(fullyQualifiedName) {
     terminal: parts[parts.length - 1]
   };
 }, "splitFieldName");
-var addFieldToParent = /* @__PURE__ */ __name(function(_a2, _b2, partialName) {
-  var parent = _a2[0], parentRef = _a2[1];
-  var field = _b2[0], fieldRef = _b2[1];
+var addFieldToParent = /* @__PURE__ */ __name(function(_a3, _b3, partialName) {
+  var parent = _a3[0], parentRef = _a3[1];
+  var field = _b3[0], fieldRef = _b3[1];
   var entries = parent.normalizedEntries();
   var fields = createPDFAcroFields("Kids" in entries ? entries.Kids : entries.Fields);
   for (var idx = 0, len2 = fields.length; idx < len2; idx++) {
@@ -60927,14 +60927,14 @@ var PDFEmbeddedFile = (
     PDFEmbeddedFile2.prototype.embed = function() {
       return __awaiter(this, void 0, void 0, function() {
         var ref, Names, EmbeddedFiles, EFNames, AF;
-        return __generator(this, function(_a2) {
-          switch (_a2.label) {
+        return __generator(this, function(_a3) {
+          switch (_a3.label) {
             case 0:
               if (!!this.alreadyEmbedded)
                 return [3, 2];
               return [4, this.embedder.embedIntoContext(this.doc.context, this.ref)];
             case 1:
-              ref = _a2.sent();
+              ref = _a3.sent();
               if (!this.doc.catalog.has(PDFName_default.of("Names"))) {
                 this.doc.catalog.set(PDFName_default.of("Names"), this.doc.context.obj({}));
               }
@@ -60955,7 +60955,7 @@ var PDFEmbeddedFile = (
               AF = this.doc.catalog.lookup(PDFName_default.of("AF"), PDFArray_default);
               AF.push(ref);
               this.alreadyEmbedded = true;
-              _a2.label = 2;
+              _a3.label = 2;
             case 2:
               return [
                 2
@@ -60991,16 +60991,16 @@ var PDFJavaScript = (
     __name(PDFJavaScript2, "PDFJavaScript");
     PDFJavaScript2.prototype.embed = function() {
       return __awaiter(this, void 0, void 0, function() {
-        var _a2, catalog, context3, ref, Names, Javascript, JSNames;
-        return __generator(this, function(_b2) {
-          switch (_b2.label) {
+        var _a3, catalog, context3, ref, Names, Javascript, JSNames;
+        return __generator(this, function(_b3) {
+          switch (_b3.label) {
             case 0:
               if (!!this.alreadyEmbedded)
                 return [3, 2];
-              _a2 = this.doc, catalog = _a2.catalog, context3 = _a2.context;
+              _a3 = this.doc, catalog = _a3.catalog, context3 = _a3.context;
               return [4, this.embedder.embedIntoContext(this.doc.context, this.ref)];
             case 1:
-              ref = _b2.sent();
+              ref = _b3.sent();
               if (!catalog.has(PDFName_default.of("Names"))) {
                 catalog.set(PDFName_default.of("Names"), context3.obj({}));
               }
@@ -61016,7 +61016,7 @@ var PDFJavaScript = (
               JSNames.push(PDFHexString_default.fromText(this.embedder.scriptName));
               JSNames.push(ref);
               this.alreadyEmbedded = true;
-              _b2.label = 2;
+              _b3.label = 2;
             case 2:
               return [
                 2
@@ -61054,7 +61054,7 @@ var JavaScriptEmbedder = (
     JavaScriptEmbedder2.prototype.embedIntoContext = function(context3, ref) {
       return __awaiter(this, void 0, void 0, function() {
         var jsActionDict;
-        return __generator(this, function(_a2) {
+        return __generator(this, function(_a3) {
           jsActionDict = context3.obj({
             Type: "Action",
             S: "JavaScript",
@@ -61127,11 +61127,11 @@ var PDFDocument = (
         options = {};
       }
       return __awaiter(this, void 0, void 0, function() {
-        var _a2, ignoreEncryption, _b2, parseSpeed, _c, throwOnInvalidObject, _d, updateMetadata, _e2, capNumbers, bytes, context3;
+        var _a3, ignoreEncryption, _b3, parseSpeed, _c, throwOnInvalidObject, _d, updateMetadata, _e2, capNumbers, bytes, context3;
         return __generator(this, function(_f) {
           switch (_f.label) {
             case 0:
-              _a2 = options.ignoreEncryption, ignoreEncryption = _a2 === void 0 ? false : _a2, _b2 = options.parseSpeed, parseSpeed = _b2 === void 0 ? ParseSpeeds.Slow : _b2, _c = options.throwOnInvalidObject, throwOnInvalidObject = _c === void 0 ? false : _c, _d = options.updateMetadata, updateMetadata = _d === void 0 ? true : _d, _e2 = options.capNumbers, capNumbers = _e2 === void 0 ? false : _e2;
+              _a3 = options.ignoreEncryption, ignoreEncryption = _a3 === void 0 ? false : _a3, _b3 = options.parseSpeed, parseSpeed = _b3 === void 0 ? ParseSpeeds.Slow : _b3, _c = options.throwOnInvalidObject, throwOnInvalidObject = _c === void 0 ? false : _c, _d = options.updateMetadata, updateMetadata = _d === void 0 ? true : _d, _e2 = options.capNumbers, capNumbers = _e2 === void 0 ? false : _e2;
               assertIs(pdf, "pdf", ["string", Uint8Array, ArrayBuffer]);
               assertIs(ignoreEncryption, "ignoreEncryption", ["boolean"]);
               assertIs(parseSpeed, "parseSpeed", ["number"]);
@@ -61150,9 +61150,9 @@ var PDFDocument = (
         options = {};
       }
       return __awaiter(this, void 0, void 0, function() {
-        var _a2, updateMetadata, context3, pageTree, pageTreeRef, catalog;
-        return __generator(this, function(_b2) {
-          _a2 = options.updateMetadata, updateMetadata = _a2 === void 0 ? true : _a2;
+        var _a3, updateMetadata, context3, pageTree, pageTreeRef, catalog;
+        return __generator(this, function(_b3) {
+          _a3 = options.updateMetadata, updateMetadata = _a3 === void 0 ? true : _a3;
           context3 = PDFContext_default.create();
           pageTree = PDFPageTree_default.withContext(context3);
           pageTreeRef = context3.register(pageTree);
@@ -61327,14 +61327,14 @@ var PDFDocument = (
     PDFDocument2.prototype.copyPages = function(srcDoc, indices) {
       return __awaiter(this, void 0, void 0, function() {
         var copier, srcPages, copiedPages, idx, len2, srcPage, copiedPage, ref;
-        return __generator(this, function(_a2) {
-          switch (_a2.label) {
+        return __generator(this, function(_a3) {
+          switch (_a3.label) {
             case 0:
               assertIs(srcDoc, "srcDoc", [[PDFDocument2, "PDFDocument"]]);
               assertIs(indices, "indices", [Array]);
               return [4, srcDoc.flush()];
             case 1:
-              _a2.sent();
+              _a3.sent();
               copier = PDFObjectCopier_default.for(srcDoc.context, this.context);
               srcPages = srcDoc.getPages();
               copiedPages = new Array(indices.length);
@@ -61352,15 +61352,15 @@ var PDFDocument = (
     PDFDocument2.prototype.copy = function() {
       return __awaiter(this, void 0, void 0, function() {
         var pdfCopy, contentPages, idx, len2;
-        return __generator(this, function(_a2) {
-          switch (_a2.label) {
+        return __generator(this, function(_a3) {
+          switch (_a3.label) {
             case 0:
               return [4, PDFDocument2.create()];
             case 1:
-              pdfCopy = _a2.sent();
+              pdfCopy = _a3.sent();
               return [4, pdfCopy.copyPages(this, this.getPageIndices())];
             case 2:
-              contentPages = _a2.sent();
+              contentPages = _a3.sent();
               for (idx = 0, len2 = contentPages.length; idx < len2; idx++) {
                 pdfCopy.addPage(contentPages[idx]);
               }
@@ -61405,7 +61405,7 @@ var PDFDocument = (
       }
       return __awaiter(this, void 0, void 0, function() {
         var bytes, embedder, ref, embeddedFile;
-        return __generator(this, function(_a2) {
+        return __generator(this, function(_a3) {
           assertIs(attachment, "attachment", ["string", Uint8Array, ArrayBuffer]);
           assertIs(name5, "name", ["string"]);
           assertOrUndefined(options.mimeType, "mimeType", ["string"]);
@@ -61432,11 +61432,11 @@ var PDFDocument = (
         options = {};
       }
       return __awaiter(this, void 0, void 0, function() {
-        var _a2, subset, customName, features3, embedder, bytes, fontkit2, _b2, ref, pdfFont;
+        var _a3, subset, customName, features3, embedder, bytes, fontkit2, _b3, ref, pdfFont;
         return __generator(this, function(_c) {
           switch (_c.label) {
             case 0:
-              _a2 = options.subset, subset = _a2 === void 0 ? false : _a2, customName = options.customName, features3 = options.features;
+              _a3 = options.subset, subset = _a3 === void 0 ? false : _a3, customName = options.customName, features3 = options.features;
               assertIs(font, "font", ["string", Uint8Array, ArrayBuffer]);
               assertIs(subset, "subset", ["boolean"]);
               if (!isStandardFont(font))
@@ -61452,15 +61452,15 @@ var PDFDocument = (
                 return [3, 3];
               return [4, CustomFontSubsetEmbedder_default.for(fontkit2, bytes, customName, features3)];
             case 2:
-              _b2 = _c.sent();
+              _b3 = _c.sent();
               return [3, 5];
             case 3:
               return [4, CustomFontEmbedder_default.for(fontkit2, bytes, customName, features3)];
             case 4:
-              _b2 = _c.sent();
+              _b3 = _c.sent();
               _c.label = 5;
             case 5:
-              embedder = _b2;
+              embedder = _b3;
               return [3, 7];
             case 6:
               throw new TypeError("`font` must be one of `StandardFonts | string | Uint8Array | ArrayBuffer`");
@@ -61487,14 +61487,14 @@ var PDFDocument = (
     PDFDocument2.prototype.embedJpg = function(jpg) {
       return __awaiter(this, void 0, void 0, function() {
         var bytes, embedder, ref, pdfImage;
-        return __generator(this, function(_a2) {
-          switch (_a2.label) {
+        return __generator(this, function(_a3) {
+          switch (_a3.label) {
             case 0:
               assertIs(jpg, "jpg", ["string", Uint8Array, ArrayBuffer]);
               bytes = toUint8Array(jpg);
               return [4, JpegEmbedder_default.for(bytes)];
             case 1:
-              embedder = _a2.sent();
+              embedder = _a3.sent();
               ref = this.context.nextRef();
               pdfImage = PDFImage_default.of(ref, this, embedder);
               this.images.push(pdfImage);
@@ -61506,14 +61506,14 @@ var PDFDocument = (
     PDFDocument2.prototype.embedPng = function(png) {
       return __awaiter(this, void 0, void 0, function() {
         var bytes, embedder, ref, pdfImage;
-        return __generator(this, function(_a2) {
-          switch (_a2.label) {
+        return __generator(this, function(_a3) {
+          switch (_a3.label) {
             case 0:
               assertIs(png, "png", ["string", Uint8Array, ArrayBuffer]);
               bytes = toUint8Array(png);
               return [4, PngEmbedder_default.for(bytes)];
             case 1:
-              embedder = _a2.sent();
+              embedder = _a3.sent();
               ref = this.context.nextRef();
               pdfImage = PDFImage_default.of(ref, this, embedder);
               this.images.push(pdfImage);
@@ -61527,9 +61527,9 @@ var PDFDocument = (
         indices = [0];
       }
       return __awaiter(this, void 0, void 0, function() {
-        var srcDoc, _a2, srcPages;
-        return __generator(this, function(_b2) {
-          switch (_b2.label) {
+        var srcDoc, _a3, srcPages;
+        return __generator(this, function(_b3) {
+          switch (_b3.label) {
             case 0:
               assertIs(pdf, "pdf", [
                 "string",
@@ -61540,15 +61540,15 @@ var PDFDocument = (
               assertIs(indices, "indices", [Array]);
               if (!(pdf instanceof PDFDocument2))
                 return [3, 1];
-              _a2 = pdf;
+              _a3 = pdf;
               return [3, 3];
             case 1:
               return [4, PDFDocument2.load(pdf)];
             case 2:
-              _a2 = _b2.sent();
-              _b2.label = 3;
+              _a3 = _b3.sent();
+              _b3.label = 3;
             case 3:
-              srcDoc = _a2;
+              srcDoc = _a3;
               srcPages = pluckIndices(srcDoc.getPages(), indices);
               return [2, this.embedPages(srcPages)];
           }
@@ -61558,13 +61558,13 @@ var PDFDocument = (
     PDFDocument2.prototype.embedPage = function(page, boundingBox, transformationMatrix) {
       return __awaiter(this, void 0, void 0, function() {
         var embeddedPage;
-        return __generator(this, function(_a2) {
-          switch (_a2.label) {
+        return __generator(this, function(_a3) {
+          switch (_a3.label) {
             case 0:
               assertIs(page, "page", [[PDFPage_default, "PDFPage"]]);
               return [4, this.embedPages([page], [boundingBox], [transformationMatrix])];
             case 1:
-              embeddedPage = _a2.sent()[0];
+              embeddedPage = _a3.sent()[0];
               return [2, embeddedPage];
           }
         });
@@ -61579,9 +61579,9 @@ var PDFDocument = (
       }
       return __awaiter(this, void 0, void 0, function() {
         var idx, len2, currPage, nextPage, context3, maybeCopyPage, embeddedPages, idx, len2, page, box, matrix, embedder, ref;
-        var _a2;
-        return __generator(this, function(_b2) {
-          switch (_b2.label) {
+        var _a3;
+        return __generator(this, function(_b3) {
+          switch (_b3.label) {
             case 0:
               if (pages.length === 0)
                 return [2, []];
@@ -61598,7 +61598,7 @@ var PDFDocument = (
               } : PDFObjectCopier_default.for(context3, this.context).copy;
               embeddedPages = new Array(pages.length);
               idx = 0, len2 = pages.length;
-              _b2.label = 1;
+              _b3.label = 1;
             case 1:
               if (!(idx < len2))
                 return [3, 4];
@@ -61607,15 +61607,15 @@ var PDFDocument = (
               matrix = transformationMatrices[idx];
               return [4, PDFPageEmbedder_default.for(page, box, matrix)];
             case 2:
-              embedder = _b2.sent();
+              embedder = _b3.sent();
               ref = this.context.nextRef();
               embeddedPages[idx] = PDFEmbeddedPage_default.of(ref, this, embedder);
-              _b2.label = 3;
+              _b3.label = 3;
             case 3:
               idx++;
               return [3, 1];
             case 4:
-              (_a2 = this.embeddedPages).push.apply(_a2, embeddedPages);
+              (_a3 = this.embeddedPages).push.apply(_a3, embeddedPages);
               return [2, embeddedPages];
           }
         });
@@ -61623,24 +61623,24 @@ var PDFDocument = (
     };
     PDFDocument2.prototype.flush = function() {
       return __awaiter(this, void 0, void 0, function() {
-        return __generator(this, function(_a2) {
-          switch (_a2.label) {
+        return __generator(this, function(_a3) {
+          switch (_a3.label) {
             case 0:
               return [4, this.embedAll(this.fonts)];
             case 1:
-              _a2.sent();
+              _a3.sent();
               return [4, this.embedAll(this.images)];
             case 2:
-              _a2.sent();
+              _a3.sent();
               return [4, this.embedAll(this.embeddedPages)];
             case 3:
-              _a2.sent();
+              _a3.sent();
               return [4, this.embedAll(this.embeddedFiles)];
             case 4:
-              _a2.sent();
+              _a3.sent();
               return [4, this.embedAll(this.javaScripts)];
             case 5:
-              _a2.sent();
+              _a3.sent();
               return [
                 2
                 /*return*/
@@ -61654,11 +61654,11 @@ var PDFDocument = (
         options = {};
       }
       return __awaiter(this, void 0, void 0, function() {
-        var _a2, useObjectStreams, _b2, addDefaultPage, _c, objectsPerTick, _d, updateFieldAppearances, form, Writer;
+        var _a3, useObjectStreams, _b3, addDefaultPage, _c, objectsPerTick, _d, updateFieldAppearances, form, Writer;
         return __generator(this, function(_e2) {
           switch (_e2.label) {
             case 0:
-              _a2 = options.useObjectStreams, useObjectStreams = _a2 === void 0 ? true : _a2, _b2 = options.addDefaultPage, addDefaultPage = _b2 === void 0 ? true : _b2, _c = options.objectsPerTick, objectsPerTick = _c === void 0 ? 50 : _c, _d = options.updateFieldAppearances, updateFieldAppearances = _d === void 0 ? true : _d;
+              _a3 = options.useObjectStreams, useObjectStreams = _a3 === void 0 ? true : _a3, _b3 = options.addDefaultPage, addDefaultPage = _b3 === void 0 ? true : _b3, _c = options.objectsPerTick, objectsPerTick = _c === void 0 ? 50 : _c, _d = options.updateFieldAppearances, updateFieldAppearances = _d === void 0 ? true : _d;
               assertIs(useObjectStreams, "useObjectStreams", ["boolean"]);
               assertIs(addDefaultPage, "addDefaultPage", ["boolean"]);
               assertIs(objectsPerTick, "objectsPerTick", ["number"]);
@@ -61684,15 +61684,15 @@ var PDFDocument = (
         options = {};
       }
       return __awaiter(this, void 0, void 0, function() {
-        var _a2, dataUri, otherOptions, bytes, base64;
-        return __generator(this, function(_b2) {
-          switch (_b2.label) {
+        var _a3, dataUri, otherOptions, bytes, base64;
+        return __generator(this, function(_b3) {
+          switch (_b3.label) {
             case 0:
-              _a2 = options.dataUri, dataUri = _a2 === void 0 ? false : _a2, otherOptions = __rest(options, ["dataUri"]);
+              _a3 = options.dataUri, dataUri = _a3 === void 0 ? false : _a3, otherOptions = __rest(options, ["dataUri"]);
               assertIs(dataUri, "dataUri", ["boolean"]);
               return [4, this.save(otherOptions)];
             case 1:
-              bytes = _b2.sent();
+              bytes = _b3.sent();
               base64 = encodeToBase64(bytes);
               return [2, dataUri ? "data:application/pdf;base64," + base64 : base64];
           }
@@ -61713,18 +61713,18 @@ var PDFDocument = (
     PDFDocument2.prototype.embedAll = function(embeddables) {
       return __awaiter(this, void 0, void 0, function() {
         var idx, len2;
-        return __generator(this, function(_a2) {
-          switch (_a2.label) {
+        return __generator(this, function(_a3) {
+          switch (_a3.label) {
             case 0:
               idx = 0, len2 = embeddables.length;
-              _a2.label = 1;
+              _a3.label = 1;
             case 1:
               if (!(idx < len2))
                 return [3, 4];
               return [4, embeddables[idx].embed()];
             case 2:
-              _a2.sent();
-              _a2.label = 3;
+              _a3.sent();
+              _a3.label = 3;
             case 3:
               idx++;
               return [3, 1];
@@ -61896,7 +61896,7 @@ var PDFPage = (
       this.node.set(PDFName_default.ArtBox, artBox);
     };
     PDFPage2.prototype.getSize = function() {
-      var _a2 = this.getMediaBox(), width = _a2.width, height = _a2.height;
+      var _a3 = this.getMediaBox(), width = _a3.width, height = _a3.height;
       return { width, height };
     };
     PDFPage2.prototype.getWidth = function() {
@@ -61910,24 +61910,24 @@ var PDFPage = (
       return mediaBox.asRectangle();
     };
     PDFPage2.prototype.getCropBox = function() {
-      var _a2;
+      var _a3;
       var cropBox = this.node.CropBox();
-      return (_a2 = cropBox === null || cropBox === void 0 ? void 0 : cropBox.asRectangle()) !== null && _a2 !== void 0 ? _a2 : this.getMediaBox();
+      return (_a3 = cropBox === null || cropBox === void 0 ? void 0 : cropBox.asRectangle()) !== null && _a3 !== void 0 ? _a3 : this.getMediaBox();
     };
     PDFPage2.prototype.getBleedBox = function() {
-      var _a2;
+      var _a3;
       var bleedBox = this.node.BleedBox();
-      return (_a2 = bleedBox === null || bleedBox === void 0 ? void 0 : bleedBox.asRectangle()) !== null && _a2 !== void 0 ? _a2 : this.getCropBox();
+      return (_a3 = bleedBox === null || bleedBox === void 0 ? void 0 : bleedBox.asRectangle()) !== null && _a3 !== void 0 ? _a3 : this.getCropBox();
     };
     PDFPage2.prototype.getTrimBox = function() {
-      var _a2;
+      var _a3;
       var trimBox = this.node.TrimBox();
-      return (_a2 = trimBox === null || trimBox === void 0 ? void 0 : trimBox.asRectangle()) !== null && _a2 !== void 0 ? _a2 : this.getCropBox();
+      return (_a3 = trimBox === null || trimBox === void 0 ? void 0 : trimBox.asRectangle()) !== null && _a3 !== void 0 ? _a3 : this.getCropBox();
     };
     PDFPage2.prototype.getArtBox = function() {
-      var _a2;
+      var _a3;
       var artBox = this.node.ArtBox();
-      return (_a2 = artBox === null || artBox === void 0 ? void 0 : artBox.asRectangle()) !== null && _a2 !== void 0 ? _a2 : this.getCropBox();
+      return (_a3 = artBox === null || artBox === void 0 ? void 0 : artBox.asRectangle()) !== null && _a3 !== void 0 ? _a3 : this.getCropBox();
     };
     PDFPage2.prototype.translateContent = function(x2, y2) {
       assertIs(x2, "x", ["number"]);
@@ -62033,7 +62033,7 @@ var PDFPage = (
       contentStream.push.apply(contentStream, operator);
     };
     PDFPage2.prototype.drawText = function(text, options) {
-      var _a2, _b2, _c, _d, _e2, _f, _g;
+      var _a3, _b3, _c, _d, _e2, _f, _g;
       if (options === void 0) {
         options = {};
       }
@@ -62068,10 +62068,10 @@ var PDFPage = (
       });
       var contentStream = this.getContentStream();
       contentStream.push.apply(contentStream, drawLinesOfText(encodedLines, {
-        color: (_a2 = options.color) !== null && _a2 !== void 0 ? _a2 : this.fontColor,
+        color: (_a3 = options.color) !== null && _a3 !== void 0 ? _a3 : this.fontColor,
         font: newFontKey,
         size: fontSize,
-        rotate: (_b2 = options.rotate) !== null && _b2 !== void 0 ? _b2 : degrees(0),
+        rotate: (_b3 = options.rotate) !== null && _b3 !== void 0 ? _b3 : degrees(0),
         xSkew: (_c = options.xSkew) !== null && _c !== void 0 ? _c : degrees(0),
         ySkew: (_d = options.ySkew) !== null && _d !== void 0 ? _d : degrees(0),
         x: (_e2 = options.x) !== null && _e2 !== void 0 ? _e2 : this.x,
@@ -62087,7 +62087,7 @@ var PDFPage = (
       }
     };
     PDFPage2.prototype.drawImage = function(image, options) {
-      var _a2, _b2, _c, _d, _e2, _f, _g;
+      var _a3, _b3, _c, _d, _e2, _f, _g;
       if (options === void 0) {
         options = {};
       }
@@ -62108,8 +62108,8 @@ var PDFPage = (
       });
       var contentStream = this.getContentStream();
       contentStream.push.apply(contentStream, drawImage(xObjectKey, {
-        x: (_a2 = options.x) !== null && _a2 !== void 0 ? _a2 : this.x,
-        y: (_b2 = options.y) !== null && _b2 !== void 0 ? _b2 : this.y,
+        x: (_a3 = options.x) !== null && _a3 !== void 0 ? _a3 : this.x,
+        y: (_b3 = options.y) !== null && _b3 !== void 0 ? _b3 : this.y,
         width: (_c = options.width) !== null && _c !== void 0 ? _c : image.size().width,
         height: (_d = options.height) !== null && _d !== void 0 ? _d : image.size().height,
         rotate: (_e2 = options.rotate) !== null && _e2 !== void 0 ? _e2 : degrees(0),
@@ -62119,7 +62119,7 @@ var PDFPage = (
       }));
     };
     PDFPage2.prototype.drawPage = function(embeddedPage, options) {
-      var _a2, _b2, _c, _d, _e2;
+      var _a3, _b3, _c, _d, _e2;
       if (options === void 0) {
         options = {};
       }
@@ -62146,8 +62146,8 @@ var PDFPage = (
       var yScale = options.height !== void 0 ? options.height / embeddedPage.height : options.yScale !== void 0 ? options.yScale : 1;
       var contentStream = this.getContentStream();
       contentStream.push.apply(contentStream, drawPage(xObjectKey, {
-        x: (_a2 = options.x) !== null && _a2 !== void 0 ? _a2 : this.x,
-        y: (_b2 = options.y) !== null && _b2 !== void 0 ? _b2 : this.y,
+        x: (_a3 = options.x) !== null && _a3 !== void 0 ? _a3 : this.x,
+        y: (_b3 = options.y) !== null && _b3 !== void 0 ? _b3 : this.y,
         xScale,
         yScale,
         rotate: (_c = options.rotate) !== null && _c !== void 0 ? _c : degrees(0),
@@ -62157,7 +62157,7 @@ var PDFPage = (
       }));
     };
     PDFPage2.prototype.drawSvgPath = function(path, options) {
-      var _a2, _b2, _c, _d, _e2, _f, _g, _h, _j;
+      var _a3, _b3, _c, _d, _e2, _f, _g, _h, _j;
       if (options === void 0) {
         options = {};
       }
@@ -62191,8 +62191,8 @@ var PDFPage = (
       }
       var contentStream = this.getContentStream();
       contentStream.push.apply(contentStream, drawSvgPath(path, {
-        x: (_a2 = options.x) !== null && _a2 !== void 0 ? _a2 : this.x,
-        y: (_b2 = options.y) !== null && _b2 !== void 0 ? _b2 : this.y,
+        x: (_a3 = options.x) !== null && _a3 !== void 0 ? _a3 : this.x,
+        y: (_b3 = options.y) !== null && _b3 !== void 0 ? _b3 : this.y,
         scale: options.scale,
         rotate: (_c = options.rotate) !== null && _c !== void 0 ? _c : degrees(0),
         color: (_d = options.color) !== null && _d !== void 0 ? _d : void 0,
@@ -62205,7 +62205,7 @@ var PDFPage = (
       }));
     };
     PDFPage2.prototype.drawLine = function(options) {
-      var _a2, _b2, _c, _d, _e2;
+      var _a3, _b3, _c, _d, _e2;
       assertIs(options.start, "options.start", [
         [Object, "{ x: number, y: number }"]
       ]);
@@ -62234,8 +62234,8 @@ var PDFPage = (
       contentStream.push.apply(contentStream, drawLine({
         start: options.start,
         end: options.end,
-        thickness: (_a2 = options.thickness) !== null && _a2 !== void 0 ? _a2 : 1,
-        color: (_b2 = options.color) !== null && _b2 !== void 0 ? _b2 : void 0,
+        thickness: (_a3 = options.thickness) !== null && _a3 !== void 0 ? _a3 : 1,
+        color: (_b3 = options.color) !== null && _b3 !== void 0 ? _b3 : void 0,
         dashArray: (_c = options.dashArray) !== null && _c !== void 0 ? _c : void 0,
         dashPhase: (_d = options.dashPhase) !== null && _d !== void 0 ? _d : void 0,
         lineCap: (_e2 = options.lineCap) !== null && _e2 !== void 0 ? _e2 : void 0,
@@ -62243,7 +62243,7 @@ var PDFPage = (
       }));
     };
     PDFPage2.prototype.drawRectangle = function(options) {
-      var _a2, _b2, _c, _d, _e2, _f, _g, _h, _j, _k, _l, _m, _o;
+      var _a3, _b3, _c, _d, _e2, _f, _g, _h, _j, _k, _l, _m, _o;
       if (options === void 0) {
         options = {};
       }
@@ -62279,8 +62279,8 @@ var PDFPage = (
       }
       var contentStream = this.getContentStream();
       contentStream.push.apply(contentStream, drawRectangle({
-        x: (_a2 = options.x) !== null && _a2 !== void 0 ? _a2 : this.x,
-        y: (_b2 = options.y) !== null && _b2 !== void 0 ? _b2 : this.y,
+        x: (_a3 = options.x) !== null && _a3 !== void 0 ? _a3 : this.x,
+        y: (_b3 = options.y) !== null && _b3 !== void 0 ? _b3 : this.y,
         width: (_c = options.width) !== null && _c !== void 0 ? _c : 150,
         height: (_d = options.height) !== null && _d !== void 0 ? _d : 100,
         rotate: (_e2 = options.rotate) !== null && _e2 !== void 0 ? _e2 : degrees(0),
@@ -62304,7 +62304,7 @@ var PDFPage = (
       this.drawRectangle(__assign(__assign({}, options), { width: size, height: size }));
     };
     PDFPage2.prototype.drawEllipse = function(options) {
-      var _a2, _b2, _c, _d, _e2, _f, _g, _h, _j, _k, _l;
+      var _a3, _b3, _c, _d, _e2, _f, _g, _h, _j, _k, _l;
       if (options === void 0) {
         options = {};
       }
@@ -62338,8 +62338,8 @@ var PDFPage = (
       }
       var contentStream = this.getContentStream();
       contentStream.push.apply(contentStream, drawEllipse({
-        x: (_a2 = options.x) !== null && _a2 !== void 0 ? _a2 : this.x,
-        y: (_b2 = options.y) !== null && _b2 !== void 0 ? _b2 : this.y,
+        x: (_a3 = options.x) !== null && _a3 !== void 0 ? _a3 : this.x,
+        y: (_b3 = options.y) !== null && _b3 !== void 0 ? _b3 : this.y,
         xScale: (_c = options.xScale) !== null && _c !== void 0 ? _c : 100,
         yScale: (_d = options.yScale) !== null && _d !== void 0 ? _d : 100,
         rotate: (_e2 = options.rotate) !== null && _e2 !== void 0 ? _e2 : void 0,
@@ -62356,7 +62356,7 @@ var PDFPage = (
       if (options === void 0) {
         options = {};
       }
-      var _a2 = options.size, size = _a2 === void 0 ? 100 : _a2;
+      var _a3 = options.size, size = _a3 === void 0 ? 100 : _a3;
       assertOrUndefined(size, "size", ["number"]);
       this.drawEllipse(__assign(__assign({}, options), { xScale: size, yScale: size }));
     };
@@ -62479,12 +62479,12 @@ var PDFButton = (
       this.markAsDirty();
     };
     PDFButton2.prototype.addToPage = function(text, page, options) {
-      var _a2, _b2, _c, _d, _e2, _f, _g, _h, _j, _k, _l;
+      var _a3, _b3, _c, _d, _e2, _f, _g, _h, _j, _k, _l;
       assertOrUndefined(text, "text", ["string"]);
       assertOrUndefined(page, "page", [[PDFPage_default, "PDFPage"]]);
       assertFieldAppearanceOptions(options);
       var widget = this.createWidget({
-        x: ((_a2 = options === null || options === void 0 ? void 0 : options.x) !== null && _a2 !== void 0 ? _a2 : 0) - ((_b2 = options === null || options === void 0 ? void 0 : options.borderWidth) !== null && _b2 !== void 0 ? _b2 : 0) / 2,
+        x: ((_a3 = options === null || options === void 0 ? void 0 : options.x) !== null && _a3 !== void 0 ? _a3 : 0) - ((_b3 = options === null || options === void 0 ? void 0 : options.borderWidth) !== null && _b3 !== void 0 ? _b3 : 0) / 2,
         y: ((_c = options === null || options === void 0 ? void 0 : options.y) !== null && _c !== void 0 ? _c : 0) - ((_d = options === null || options === void 0 ? void 0 : options.borderWidth) !== null && _d !== void 0 ? _d : 0) / 2,
         width: (_e2 = options === null || options === void 0 ? void 0 : options.width) !== null && _e2 !== void 0 ? _e2 : 100,
         height: (_f = options === null || options === void 0 ? void 0 : options.height) !== null && _f !== void 0 ? _f : 50,
@@ -62504,13 +62504,13 @@ var PDFButton = (
       page.node.addAnnot(widgetRef);
     };
     PDFButton2.prototype.needsAppearancesUpdate = function() {
-      var _a2;
+      var _a3;
       if (this.isDirty())
         return true;
       var widgets = this.acroField.getWidgets();
       for (var idx = 0, len2 = widgets.length; idx < len2; idx++) {
         var widget = widgets[idx];
-        var hasAppearances = ((_a2 = widget.getAppearances()) === null || _a2 === void 0 ? void 0 : _a2.normal) instanceof PDFStream_default;
+        var hasAppearances = ((_a3 = widget.getAppearances()) === null || _a3 === void 0 ? void 0 : _a3.normal) instanceof PDFStream_default;
         if (!hasAppearances)
           return true;
       }
@@ -62637,8 +62637,8 @@ function toByteArray(b64) {
   return arr;
 }
 __name(toByteArray, "toByteArray");
-function tripletToBase64(num) {
-  return lookup3[num >> 18 & 63] + lookup3[num >> 12 & 63] + lookup3[num >> 6 & 63] + lookup3[num & 63];
+function tripletToBase64(num2) {
+  return lookup3[num2 >> 18 & 63] + lookup3[num2 >> 12 & 63] + lookup3[num2 >> 6 & 63] + lookup3[num2 & 63];
 }
 __name(tripletToBase64, "tripletToBase64");
 function encodeChunk(uint8, start, end) {
@@ -64348,9 +64348,9 @@ EventEmitter2.prototype.emit = /* @__PURE__ */ __name(function emit2(type) {
     } else if (er instanceof Error) {
       throw er;
     } else {
-      var err2 = new Error('Uncaught, unspecified "error" event. (' + er + ")");
-      err2.context = er;
-      throw err2;
+      var err3 = new Error('Uncaught, unspecified "error" event. (' + er + ")");
+      err3.context = er;
+      throw err3;
     }
     return false;
   }
@@ -66557,13 +66557,13 @@ function CorkedRequest(state) {
   var _this = this;
   this.next = null;
   this.entry = null;
-  this.finish = function(err2) {
+  this.finish = function(err3) {
     var entry = _this.entry;
     _this.entry = null;
     while (entry) {
       var cb = entry.callback;
       state.pendingcb--;
-      cb(err2);
+      cb(err3);
       entry = entry.next;
     }
     if (state.corkedRequestsFree) {
@@ -81573,9 +81573,9 @@ var CFFFont = /* @__PURE__ */ function() {
   }, "fdForGlyph");
   _proto.privateDictForGlyph = /* @__PURE__ */ __name(function privateDictForGlyph(gid) {
     if (this.topDict.FDSelect) {
-      var fd2 = this.fdForGlyph(gid);
-      if (this.topDict.FDArray[fd2]) {
-        return this.topDict.FDArray[fd2].Private;
+      var fd3 = this.fdForGlyph(gid);
+      if (this.topDict.FDArray[fd3]) {
+        return this.topDict.FDArray[fd3].Private;
       }
       return null;
     }
@@ -83738,12 +83738,12 @@ function tinf_build_fixed_trees(lt, dt) {
 }
 __name(tinf_build_fixed_trees, "tinf_build_fixed_trees");
 var offs = new Uint16Array(16);
-function tinf_build_tree(t, lengths2, off4, num) {
+function tinf_build_tree(t, lengths2, off4, num2) {
   var i, sum3;
   for (i = 0; i < 16; ++i) {
     t.table[i] = 0;
   }
-  for (i = 0; i < num; ++i) {
+  for (i = 0; i < num2; ++i) {
     t.table[lengths2[off4 + i]]++;
   }
   t.table[0] = 0;
@@ -83751,7 +83751,7 @@ function tinf_build_tree(t, lengths2, off4, num) {
     offs[i] = sum3;
     sum3 += t.table[i];
   }
-  for (i = 0; i < num; ++i) {
+  for (i = 0; i < num2; ++i) {
     if (lengths2[off4 + i])
       t.trans[offs[lengths2[off4 + i]]++] = i;
   }
@@ -83767,16 +83767,16 @@ function tinf_getbit(d) {
   return bit;
 }
 __name(tinf_getbit, "tinf_getbit");
-function tinf_read_bits(d, num, base) {
-  if (!num)
+function tinf_read_bits(d, num2, base) {
+  if (!num2)
     return base;
   while (d.bitcount < 24) {
     d.tag |= d.source[d.sourceIndex++] << d.bitcount;
     d.bitcount += 8;
   }
-  var val = d.tag & 65535 >>> 16 - num;
-  d.tag >>>= num;
-  d.bitcount -= num;
+  var val = d.tag & 65535 >>> 16 - num2;
+  d.tag >>>= num2;
+  d.bitcount -= num2;
   return val + base;
 }
 __name(tinf_read_bits, "tinf_read_bits");
@@ -83801,7 +83801,7 @@ function tinf_decode_symbol(d, t) {
 __name(tinf_decode_symbol, "tinf_decode_symbol");
 function tinf_decode_trees(d, lt, dt) {
   var hlit, hdist, hclen;
-  var i, num, length;
+  var i, num2, length;
   hlit = tinf_read_bits(d, 5, 257);
   hdist = tinf_read_bits(d, 5, 1);
   hclen = tinf_read_bits(d, 4, 4);
@@ -83809,31 +83809,31 @@ function tinf_decode_trees(d, lt, dt) {
     lengths[i] = 0;
   }
   for (i = 0; i < hclen; ++i) {
-    var clen2 = tinf_read_bits(d, 3, 0);
-    lengths[clcidx[i]] = clen2;
+    var clen3 = tinf_read_bits(d, 3, 0);
+    lengths[clcidx[i]] = clen3;
   }
   tinf_build_tree(code_tree, lengths, 0, 19);
-  for (num = 0; num < hlit + hdist; ) {
+  for (num2 = 0; num2 < hlit + hdist; ) {
     var sym = tinf_decode_symbol(d, code_tree);
     switch (sym) {
       case 16:
-        var prev = lengths[num - 1];
+        var prev = lengths[num2 - 1];
         for (length = tinf_read_bits(d, 2, 3); length; --length) {
-          lengths[num++] = prev;
+          lengths[num2++] = prev;
         }
         break;
       case 17:
         for (length = tinf_read_bits(d, 3, 3); length; --length) {
-          lengths[num++] = 0;
+          lengths[num2++] = 0;
         }
         break;
       case 18:
         for (length = tinf_read_bits(d, 7, 11); length; --length) {
-          lengths[num++] = 0;
+          lengths[num2++] = 0;
         }
         break;
       default:
-        lengths[num++] = sym;
+        lengths[num2++] = sym;
         break;
     }
   }
@@ -84080,26 +84080,26 @@ var getEastAsianWidth = /* @__PURE__ */ __name(function getEastAsianWidth2(codeP
 }, "getEastAsianWidth");
 var getNumericValue = /* @__PURE__ */ __name(function getNumericValue2(codePoint) {
   var val = trie.get(codePoint);
-  var num = val & NUMBER_MASK;
-  if (num === 0) {
+  var num2 = val & NUMBER_MASK;
+  if (num2 === 0) {
     return null;
-  } else if (num <= 50) {
-    return num - 1;
-  } else if (num < 480) {
-    var numerator = (num >> 4) - 12;
-    var denominator = (num & 15) + 1;
+  } else if (num2 <= 50) {
+    return num2 - 1;
+  } else if (num2 < 480) {
+    var numerator = (num2 >> 4) - 12;
+    var denominator = (num2 & 15) + 1;
     return numerator / denominator;
-  } else if (num < 768) {
-    val = (num >> 5) - 14;
-    var exp2 = (num & 31) + 2;
+  } else if (num2 < 768) {
+    val = (num2 >> 5) - 14;
+    var exp2 = (num2 & 31) + 2;
     while (exp2 > 0) {
       val *= 10;
       exp2--;
     }
     return val;
   } else {
-    val = (num >> 2) - 191;
-    var _exp = (num & 3) + 1;
+    val = (num2 >> 2) - 191;
+    var _exp = (num2 & 3) + 1;
     while (_exp > 0) {
       val *= 60;
       _exp--;
@@ -85602,8 +85602,8 @@ var AATStateMachine = /* @__PURE__ */ function() {
           }
         }
       }
-      var row = this.stateTable.stateArray.getItem(currentState);
-      var entryIndex = row[classCode];
+      var row2 = this.stateTable.stateArray.getItem(currentState);
+      var entryIndex = row2[classCode];
       var entry = this.stateTable.entryTable.getItem(entryIndex);
       if (classCode !== END_OF_TEXT_CLASS && classCode !== DELETED_GLYPH_CLASS) {
         processEntry(glyph2, entry, index);
@@ -85628,9 +85628,9 @@ var AATStateMachine = /* @__PURE__ */ function() {
     }
     visited.add(state);
     var _this$stateTable = this.stateTable, nClasses = _this$stateTable.nClasses, stateArray = _this$stateTable.stateArray, entryTable = _this$stateTable.entryTable;
-    var row = stateArray.getItem(state);
+    var row2 = stateArray.getItem(state);
     for (var classCode = 4; classCode < nClasses; classCode++) {
-      var entryIndex = row[classCode];
+      var entryIndex = row2[classCode];
       var entry = entryTable.getItem(entryIndex);
       for (var _iterator = _createForOfIteratorHelperLoose$9(this.lookupTable.glyphsForValue(classCode)), _step; !(_step = _iterator()).done; ) {
         var glyph2 = _step.value;
@@ -90898,7 +90898,7 @@ var GlyphVariationProcessor = /* @__PURE__ */ function() {
       }
       if (tupleIndex & INTERMEDIATE_TUPLE) {
         var startCoords = [];
-        for (var _a2 = 0; _a2 < gvar2.axisCount; _a2++) {
+        for (var _a3 = 0; _a3 < gvar2.axisCount; _a3++) {
           startCoords.push(stream2.readInt16BE() / 16384);
         }
         var endCoords = [];
@@ -90965,9 +90965,9 @@ var GlyphVariationProcessor = /* @__PURE__ */ function() {
     var i = 0;
     var point = 0;
     while (i < count3) {
-      var run = stream2.readUInt8();
-      var runCount = (run & POINT_RUN_COUNT_MASK) + 1;
-      var fn = run & POINTS_ARE_WORDS ? stream2.readUInt16 : stream2.readUInt8;
+      var run2 = stream2.readUInt8();
+      var runCount = (run2 & POINT_RUN_COUNT_MASK) + 1;
+      var fn = run2 & POINTS_ARE_WORDS ? stream2.readUInt16 : stream2.readUInt8;
       for (var j = 0; j < runCount && i < count3; j++) {
         point += fn.call(stream2);
         points[i++] = point;
@@ -90980,12 +90980,12 @@ var GlyphVariationProcessor = /* @__PURE__ */ function() {
     var i = 0;
     var deltas2 = new Int16Array(count3);
     while (i < count3) {
-      var run = stream2.readUInt8();
-      var runCount = (run & DELTA_RUN_COUNT_MASK) + 1;
-      if (run & DELTAS_ARE_ZERO) {
+      var run2 = stream2.readUInt8();
+      var runCount = (run2 & DELTA_RUN_COUNT_MASK) + 1;
+      if (run2 & DELTAS_ARE_ZERO) {
         i += runCount;
       } else {
-        var fn = run & DELTAS_ARE_WORDS ? stream2.readInt16BE : stream2.readInt8;
+        var fn = run2 & DELTAS_ARE_WORDS ? stream2.readInt16BE : stream2.readInt8;
         for (var j = 0; j < runCount && i < count3; j++) {
           deltas2[i++] = fn.call(stream2);
         }
@@ -91682,15 +91682,15 @@ var CFFSubset = /* @__PURE__ */ function(_Subset) {
     var used_subrs = [];
     for (var _iterator2 = _createForOfIteratorHelperLoose$p(this.glyphs), _step2; !(_step2 = _iterator2()).done; ) {
       var gid = _step2.value;
-      var fd2 = this.cff.fdForGlyph(gid);
-      if (fd2 == null) {
+      var fd3 = this.cff.fdForGlyph(gid);
+      if (fd3 == null) {
         continue;
       }
-      if (!used_fds[fd2]) {
-        topDict.FDArray.push(Object.assign({}, this.cff.topDict.FDArray[fd2]));
+      if (!used_fds[fd3]) {
+        topDict.FDArray.push(Object.assign({}, this.cff.topDict.FDArray[fd3]));
         used_subrs.push({});
       }
-      used_fds[fd2] = true;
+      used_fds[fd3] = true;
       topDict.FDSelect.fds.push(topDict.FDArray.length - 1);
       var glyph2 = this.font.getGlyph(gid);
       var path = glyph2.path;
@@ -92427,12 +92427,12 @@ function tinf_build_fixed_trees$1(lt, dt) {
 }
 __name(tinf_build_fixed_trees$1, "tinf_build_fixed_trees$1");
 var offs$1 = new Uint16Array(16);
-function tinf_build_tree$1(t, lengths2, off4, num) {
+function tinf_build_tree$1(t, lengths2, off4, num2) {
   var i, sum3;
   for (i = 0; i < 16; ++i) {
     t.table[i] = 0;
   }
-  for (i = 0; i < num; ++i) {
+  for (i = 0; i < num2; ++i) {
     t.table[lengths2[off4 + i]]++;
   }
   t.table[0] = 0;
@@ -92440,7 +92440,7 @@ function tinf_build_tree$1(t, lengths2, off4, num) {
     offs$1[i] = sum3;
     sum3 += t.table[i];
   }
-  for (i = 0; i < num; ++i) {
+  for (i = 0; i < num2; ++i) {
     if (lengths2[off4 + i])
       t.trans[offs$1[lengths2[off4 + i]]++] = i;
   }
@@ -92456,16 +92456,16 @@ function tinf_getbit$1(d) {
   return bit;
 }
 __name(tinf_getbit$1, "tinf_getbit$1");
-function tinf_read_bits$1(d, num, base) {
-  if (!num)
+function tinf_read_bits$1(d, num2, base) {
+  if (!num2)
     return base;
   while (d.bitcount < 24) {
     d.tag |= d.source[d.sourceIndex++] << d.bitcount;
     d.bitcount += 8;
   }
-  var val = d.tag & 65535 >>> 16 - num;
-  d.tag >>>= num;
-  d.bitcount -= num;
+  var val = d.tag & 65535 >>> 16 - num2;
+  d.tag >>>= num2;
+  d.bitcount -= num2;
   return val + base;
 }
 __name(tinf_read_bits$1, "tinf_read_bits$1");
@@ -92490,7 +92490,7 @@ function tinf_decode_symbol$1(d, t) {
 __name(tinf_decode_symbol$1, "tinf_decode_symbol$1");
 function tinf_decode_trees$1(d, lt, dt) {
   var hlit, hdist, hclen;
-  var i, num, length;
+  var i, num2, length;
   hlit = tinf_read_bits$1(d, 5, 257);
   hdist = tinf_read_bits$1(d, 5, 1);
   hclen = tinf_read_bits$1(d, 4, 4);
@@ -92498,31 +92498,31 @@ function tinf_decode_trees$1(d, lt, dt) {
     lengths$1[i] = 0;
   }
   for (i = 0; i < hclen; ++i) {
-    var clen2 = tinf_read_bits$1(d, 3, 0);
-    lengths$1[clcidx$1[i]] = clen2;
+    var clen3 = tinf_read_bits$1(d, 3, 0);
+    lengths$1[clcidx$1[i]] = clen3;
   }
   tinf_build_tree$1(code_tree$1, lengths$1, 0, 19);
-  for (num = 0; num < hlit + hdist; ) {
+  for (num2 = 0; num2 < hlit + hdist; ) {
     var sym = tinf_decode_symbol$1(d, code_tree$1);
     switch (sym) {
       case 16:
-        var prev = lengths$1[num - 1];
+        var prev = lengths$1[num2 - 1];
         for (length = tinf_read_bits$1(d, 2, 3); length; --length) {
-          lengths$1[num++] = prev;
+          lengths$1[num2++] = prev;
         }
         break;
       case 17:
         for (length = tinf_read_bits$1(d, 3, 3); length; --length) {
-          lengths$1[num++] = 0;
+          lengths$1[num2++] = 0;
         }
         break;
       case 18:
         for (length = tinf_read_bits$1(d, 7, 11); length; --length) {
-          lengths$1[num++] = 0;
+          lengths$1[num2++] = 0;
         }
         break;
       default:
-        lengths$1[num++] = sym;
+        lengths$1[num2++] = sym;
         break;
     }
   }
@@ -92819,8 +92819,8 @@ function toByteArray$1(b64) {
   return arr;
 }
 __name(toByteArray$1, "toByteArray$1");
-function tripletToBase64$1(num) {
-  return lookup$1[num >> 18 & 63] + lookup$1[num >> 12 & 63] + lookup$1[num >> 6 & 63] + lookup$1[num & 63];
+function tripletToBase64$1(num2) {
+  return lookup$1[num2 >> 18 & 63] + lookup$1[num2 >> 12 & 63] + lookup$1[num2 >> 6 & 63] + lookup$1[num2 & 63];
 }
 __name(tripletToBase64$1, "tripletToBase64$1");
 function encodeChunk$1(uint8, start, end) {
@@ -96390,7 +96390,7 @@ function toVisualOrder(text) {
     runs[i].rtl = rtl;
   }
   const reversed = [...runs].reverse();
-  return reversed.map((run) => run.rtl ? Array.from(run.text).reverse().join("") : run.text).join("");
+  return reversed.map((run2) => run2.rtl ? Array.from(run2.text).reverse().join("") : run2.text).join("");
 }
 __name(toVisualOrder, "toVisualOrder");
 function shapeForPdf(text, direction2 = "rtl") {
@@ -96765,6 +96765,1087 @@ async function renderQuotePdf(spec, computed, brand, options = {}) {
   return pdf.save({ useObjectStreams: false });
 }
 __name(renderQuotePdf, "renderQuotePdf");
+
+// ../../packages/engine/src/render_pptx.ts
+init_strip_cf_connecting_ip_header();
+init_modules_watch_stub();
+init_virtual_unenv_global_polyfill_cloudflare_unenv_preset_node_process();
+init_virtual_unenv_global_polyfill_cloudflare_unenv_preset_node_console();
+init_performance2();
+
+// ../../node_modules/fflate/esm/browser.js
+init_strip_cf_connecting_ip_header();
+init_modules_watch_stub();
+init_virtual_unenv_global_polyfill_cloudflare_unenv_preset_node_process();
+init_virtual_unenv_global_polyfill_cloudflare_unenv_preset_node_console();
+init_performance2();
+var u82 = Uint8Array;
+var u162 = Uint16Array;
+var i322 = Int32Array;
+var fleb2 = new u82([
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  1,
+  1,
+  1,
+  2,
+  2,
+  2,
+  2,
+  3,
+  3,
+  3,
+  3,
+  4,
+  4,
+  4,
+  4,
+  5,
+  5,
+  5,
+  5,
+  0,
+  /* unused */
+  0,
+  0,
+  /* impossible */
+  0
+]);
+var fdeb2 = new u82([
+  0,
+  0,
+  0,
+  0,
+  1,
+  1,
+  2,
+  2,
+  3,
+  3,
+  4,
+  4,
+  5,
+  5,
+  6,
+  6,
+  7,
+  7,
+  8,
+  8,
+  9,
+  9,
+  10,
+  10,
+  11,
+  11,
+  12,
+  12,
+  13,
+  13,
+  /* unused */
+  0,
+  0
+]);
+var clim2 = new u82([16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]);
+var freb2 = /* @__PURE__ */ __name(function(eb, start) {
+  var b = new u162(31);
+  for (var i = 0; i < 31; ++i) {
+    b[i] = start += 1 << eb[i - 1];
+  }
+  var r = new i322(b[30]);
+  for (var i = 1; i < 30; ++i) {
+    for (var j = b[i]; j < b[i + 1]; ++j) {
+      r[j] = j - b[i] << 5 | i;
+    }
+  }
+  return { b, r };
+}, "freb");
+var _a2 = freb2(fleb2, 2);
+var fl2 = _a2.b;
+var revfl2 = _a2.r;
+fl2[28] = 258, revfl2[258] = 28;
+var _b2 = freb2(fdeb2, 0);
+var fd2 = _b2.b;
+var revfd2 = _b2.r;
+var rev2 = new u162(32768);
+for (i = 0; i < 32768; ++i) {
+  x2 = (i & 43690) >> 1 | (i & 21845) << 1;
+  x2 = (x2 & 52428) >> 2 | (x2 & 13107) << 2;
+  x2 = (x2 & 61680) >> 4 | (x2 & 3855) << 4;
+  rev2[i] = ((x2 & 65280) >> 8 | (x2 & 255) << 8) >> 1;
+}
+var x2;
+var i;
+var hMap2 = /* @__PURE__ */ __name(function(cd, mb, r) {
+  var s = cd.length;
+  var i = 0;
+  var l = new u162(mb);
+  for (; i < s; ++i) {
+    if (cd[i])
+      ++l[cd[i] - 1];
+  }
+  var le = new u162(mb);
+  for (i = 1; i < mb; ++i) {
+    le[i] = le[i - 1] + l[i - 1] << 1;
+  }
+  var co2;
+  if (r) {
+    co2 = new u162(1 << mb);
+    var rvb = 15 - mb;
+    for (i = 0; i < s; ++i) {
+      if (cd[i]) {
+        var sv = i << 4 | cd[i];
+        var r_1 = mb - cd[i];
+        var v2 = le[cd[i] - 1]++ << r_1;
+        for (var m2 = v2 | (1 << r_1) - 1; v2 <= m2; ++v2) {
+          co2[rev2[v2] >> rvb] = sv;
+        }
+      }
+    }
+  } else {
+    co2 = new u162(s);
+    for (i = 0; i < s; ++i) {
+      if (cd[i]) {
+        co2[i] = rev2[le[cd[i] - 1]++] >> 15 - cd[i];
+      }
+    }
+  }
+  return co2;
+}, "hMap");
+var flt2 = new u82(288);
+for (i = 0; i < 144; ++i)
+  flt2[i] = 8;
+var i;
+for (i = 144; i < 256; ++i)
+  flt2[i] = 9;
+var i;
+for (i = 256; i < 280; ++i)
+  flt2[i] = 7;
+var i;
+for (i = 280; i < 288; ++i)
+  flt2[i] = 8;
+var i;
+var fdt2 = new u82(32);
+for (i = 0; i < 32; ++i)
+  fdt2[i] = 5;
+var i;
+var flm2 = /* @__PURE__ */ hMap2(flt2, 9, 0);
+var fdm2 = /* @__PURE__ */ hMap2(fdt2, 5, 0);
+var shft2 = /* @__PURE__ */ __name(function(p2) {
+  return (p2 + 7) / 8 | 0;
+}, "shft");
+var slc2 = /* @__PURE__ */ __name(function(v2, s, e) {
+  if (s == null || s < 0)
+    s = 0;
+  if (e == null || e > v2.length)
+    e = v2.length;
+  return new u82(v2.subarray(s, e));
+}, "slc");
+var ec2 = [
+  "unexpected EOF",
+  "invalid block type",
+  "invalid length/literal",
+  "invalid distance",
+  "stream finished",
+  "no stream handler",
+  ,
+  // determined by compression function
+  "no callback",
+  "invalid UTF-8 data",
+  "extra field too long",
+  "date not in range 1980-2099",
+  "filename too long",
+  "stream finishing",
+  "invalid zip data"
+  // determined by unknown compression method
+];
+var err2 = /* @__PURE__ */ __name(function(ind, msg, nt) {
+  var e = new Error(msg || ec2[ind]);
+  e.code = ind;
+  if (Error.captureStackTrace)
+    Error.captureStackTrace(e, err2);
+  if (!nt)
+    throw e;
+  return e;
+}, "err");
+var wbits2 = /* @__PURE__ */ __name(function(d, p2, v2) {
+  v2 <<= p2 & 7;
+  var o = p2 / 8 | 0;
+  d[o] |= v2;
+  d[o + 1] |= v2 >> 8;
+}, "wbits");
+var wbits162 = /* @__PURE__ */ __name(function(d, p2, v2) {
+  v2 <<= p2 & 7;
+  var o = p2 / 8 | 0;
+  d[o] |= v2;
+  d[o + 1] |= v2 >> 8;
+  d[o + 2] |= v2 >> 16;
+}, "wbits16");
+var hTree2 = /* @__PURE__ */ __name(function(d, mb) {
+  var t = [];
+  for (var i = 0; i < d.length; ++i) {
+    if (d[i])
+      t.push({ s: i, f: d[i] });
+  }
+  var s = t.length;
+  var t2 = t.slice();
+  if (!s)
+    return { t: et2, l: 0 };
+  if (s == 1) {
+    var v2 = new u82(t[0].s + 1);
+    v2[t[0].s] = 1;
+    return { t: v2, l: 1 };
+  }
+  t.sort(function(a2, b) {
+    return a2.f - b.f;
+  });
+  t.push({ s: -1, f: 25001 });
+  var l = t[0], r = t[1], i0 = 0, i1 = 1, i2 = 2;
+  t[0] = { s: -1, f: l.f + r.f, l, r };
+  while (i1 != s - 1) {
+    l = t[t[i0].f < t[i2].f ? i0++ : i2++];
+    r = t[i0 != i1 && t[i0].f < t[i2].f ? i0++ : i2++];
+    t[i1++] = { s: -1, f: l.f + r.f, l, r };
+  }
+  var maxSym = t2[0].s;
+  for (var i = 1; i < s; ++i) {
+    if (t2[i].s > maxSym)
+      maxSym = t2[i].s;
+  }
+  var tr = new u162(maxSym + 1);
+  var mbt = ln3(t[i1 - 1], tr, 0);
+  if (mbt > mb) {
+    var i = 0, dt = 0;
+    var lft = mbt - mb, cst = 1 << lft;
+    t2.sort(function(a2, b) {
+      return tr[b.s] - tr[a2.s] || a2.f - b.f;
+    });
+    for (; i < s; ++i) {
+      var i2_1 = t2[i].s;
+      if (tr[i2_1] > mb) {
+        dt += cst - (1 << mbt - tr[i2_1]);
+        tr[i2_1] = mb;
+      } else
+        break;
+    }
+    dt >>= lft;
+    while (dt > 0) {
+      var i2_2 = t2[i].s;
+      if (tr[i2_2] < mb)
+        dt -= 1 << mb - tr[i2_2]++ - 1;
+      else
+        ++i;
+    }
+    for (; i >= 0 && dt; --i) {
+      var i2_3 = t2[i].s;
+      if (tr[i2_3] == mb) {
+        --tr[i2_3];
+        ++dt;
+      }
+    }
+    mbt = mb;
+  }
+  return { t: new u82(tr), l: mbt };
+}, "hTree");
+var ln3 = /* @__PURE__ */ __name(function(n, l, d) {
+  return n.s == -1 ? Math.max(ln3(n.l, l, d + 1), ln3(n.r, l, d + 1)) : l[n.s] = d;
+}, "ln");
+var lc2 = /* @__PURE__ */ __name(function(c2) {
+  var s = c2.length;
+  while (s && !c2[--s])
+    ;
+  var cl = new u162(++s);
+  var cli = 0, cln = c2[0], cls = 1;
+  var w2 = /* @__PURE__ */ __name(function(v2) {
+    cl[cli++] = v2;
+  }, "w");
+  for (var i = 1; i <= s; ++i) {
+    if (c2[i] == cln && i != s)
+      ++cls;
+    else {
+      if (!cln && cls > 2) {
+        for (; cls > 138; cls -= 138)
+          w2(32754);
+        if (cls > 2) {
+          w2(cls > 10 ? cls - 11 << 5 | 28690 : cls - 3 << 5 | 12305);
+          cls = 0;
+        }
+      } else if (cls > 3) {
+        w2(cln), --cls;
+        for (; cls > 6; cls -= 6)
+          w2(8304);
+        if (cls > 2)
+          w2(cls - 3 << 5 | 8208), cls = 0;
+      }
+      while (cls--)
+        w2(cln);
+      cls = 1;
+      cln = c2[i];
+    }
+  }
+  return { c: cl.subarray(0, cli), n: s };
+}, "lc");
+var clen2 = /* @__PURE__ */ __name(function(cf, cl) {
+  var l = 0;
+  for (var i = 0; i < cl.length; ++i)
+    l += cf[i] * cl[i];
+  return l;
+}, "clen");
+var wfblk2 = /* @__PURE__ */ __name(function(out, pos, dat) {
+  var s = dat.length;
+  var o = shft2(pos + 2);
+  out[o] = s & 255;
+  out[o + 1] = s >> 8;
+  out[o + 2] = out[o] ^ 255;
+  out[o + 3] = out[o + 1] ^ 255;
+  for (var i = 0; i < s; ++i)
+    out[o + i + 4] = dat[i];
+  return (o + 4 + s) * 8;
+}, "wfblk");
+var wblk2 = /* @__PURE__ */ __name(function(dat, out, final, syms, lf, df, eb, li2, bs2, bl, p2) {
+  wbits2(out, p2++, final);
+  ++lf[256];
+  var _a3 = hTree2(lf, 15), dlt = _a3.t, mlb = _a3.l;
+  var _b3 = hTree2(df, 15), ddt = _b3.t, mdb = _b3.l;
+  var _c = lc2(dlt), lclt = _c.c, nlc = _c.n;
+  var _d = lc2(ddt), lcdt = _d.c, ndc = _d.n;
+  var lcfreq = new u162(19);
+  for (var i = 0; i < lclt.length; ++i)
+    ++lcfreq[lclt[i] & 31];
+  for (var i = 0; i < lcdt.length; ++i)
+    ++lcfreq[lcdt[i] & 31];
+  var _e2 = hTree2(lcfreq, 7), lct = _e2.t, mlcb = _e2.l;
+  var nlcc = 19;
+  for (; nlcc > 4 && !lct[clim2[nlcc - 1]]; --nlcc)
+    ;
+  var flen = bl + 5 << 3;
+  var ftlen = clen2(lf, flt2) + clen2(df, fdt2) + eb;
+  var dtlen = clen2(lf, dlt) + clen2(df, ddt) + eb + 14 + 3 * nlcc + clen2(lcfreq, lct) + 2 * lcfreq[16] + 3 * lcfreq[17] + 7 * lcfreq[18];
+  if (bs2 >= 0 && flen <= ftlen && flen <= dtlen)
+    return wfblk2(out, p2, dat.subarray(bs2, bs2 + bl));
+  var lm, ll, dm, dl;
+  wbits2(out, p2, 1 + (dtlen < ftlen)), p2 += 2;
+  if (dtlen < ftlen) {
+    lm = hMap2(dlt, mlb, 0), ll = dlt, dm = hMap2(ddt, mdb, 0), dl = ddt;
+    var llm = hMap2(lct, mlcb, 0);
+    wbits2(out, p2, nlc - 257);
+    wbits2(out, p2 + 5, ndc - 1);
+    wbits2(out, p2 + 10, nlcc - 4);
+    p2 += 14;
+    for (var i = 0; i < nlcc; ++i)
+      wbits2(out, p2 + 3 * i, lct[clim2[i]]);
+    p2 += 3 * nlcc;
+    var lcts = [lclt, lcdt];
+    for (var it = 0; it < 2; ++it) {
+      var clct = lcts[it];
+      for (var i = 0; i < clct.length; ++i) {
+        var len2 = clct[i] & 31;
+        wbits2(out, p2, llm[len2]), p2 += lct[len2];
+        if (len2 > 15)
+          wbits2(out, p2, clct[i] >> 5 & 127), p2 += clct[i] >> 12;
+      }
+    }
+  } else {
+    lm = flm2, ll = flt2, dm = fdm2, dl = fdt2;
+  }
+  for (var i = 0; i < li2; ++i) {
+    var sym = syms[i];
+    if (sym > 255) {
+      var len2 = sym >> 18 & 31;
+      wbits162(out, p2, lm[len2 + 257]), p2 += ll[len2 + 257];
+      if (len2 > 7)
+        wbits2(out, p2, sym >> 23 & 31), p2 += fleb2[len2];
+      var dst = sym & 31;
+      wbits162(out, p2, dm[dst]), p2 += dl[dst];
+      if (dst > 3)
+        wbits162(out, p2, sym >> 5 & 8191), p2 += fdeb2[dst];
+    } else {
+      wbits162(out, p2, lm[sym]), p2 += ll[sym];
+    }
+  }
+  wbits162(out, p2, lm[256]);
+  return p2 + ll[256];
+}, "wblk");
+var deo2 = /* @__PURE__ */ new i322([65540, 131080, 131088, 131104, 262176, 1048704, 1048832, 2114560, 2117632]);
+var et2 = /* @__PURE__ */ new u82(0);
+var dflt2 = /* @__PURE__ */ __name(function(dat, lvl, plvl, pre, post2, st) {
+  var s = st.z || dat.length;
+  var o = new u82(pre + s + 5 * (1 + Math.ceil(s / 7e3)) + post2);
+  var w2 = o.subarray(pre, o.length - post2);
+  var lst = st.l;
+  var pos = (st.r || 0) & 7;
+  if (lvl) {
+    if (pos)
+      w2[0] = st.r >> 3;
+    var opt = deo2[lvl - 1];
+    var n = opt >> 13, c2 = opt & 8191;
+    var msk_1 = (1 << plvl) - 1;
+    var prev = st.p || new u162(32768), head2 = st.h || new u162(msk_1 + 1);
+    var bs1_1 = Math.ceil(plvl / 3), bs2_1 = 2 * bs1_1;
+    var hsh = /* @__PURE__ */ __name(function(i2) {
+      return (dat[i2] ^ dat[i2 + 1] << bs1_1 ^ dat[i2 + 2] << bs2_1) & msk_1;
+    }, "hsh");
+    var syms = new i322(25e3);
+    var lf = new u162(288), df = new u162(32);
+    var lc_1 = 0, eb = 0, i = st.i || 0, li2 = 0, wi2 = st.w || 0, bs2 = 0;
+    for (; i + 2 < s; ++i) {
+      var hv = hsh(i);
+      var imod = i & 32767, pimod = head2[hv];
+      prev[imod] = pimod;
+      head2[hv] = imod;
+      if (wi2 <= i) {
+        var rem = s - i;
+        if ((lc_1 > 7e3 || li2 > 24576) && (rem > 423 || !lst)) {
+          pos = wblk2(dat, w2, 0, syms, lf, df, eb, li2, bs2, i - bs2, pos);
+          li2 = lc_1 = eb = 0, bs2 = i;
+          for (var j = 0; j < 286; ++j)
+            lf[j] = 0;
+          for (var j = 0; j < 30; ++j)
+            df[j] = 0;
+        }
+        var l = 2, d = 0, ch_1 = c2, dif = imod - pimod & 32767;
+        if (rem > 2 && hv == hsh(i - dif)) {
+          var maxn = Math.min(n, rem) - 1;
+          var maxd = Math.min(32767, i);
+          var ml = Math.min(258, rem);
+          while (dif <= maxd && --ch_1 && imod != pimod) {
+            if (dat[i + l] == dat[i + l - dif]) {
+              var nl = 0;
+              for (; nl < ml && dat[i + nl] == dat[i + nl - dif]; ++nl)
+                ;
+              if (nl > l) {
+                l = nl, d = dif;
+                if (nl > maxn)
+                  break;
+                var mmd = Math.min(dif, nl - 2);
+                var md = 0;
+                for (var j = 0; j < mmd; ++j) {
+                  var ti = i - dif + j & 32767;
+                  var pti = prev[ti];
+                  var cd = ti - pti & 32767;
+                  if (cd > md)
+                    md = cd, pimod = ti;
+                }
+              }
+            }
+            imod = pimod, pimod = prev[imod];
+            dif += imod - pimod & 32767;
+          }
+        }
+        if (d) {
+          syms[li2++] = 268435456 | revfl2[l] << 18 | revfd2[d];
+          var lin = revfl2[l] & 31, din = revfd2[d] & 31;
+          eb += fleb2[lin] + fdeb2[din];
+          ++lf[257 + lin];
+          ++df[din];
+          wi2 = i + l;
+          ++lc_1;
+        } else {
+          syms[li2++] = dat[i];
+          ++lf[dat[i]];
+        }
+      }
+    }
+    for (i = Math.max(i, wi2); i < s; ++i) {
+      syms[li2++] = dat[i];
+      ++lf[dat[i]];
+    }
+    pos = wblk2(dat, w2, lst, syms, lf, df, eb, li2, bs2, i - bs2, pos);
+    if (!lst) {
+      st.r = pos & 7 | w2[pos / 8 | 0] << 3;
+      pos -= 7;
+      st.h = head2, st.p = prev, st.i = i, st.w = wi2;
+    }
+  } else {
+    for (var i = st.w || 0; i < s + lst; i += 65535) {
+      var e = i + 65535;
+      if (e >= s) {
+        w2[pos / 8 | 0] = lst;
+        e = s;
+      }
+      pos = wfblk2(w2, pos + 1, dat.subarray(i, e));
+    }
+    st.i = s;
+  }
+  return slc2(o, 0, pre + shft2(pos) + post2);
+}, "dflt");
+var crct2 = /* @__PURE__ */ function() {
+  var t = new Int32Array(256);
+  for (var i = 0; i < 256; ++i) {
+    var c2 = i, k = 9;
+    while (--k)
+      c2 = (c2 & 1 && -306674912) ^ c2 >>> 1;
+    t[i] = c2;
+  }
+  return t;
+}();
+var crc2 = /* @__PURE__ */ __name(function() {
+  var c2 = -1;
+  return {
+    p: function(d) {
+      var cr2 = c2;
+      for (var i = 0; i < d.length; ++i)
+        cr2 = crct2[cr2 & 255 ^ d[i]] ^ cr2 >>> 8;
+      c2 = cr2;
+    },
+    d: function() {
+      return ~c2;
+    }
+  };
+}, "crc");
+var dopt2 = /* @__PURE__ */ __name(function(dat, opt, pre, post2, st) {
+  if (!st) {
+    st = { l: 1 };
+    if (opt.dictionary) {
+      var dict = opt.dictionary.subarray(-32768);
+      var newDat = new u82(dict.length + dat.length);
+      newDat.set(dict);
+      newDat.set(dat, dict.length);
+      dat = newDat;
+      st.w = dict.length;
+    }
+  }
+  return dflt2(dat, opt.level == null ? 6 : opt.level, opt.mem == null ? st.l ? Math.ceil(Math.max(8, Math.min(13, Math.log(dat.length))) * 1.5) : 20 : 12 + opt.mem, pre, post2, st);
+}, "dopt");
+var mrg2 = /* @__PURE__ */ __name(function(a2, b) {
+  var o = {};
+  for (var k in a2)
+    o[k] = a2[k];
+  for (var k in b)
+    o[k] = b[k];
+  return o;
+}, "mrg");
+var wbytes2 = /* @__PURE__ */ __name(function(d, b, v2) {
+  for (; v2; ++b)
+    d[b] = v2, v2 >>>= 8;
+}, "wbytes");
+function deflateSync2(data2, opts) {
+  return dopt2(data2, opts || {}, 0, 0);
+}
+__name(deflateSync2, "deflateSync");
+var fltn2 = /* @__PURE__ */ __name(function(d, p2, t, o) {
+  for (var k in d) {
+    var val = d[k], n = p2 + k, op = o;
+    if (Array.isArray(val))
+      op = mrg2(o, val[1]), val = val[0];
+    if (ArrayBuffer.isView(val))
+      t[n] = [val, op];
+    else {
+      t[n += "/"] = [new u82(0), op];
+      fltn2(val, n, t, o);
+    }
+  }
+}, "fltn");
+var te2 = typeof TextEncoder != "undefined" && /* @__PURE__ */ new TextEncoder();
+var td2 = typeof TextDecoder != "undefined" && /* @__PURE__ */ new TextDecoder();
+var tds = 0;
+try {
+  td2.decode(et2, { stream: true });
+  tds = 1;
+} catch (e) {
+}
+function strToU82(str, latin1) {
+  if (latin1) {
+    var ar_1 = new u82(str.length);
+    for (var i = 0; i < str.length; ++i)
+      ar_1[i] = str.charCodeAt(i);
+    return ar_1;
+  }
+  if (te2)
+    return te2.encode(str);
+  var l = str.length;
+  var ar2 = new u82(str.length + (str.length >> 1));
+  var ai = 0;
+  var w2 = /* @__PURE__ */ __name(function(v2) {
+    ar2[ai++] = v2;
+  }, "w");
+  for (var i = 0; i < l; ++i) {
+    if (ai + 5 > ar2.length) {
+      var n = new u82(ai + 8 + (l - i << 1));
+      n.set(ar2);
+      ar2 = n;
+    }
+    var c2 = str.charCodeAt(i);
+    if (c2 < 128 || latin1)
+      w2(c2);
+    else if (c2 < 2048)
+      w2(192 | c2 >> 6), w2(128 | c2 & 63);
+    else if (c2 > 55295 && c2 < 57344)
+      c2 = 65536 + (c2 & 1023 << 10) | str.charCodeAt(++i) & 1023, w2(240 | c2 >> 18), w2(128 | c2 >> 12 & 63), w2(128 | c2 >> 6 & 63), w2(128 | c2 & 63);
+    else
+      w2(224 | c2 >> 12), w2(128 | c2 >> 6 & 63), w2(128 | c2 & 63);
+  }
+  return slc2(ar2, 0, ai);
+}
+__name(strToU82, "strToU8");
+var exfl2 = /* @__PURE__ */ __name(function(ex) {
+  var le = 0;
+  if (ex) {
+    for (var k in ex) {
+      var l = ex[k].length;
+      if (l > 65535)
+        err2(9);
+      le += l + 4;
+    }
+  }
+  return le;
+}, "exfl");
+var wzh2 = /* @__PURE__ */ __name(function(d, b, f, fn, u, c2, ce, co2) {
+  var fl3 = fn.length, ex = f.extra, col = co2 && co2.length;
+  var exl = exfl2(ex);
+  wbytes2(d, b, ce != null ? 33639248 : 67324752), b += 4;
+  if (ce != null)
+    d[b++] = 20, d[b++] = f.os;
+  d[b] = 20, b += 2;
+  d[b++] = f.flag << 1 | (c2 < 0 && 8), d[b++] = u && 8;
+  d[b++] = f.compression & 255, d[b++] = f.compression >> 8;
+  var dt = new Date(f.mtime == null ? Date.now() : f.mtime), y2 = dt.getFullYear() - 1980;
+  if (y2 < 0 || y2 > 119)
+    err2(10);
+  wbytes2(d, b, y2 << 25 | dt.getMonth() + 1 << 21 | dt.getDate() << 16 | dt.getHours() << 11 | dt.getMinutes() << 5 | dt.getSeconds() >> 1), b += 4;
+  if (c2 != -1) {
+    wbytes2(d, b, f.crc);
+    wbytes2(d, b + 4, c2 < 0 ? -c2 - 2 : c2);
+    wbytes2(d, b + 8, f.size);
+  }
+  wbytes2(d, b + 12, fl3);
+  wbytes2(d, b + 14, exl), b += 16;
+  if (ce != null) {
+    wbytes2(d, b, col);
+    wbytes2(d, b + 6, f.attrs);
+    wbytes2(d, b + 10, ce), b += 14;
+  }
+  d.set(fn, b);
+  b += fl3;
+  if (exl) {
+    for (var k in ex) {
+      var exf = ex[k], l = exf.length;
+      wbytes2(d, b, +k);
+      wbytes2(d, b + 2, l);
+      d.set(exf, b + 4), b += 4 + l;
+    }
+  }
+  if (col)
+    d.set(co2, b), b += col;
+  return b;
+}, "wzh");
+var wzf2 = /* @__PURE__ */ __name(function(o, b, c2, d, e) {
+  wbytes2(o, b, 101010256);
+  wbytes2(o, b + 8, c2);
+  wbytes2(o, b + 10, c2);
+  wbytes2(o, b + 12, d);
+  wbytes2(o, b + 16, e);
+}, "wzf");
+function zipSync2(data2, opts) {
+  if (!opts)
+    opts = {};
+  var r = {};
+  var files = [];
+  fltn2(data2, "", r, opts);
+  var o = 0;
+  var tot = 0;
+  for (var fn in r) {
+    var _a3 = r[fn], file = _a3[0], p2 = _a3[1];
+    var compression = p2.level == 0 ? 0 : 8;
+    var f = strToU82(fn), s = f.length;
+    var com = p2.comment, m2 = com && strToU82(com), ms2 = m2 && m2.length;
+    var exl = exfl2(p2.extra);
+    if (s > 65535)
+      err2(11);
+    var d = compression ? deflateSync2(file, p2) : file, l = d.length;
+    var c2 = crc2();
+    c2.p(file);
+    files.push(mrg2(p2, {
+      size: file.length,
+      crc: c2.d(),
+      c: d,
+      f,
+      m: m2,
+      u: s != fn.length || m2 && com.length != ms2,
+      o,
+      compression
+    }));
+    o += 30 + s + exl + l;
+    tot += 76 + 2 * (s + exl) + (ms2 || 0) + l;
+  }
+  var out = new u82(tot + 22), oe = o, cdl = tot - o;
+  for (var i = 0; i < files.length; ++i) {
+    var f = files[i];
+    wzh2(out, f.o, f, f.f, f.u, f.c.length);
+    var badd = 30 + f.f.length + exfl2(f.extra);
+    out.set(f.c, f.o + badd);
+    wzh2(out, o, f, f.f, f.u, f.c.length, f.o, f.m), o += 16 + badd + (f.m ? f.m.length : 0);
+  }
+  wzf2(out, o, files.length, cdl, oe);
+  return out;
+}
+__name(zipSync2, "zipSync");
+
+// ../../packages/engine/src/render_pptx.ts
+var EMU_PER_INCH = 914400;
+var SLIDE_W = Math.round(13.333 * EMU_PER_INCH);
+var SLIDE_H = Math.round(7.5 * EMU_PER_INCH);
+var xmlEscape = /* @__PURE__ */ __name((s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;"), "xmlEscape");
+var srgb = /* @__PURE__ */ __name((hex2) => hex2.replace("#", "").toUpperCase(), "srgb");
+var LABELS2 = {
+  ar: { total: "\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A", terms: "\u0634\u0631\u0648\u0637 \u0627\u0644\u062F\u0641\u0639", date: "\u0627\u0644\u062A\u0627\u0631\u064A\u062E" },
+  en: { total: "Total", terms: "Payment terms", date: "Date" }
+};
+function run(text, brand, rtl, opts = {}) {
+  const size = Math.round((opts.size ?? 20) * 100);
+  const latin = brand.latinFont ? brand.latinFont : "Inter";
+  const cs = brand.arabicFont ? brand.arabicFont : latin;
+  const fill2 = opts.color ? `<a:solidFill><a:srgbClr val="${srgb(opts.color)}"/></a:solidFill>` : "";
+  return `<a:r><a:rPr lang="${rtl ? "ar-EG" : "en-US"}" sz="${size}"${opts.bold ? ' b="1"' : ""}>` + fill2 + `<a:latin typeface="${xmlEscape(latin)}"/><a:cs typeface="${xmlEscape(cs)}"/></a:rPr><a:t>${xmlEscape(text)}</a:t></a:r>`;
+}
+__name(run, "run");
+function para2(brand, rtl, text, opts = {}, bullet = false) {
+  const attrs = [`${rtl ? 'rtl="1" algn="r"' : ""}`];
+  if (bullet)
+    attrs.push('marL="342900" indent="-342900"');
+  const pPr = `<a:pPr ${attrs.filter(Boolean).join(" ")}>${bullet ? '<a:buChar char="\u2022"/>' : "<a:buNone/>"}</a:pPr>`;
+  return `<a:p>${pPr}${run(text, brand, rtl, opts)}</a:p>`;
+}
+__name(para2, "para");
+function shape(id, opts) {
+  const fill2 = opts.fill ? `<a:solidFill><a:srgbClr val="${srgb(opts.fill)}"/></a:solidFill>` : "<a:noFill/>";
+  return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${xmlEscape(opts.name)}"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${Math.round(opts.x)}" y="${Math.round(opts.y)}"/><a:ext cx="${Math.round(opts.w)}" cy="${Math.round(opts.h)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${fill2}<a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap="square" anchor="${opts.anchor ?? "t"}"><a:normAutofit/></a:bodyPr><a:lstStyle/>${opts.paragraphs}</p:txBody></p:sp>`;
+}
+__name(shape, "shape");
+var SLIDE_HEADER = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>';
+var SLIDE_FOOTER = "</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>";
+function slideXml(body) {
+  return `${SLIDE_HEADER}${body}${SLIDE_FOOTER}`;
+}
+__name(slideXml, "slideXml");
+function titleSlide(spec, brand) {
+  const rtl = spec.language === "ar";
+  const t = LABELS2[spec.language];
+  const body = shape(2, {
+    name: "Band",
+    x: 0,
+    y: 0,
+    w: SLIDE_W,
+    h: Math.round(0.6 * EMU_PER_INCH),
+    fill: brand.primaryColor,
+    paragraphs: ""
+  }) + shape(3, {
+    name: "Brand",
+    x: Math.round(0.7 * EMU_PER_INCH),
+    y: Math.round(1.6 * EMU_PER_INCH),
+    w: Math.round(11.9 * EMU_PER_INCH),
+    h: Math.round(0.6 * EMU_PER_INCH),
+    paragraphs: para2(brand, rtl, brand.name, { size: 20, bold: true, color: brand.primaryColor })
+  }) + shape(4, {
+    name: "Title",
+    x: Math.round(0.7 * EMU_PER_INCH),
+    y: Math.round(2.4 * EMU_PER_INCH),
+    w: Math.round(11.9 * EMU_PER_INCH),
+    h: Math.round(1.4 * EMU_PER_INCH),
+    paragraphs: para2(brand, rtl, spec.title, { size: 40, bold: true, color: brand.primaryColor })
+  }) + shape(5, {
+    name: "Meta",
+    x: Math.round(0.7 * EMU_PER_INCH),
+    y: Math.round(4 * EMU_PER_INCH),
+    w: Math.round(11.9 * EMU_PER_INCH),
+    h: Math.round(0.9 * EMU_PER_INCH),
+    paragraphs: para2(brand, rtl, spec.client.name || "", { size: 18, color: brand.inkColor }) + para2(brand, rtl, [spec.serial, spec.date ? `${t.date}: ${spec.date}` : ""].filter(Boolean).join("  \xB7  "), {
+      size: 14,
+      color: brand.inkColor
+    })
+  }) + shape(6, {
+    name: "Accent",
+    x: 0,
+    y: SLIDE_H - Math.round(0.35 * EMU_PER_INCH),
+    w: SLIDE_W,
+    h: Math.round(0.35 * EMU_PER_INCH),
+    fill: brand.accentColor,
+    paragraphs: ""
+  });
+  return slideXml(body);
+}
+__name(titleSlide, "titleSlide");
+function bulletsSlide(slide, index, brand, rtl) {
+  const body = shape(2, {
+    name: "Tab",
+    x: 0,
+    y: 0,
+    w: Math.round(0.25 * EMU_PER_INCH),
+    h: SLIDE_H,
+    fill: brand.accentColor,
+    paragraphs: ""
+  }) + shape(3, {
+    name: "Title",
+    x: Math.round(0.7 * EMU_PER_INCH),
+    y: Math.round(0.7 * EMU_PER_INCH),
+    w: Math.round(11.9 * EMU_PER_INCH),
+    h: Math.round(1 * EMU_PER_INCH),
+    paragraphs: para2(brand, rtl, slide.title, { size: 30, bold: true, color: brand.primaryColor })
+  }) + shape(4, {
+    name: "Bullets",
+    x: Math.round(0.9 * EMU_PER_INCH),
+    y: Math.round(1.9 * EMU_PER_INCH),
+    w: Math.round(11.5 * EMU_PER_INCH),
+    h: Math.round(4.8 * EMU_PER_INCH),
+    paragraphs: slide.bullets.map((b) => para2(brand, rtl, b, { size: 18, color: brand.inkColor }, true)).join("")
+  }) + shape(5, {
+    name: "Page",
+    x: Math.round(11.9 * EMU_PER_INCH),
+    y: Math.round(6.7 * EMU_PER_INCH),
+    w: Math.round(0.9 * EMU_PER_INCH),
+    h: Math.round(0.4 * EMU_PER_INCH),
+    paragraphs: para2(brand, rtl, String(index), { size: 12, color: brand.accentColor })
+  });
+  return slideXml(body);
+}
+__name(bulletsSlide, "bulletsSlide");
+function closingSlide(spec, computed, brand) {
+  const rtl = spec.language === "ar";
+  const t = LABELS2[spec.language];
+  const body = shape(2, {
+    name: "Panel",
+    x: 0,
+    y: 0,
+    w: SLIDE_W,
+    h: SLIDE_H,
+    fill: brand.primaryColor,
+    paragraphs: ""
+  }) + shape(3, {
+    name: "Label",
+    x: Math.round(0.7 * EMU_PER_INCH),
+    y: Math.round(2.2 * EMU_PER_INCH),
+    w: Math.round(11.9 * EMU_PER_INCH),
+    h: Math.round(0.6 * EMU_PER_INCH),
+    paragraphs: para2(brand, rtl, t.total, { size: 20, color: brand.accentColor })
+  }) + shape(4, {
+    name: "Total",
+    x: Math.round(0.7 * EMU_PER_INCH),
+    y: Math.round(2.8 * EMU_PER_INCH),
+    w: Math.round(11.9 * EMU_PER_INCH),
+    h: Math.round(1.6 * EMU_PER_INCH),
+    paragraphs: para2(brand, rtl, `${computed.total} ${spec.currency}`, { size: 54, bold: true, color: "#FFFFFF" })
+  }) + shape(5, {
+    name: "Terms",
+    x: Math.round(0.7 * EMU_PER_INCH),
+    y: Math.round(4.8 * EMU_PER_INCH),
+    w: Math.round(11.9 * EMU_PER_INCH),
+    h: Math.round(1 * EMU_PER_INCH),
+    paragraphs: para2(brand, rtl, brand.name, { size: 16, bold: true, color: "#FFFFFF" }) + (spec.paymentTerms ? para2(brand, rtl, `${t.terms}: ${spec.paymentTerms}`, { size: 13, color: "#FFFFFF" }) : "")
+  });
+  return slideXml(body);
+}
+__name(closingSlide, "closingSlide");
+function outlineFromItems(spec) {
+  const rtl = spec.language === "ar";
+  const slides = [];
+  if (spec.items.length > 0) {
+    slides.push({
+      title: rtl ? "\u0646\u0637\u0627\u0642 \u0627\u0644\u0639\u0645\u0644" : "Scope of work",
+      bullets: spec.items.slice(0, 8).map((i) => `${i.description} \u2014 ${i.qty} ${i.uom}`),
+      layout: "bullets"
+    });
+  }
+  if (spec.notes)
+    slides.push({ title: rtl ? "\u0645\u0644\u0627\u062D\u0638\u0627\u062A" : "Notes", bullets: [spec.notes], layout: "bullets" });
+  return slides;
+}
+__name(outlineFromItems, "outlineFromItems");
+function renderDeckPptx(spec, computed, brand) {
+  const rtl = spec.language === "ar";
+  const outline = spec.slides.length > 0 ? spec.slides : outlineFromItems(spec);
+  const slides = [titleSlide(spec, brand)];
+  outline.forEach((s, i) => {
+    if (s.layout === "closing")
+      slides.push(closingSlide(spec, computed, brand));
+    else
+      slides.push(bulletsSlide(s, i + 1, brand, rtl));
+  });
+  slides.push(closingSlide(spec, computed, brand));
+  const files = {};
+  const put = /* @__PURE__ */ __name((path, xml) => {
+    files[path] = strToU82(xml);
+  }, "put");
+  put(
+    "[Content_Types].xml",
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>' + slides.map((_3, i) => `<Override PartName="/ppt/slides/slide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`).join("") + "</Types>"
+  );
+  put(
+    "_rels/.rels",
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>'
+  );
+  put(
+    "ppt/presentation.xml",
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>${slides.map((_3, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 2}"/>`).join("")}</p:sldIdLst><p:sldSz cx="${SLIDE_W}" cy="${SLIDE_H}"/><p:notesSz cx="${SLIDE_H}" cy="${SLIDE_W}"/></p:presentation>`
+  );
+  put(
+    "ppt/_rels/presentation.xml.rels",
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/>' + slides.map((_3, i) => `<Relationship Id="rId${i + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide${i + 1}.xml"/>`).join("") + `<Relationship Id="rId${slides.length + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/></Relationships>`
+  );
+  const themeFonts = {
+    major: xmlEscape(brand.latinFont || "Inter"),
+    minor: xmlEscape(brand.latinFont || "Inter"),
+    cs: xmlEscape(brand.arabicFont || brand.latinFont || "Inter")
+  };
+  put(
+    "ppt/theme/theme1.xml",
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Monarch"><a:themeElements><a:clrScheme name="Monarch"><a:dk1><a:srgbClr val="${srgb(brand.inkColor)}"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="${srgb(brand.primaryColor)}"/></a:dk2><a:lt2><a:srgbClr val="${srgb(brand.surfaceColor)}"/></a:lt2><a:accent1><a:srgbClr val="${srgb(brand.primaryColor)}"/></a:accent1><a:accent2><a:srgbClr val="${srgb(brand.accentColor)}"/></a:accent2><a:accent3><a:srgbClr val="${srgb(brand.accentColor)}"/></a:accent3><a:accent4><a:srgbClr val="${srgb(brand.primaryColor)}"/></a:accent4><a:accent5><a:srgbClr val="666666"/></a:accent5><a:accent6><a:srgbClr val="999999"/></a:accent6><a:hlink><a:srgbClr val="0563C1"/></a:hlink><a:folHlink><a:srgbClr val="954F72"/></a:folHlink></a:clrScheme><a:fontScheme name="Monarch"><a:majorFont><a:latin typeface="${themeFonts.major}"/><a:ea typeface=""/><a:cs typeface="${themeFonts.cs}"/></a:majorFont><a:minorFont><a:latin typeface="${themeFonts.minor}"/><a:ea typeface=""/><a:cs typeface="${themeFonts.cs}"/></a:minorFont></a:fontScheme><a:fmtScheme name="Monarch"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="6350"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="12700"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="19050"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`
+  );
+  put(
+    "ppt/slideMasters/slideMaster1.xml",
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr></p:spTree></p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle/><p:bodyStyle/><p:otherStyle/></p:txStyles></p:sldMaster>'
+  );
+  put(
+    "ppt/slideMasters/_rels/slideMaster1.xml.rels",
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/></Relationships>'
+  );
+  put(
+    "ppt/slideLayouts/slideLayout1.xml",
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" type="blank" preserve="1"><p:cSld name="Blank"><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>'
+  );
+  put(
+    "ppt/slideLayouts/_rels/slideLayout1.xml.rels",
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>'
+  );
+  slides.forEach((xml, i) => {
+    put(`ppt/slides/slide${i + 1}.xml`, xml);
+    put(
+      `ppt/slides/_rels/slide${i + 1}.xml.rels`,
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/></Relationships>'
+    );
+  });
+  return zipSync2(files, { level: 6 });
+}
+__name(renderDeckPptx, "renderDeckPptx");
+
+// ../../packages/engine/src/render_xlsx.ts
+init_strip_cf_connecting_ip_header();
+init_modules_watch_stub();
+init_virtual_unenv_global_polyfill_cloudflare_unenv_preset_node_process();
+init_virtual_unenv_global_polyfill_cloudflare_unenv_preset_node_console();
+init_performance2();
+var xmlEscape2 = /* @__PURE__ */ __name((s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;"), "xmlEscape");
+var srgb2 = /* @__PURE__ */ __name((hex2) => hex2.replace("#", "").toUpperCase(), "srgb");
+var LABELS3 = {
+  ar: {
+    sheet: "\u0628\u0646\u0648\u062F \u0627\u0644\u0639\u0631\u0636",
+    summary: "\u0627\u0644\u0645\u0644\u062E\u0635",
+    description: "\u0648\u0635\u0641 \u0627\u0644\u0628\u0646\u062F",
+    qty: "\u0627\u0644\u0643\u0645\u064A\u0629",
+    uom: "\u0627\u0644\u0648\u062D\u062F\u0629",
+    price: "\u0633\u0639\u0631 \u0627\u0644\u0648\u062D\u062F\u0629",
+    total: "\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A",
+    subtotal: "\u0627\u0644\u0645\u062C\u0645\u0648\u0639",
+    discount: "\u0627\u0644\u062E\u0635\u0645",
+    tax: "\u0627\u0644\u0636\u0631\u064A\u0628\u0629",
+    grand: "\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0643\u0644\u064A",
+    field: "\u0627\u0644\u0628\u0646\u062F",
+    value: "\u0627\u0644\u0642\u064A\u0645\u0629"
+  },
+  en: {
+    sheet: "Line items",
+    summary: "Summary",
+    description: "Description",
+    qty: "Qty",
+    uom: "Unit",
+    price: "Unit price",
+    total: "Total",
+    subtotal: "Subtotal",
+    discount: "Discount",
+    tax: "Tax",
+    grand: "Grand total",
+    field: "Field",
+    value: "Value"
+  }
+};
+function colName(index) {
+  let n = index + 1;
+  let name5 = "";
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    name5 = String.fromCharCode(65 + rem) + name5;
+    n = Math.floor((n - 1) / 26);
+  }
+  return name5;
+}
+__name(colName, "colName");
+function inlineStr(ref, text, rtl, style) {
+  const s = style ? ` s="${style}"` : "";
+  return `<c r="${ref}"${s} t="inlineStr"><is><t${rtl ? ' xml:space="preserve"' : ""}>${xmlEscape2(text)}</t></is></c>`;
+}
+__name(inlineStr, "inlineStr");
+function num(ref, value, style) {
+  const s = style ? ` s="${style}"` : "";
+  return `<c r="${ref}"${s}><v>${value}</v></c>`;
+}
+__name(num, "num");
+function row(r, cells) {
+  return `<row r="${r}">${cells}</row>`;
+}
+__name(row, "row");
+function renderSheetXlsx(spec, computed, brand) {
+  const rtl = spec.language === "ar";
+  const t = LABELS3[spec.language];
+  const headerCells = [t.description, t.qty, t.uom, t.price, t.total].map((label, i) => inlineStr(`${colName(i)}1`, label, rtl, 1)).join("");
+  const itemRows = spec.items.map((item, i) => {
+    const line = computed.lines[i];
+    const r = i + 2;
+    return row(
+      r,
+      inlineStr(`A${r}`, item.description, rtl) + num(`B${r}`, Number(line?.qty ?? item.qty)) + inlineStr(`C${r}`, item.uom, rtl) + num(`D${r}`, Number(line?.unitPrice ?? item.unitPrice ?? 0), 3) + num(`E${r}`, Number(line?.lineTotal ?? 0), 3)
+    );
+  }).join("");
+  const summaryStart = spec.items.length + 4;
+  const summaryRows = [
+    [t.subtotal, Number(computed.subtotal)],
+    [t.discount, Number(computed.discountAmount)],
+    [`${t.tax} (${computed.taxRate}%)`, Number(computed.taxAmount)],
+    [t.grand, Number(computed.total)]
+  ].map(
+    ([label, value], i) => row(summaryStart + i, inlineStr(`A${summaryStart + i}`, String(label), rtl) + num(`B${summaryStart + i}`, value, i === 3 ? 4 : 3))
+  ).join("");
+  const sheet1 = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><outlinePr/></sheetPr><sheetViews><sheetView workbookViewId="0"${rtl ? ' rightToLeft="1"' : ""}/></sheetViews><cols><col min="1" max="1" width="42" customWidth="1"/><col min="2" max="2" width="10" customWidth="1"/><col min="3" max="3" width="12" customWidth="1"/><col min="4" max="5" width="16" customWidth="1"/></cols><sheetData>${row(1, headerCells)}${itemRows}${summaryRows}</sheetData></worksheet>`;
+  const meta = [
+    [spec.title, spec.serial ?? ""],
+    [t.value, spec.currency],
+    [brand.name, brand.website ?? ""]
+  ];
+  const sheet2 = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"${rtl ? ' rightToLeft="1"' : ""}/></sheetViews><cols><col min="1" max="1" width="28" customWidth="1"/><col min="2" max="2" width="48" customWidth="1"/></cols><sheetData>${meta.map(([k, v2], i) => row(i + 1, inlineStr(`A${i + 1}`, String(k), rtl, 4) + inlineStr(`B${i + 1}`, String(v2), rtl))).join("")}</sheetData></worksheet>`;
+  const files = {};
+  const put = /* @__PURE__ */ __name((path, xml) => {
+    files[path] = strToU82(xml);
+  }, "put");
+  put(
+    "[Content_Types].xml",
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'
+  );
+  put(
+    "_rels/.rels",
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'
+  );
+  put(
+    "xl/workbook.xml",
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${xmlEscape2(t.sheet)}" sheetId="1" r:id="rId1"/><sheet name="${xmlEscape2(t.summary)}" sheetId="2" r:id="rId2"/></sheets></workbook>`
+  );
+  put(
+    "xl/_rels/workbook.xml.rels",
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'
+  );
+  put(
+    "xl/styles.xml",
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="${xmlEscape2(brand.latinFont || "Calibri")}"/></font><font><b/><sz val="12"/><color rgb="FF${srgb2(brand.primaryColor)}"/><name val="${xmlEscape2(brand.latinFont || "Calibri")}"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF${srgb2(brand.primaryColor)}"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFill="1" applyFont="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="2" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`
+  );
+  put("xl/worksheets/sheet1.xml", sheet1);
+  put("xl/worksheets/sheet2.xml", sheet2);
+  return zipSync2(files, { level: 6 });
+}
+__name(renderSheetXlsx, "renderSheetXlsx");
 
 // ../../packages/engine/src/brand.ts
 init_strip_cf_connecting_ip_header();
@@ -99414,13 +100495,13 @@ var Ai = I((Dh, _i) => {
   }
   __name(Yt, "Yt");
   a(Yt, "parseIntegerArray");
-  function _a2(r) {
+  function _a3(r) {
     return r ? Ke.parse(r, ft(function(e) {
       return vi(e).trim();
     })) : null;
   }
-  __name(_a2, "_a");
-  a(_a2, "parseBigIntegerArray");
+  __name(_a3, "_a");
+  a(_a3, "parseBigIntegerArray");
   var Aa = a(function(r) {
     if (!r)
       return null;
@@ -99494,7 +100575,7 @@ var Ai = I((Dh, _i) => {
     ), r(1114, lt), r(1184, lt), r(600, er), r(651, ne), r(718, Ia), r(1e3, Ea), r(1001, Ta), r(
       1005,
       Yt
-    ), r(1007, Yt), r(1028, Yt), r(1016, _a2), r(1017, Aa), r(1021, Zt), r(1022, Zt), r(1231, Zt), r(1014, ne), r(1015, ne), r(1008, ne), r(1009, ne), r(1040, ne), r(1041, ne), r(1115, Jt), r(
+    ), r(1007, Yt), r(1028, Yt), r(1016, _a3), r(1017, Aa), r(1021, Zt), r(1022, Zt), r(1231, Zt), r(1014, ne), r(1015, ne), r(1008, ne), r(1009, ne), r(1040, ne), r(1041, ne), r(1115, Jt), r(
       1182,
       Jt
     ), r(1185, Jt), r(1186, Si), r(1187, Ca), r(17, xi), r(114, JSON.parse.bind(JSON)), r(
@@ -99747,7 +100828,7 @@ var Xe = I((Je) => {
     Ze.binary[r] = e;
   });
 });
-var et2 = I((zh2, tr) => {
+var et3 = I((zh2, tr) => {
   "use strict";
   p();
   tr.exports = {
@@ -99786,7 +100867,7 @@ var et2 = I((zh2, tr) => {
 var tt = I((Zh, Ui) => {
   "use strict";
   p();
-  var Va = (Ht(), O(Wt)), Ka = et2();
+  var Va = (Ht(), O(Wt)), Ka = et3();
   function za(r) {
     var e = r.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
     return '"' + e + '"';
@@ -100409,7 +101490,7 @@ var ss = I((Al, is2) => {
 var bt = I((Il, us) => {
   "use strict";
   p();
-  var Ru = (rs(), O(ts)), as = et2(), os = ss().parse, V2 = a(
+  var Ru = (rs(), O(ts)), as = et3(), os = ss().parse, V2 = a(
     function(r, e, t) {
       return t === void 0 ? t = m.env["PG" + r.toUpperCase()] : t === false || (t = m.env[t]), e[r] || t || as[r];
     },
@@ -101208,7 +102289,7 @@ var xs = I((vt) => {
     "close"
   ), Xu = a((r) => M2.add(r).flush(
     100
-  ), "copyData"), ec2 = a((r) => nn(102, r), "copyFail"), Et = a((r) => y.from([r, 0, 0, 0, 4]), "codeOnlyBuffer"), tc = Et(72), rc = Et(83), nc = Et(88), ic = Et(99), sc = {
+  ), "copyData"), ec3 = a((r) => nn(102, r), "copyFail"), Et = a((r) => y.from([r, 0, 0, 0, 4]), "codeOnlyBuffer"), tc = Et(72), rc = Et(83), nc = Et(88), ic = Et(99), sc = {
     startup: Uu,
     password: Nu,
     requestSsl: Ou,
@@ -101228,7 +102309,7 @@ var xs = I((vt) => {
     end: a(() => nc, "end"),
     copyData: Xu,
     copyDone: a(() => ic, "copyDone"),
-    copyFail: ec2,
+    copyFail: ec3,
     cancel: Ku
   };
   vt.serialize = sc;
@@ -101553,9 +102634,9 @@ var hn = I((be) => {
   Object.defineProperty(be, "serialize", { enumerable: true, get: a(function() {
     return hc.serialize;
   }, "get") });
-  var lc2 = As();
+  var lc3 = As();
   function fc(r, e) {
-    let t = new lc2.Parser();
+    let t = new lc3.Parser();
     return r.on("data", (n) => t.parse(n, e)), new Promise((n) => r.on("end", () => n()));
   }
   __name(fc, "fc");
@@ -101713,13 +102794,13 @@ var pn = I((of, Bs) => {
     }
   }, "fn");
   a(fn, "Connection");
-  var ln3 = fn;
-  Bs.exports = ln3;
+  var ln4 = fn;
+  Bs.exports = ln4;
 });
 var Fs = I((hf, Rs) => {
   "use strict";
   p();
-  var wc = ge().EventEmitter, cf = (Ge(), O(He)), bc = tt(), dn = ji(), Sc = Xi(), xc = wt(), Ec = bt(), Ls = ys(), vc = et2(), _c = pn(), yn = /* @__PURE__ */ __name(class yn extends wc {
+  var wc = ge().EventEmitter, cf = (Ge(), O(He)), bc = tt(), dn = ji(), Sc = Xi(), xc = wt(), Ec = bt(), Ls = ys(), vc = et3(), _c = pn(), yn = /* @__PURE__ */ __name(class yn extends wc {
     constructor(e) {
       super(), this.connectionParameters = new Ec(e), this.user = this.connectionParameters.user, this.database = this.connectionParameters.database, this.port = this.connectionParameters.port, this.host = this.connectionParameters.host, Object.defineProperty(this, "password", { configurable: true, enumerable: false, writable: true, value: this.connectionParameters.password }), this.replication = this.connectionParameters.replication;
       var t = e || {};
@@ -102555,7 +103636,7 @@ var En = I((Af, Ks) => {
 var It = I((Tf, nt) => {
   "use strict";
   p();
-  var kc = Fs(), Uc = et2(), Oc = pn(), Nc = Us(), { DatabaseError: qc } = hn(), Qc = a((r) => {
+  var kc = Fs(), Uc = et3(), Oc = pn(), Nc = Us(), { DatabaseError: qc } = hn(), Qc = a((r) => {
     var e;
     return e = /* @__PURE__ */ __name(class extends Nc {
       constructor(n) {
@@ -102691,9 +103772,9 @@ function Xs(r, {
     it && (he.Authorization = `Bearer ${it}`), Array.isArray(
       A
     ) && ($ !== void 0 && (he["Neon-Batch-Isolation-Level"] = $), ce !== void 0 && (he["Neon-Batch-Read-Only"] = String(ce)), ye !== void 0 && (he["Neon-Batch-Deferrable"] = String(ye)));
-    let te2;
+    let te3;
     try {
-      te2 = await (k ?? fetch)(je, {
+      te3 = await (k ?? fetch)(je, {
         method: "POST",
         body: JSON.stringify(j),
         headers: he,
@@ -102703,8 +103784,8 @@ function Xs(r, {
       let H = new pe(`Error connecting to database: ${W.message}`);
       throw H.sourceError = W, H;
     }
-    if (te2.ok) {
-      let W = await te2.json();
+    if (te3.ok) {
+      let W = await te3.json();
       if (Array.isArray(A)) {
         let H = W.results;
         if (!Array.isArray(H))
@@ -102727,14 +103808,14 @@ function Xs(r, {
         );
       }
     } else {
-      let { status: W } = te2;
+      let { status: W } = te3;
       if (W === 400) {
-        let H = await te2.json(), Ae = new pe(H.message);
+        let H = await te3.json(), Ae = new pe(H.message);
         for (let xe of Wc)
           Ae[xe] = H[xe] ?? void 0;
         throw Ae;
       } else {
-        let H = await te2.text();
+        let H = await te3.text();
         throw new pe(`Server error (HTTP status ${W}): ${H}`);
       }
     }
@@ -102822,10 +103903,10 @@ var An = /* @__PURE__ */ __name(class An2 extends Bt.Client {
     let n = this.saslSession, i = this.password, s = t.data;
     if (n.message !== "SASLInitialResponse" || typeof i != "string" || typeof s != "string")
       throw new Error("SASL: protocol error");
-    let o = Object.fromEntries(s.split(",").map((te2) => {
-      if (!/^.=/.test(te2))
+    let o = Object.fromEntries(s.split(",").map((te3) => {
+      if (!/^.=/.test(te3))
         throw new Error("SASL: Invalid attribute pair entry");
-      let W = te2[0], H = te2.substring(2);
+      let W = te3[0], H = te3.substring(2);
       return [W, H];
     })), u = o.r, c2 = o.s, h = o.i;
     if (!u || !/^[!-+--~]+$/.test(u))
@@ -102848,7 +103929,7 @@ var An = /* @__PURE__ */ __name(class An2 extends Bt.Client {
         "HMAC",
         B,
         Q
-      )), X2 = y.from(X2.map((te2, W) => X2[W] ^ Q[W]));
+      )), X2 = y.from(X2.map((te3, W) => X2[W] ^ Q[W]));
     let A = X2, g = await w.subtle.importKey(
       "raw",
       A,
@@ -102865,7 +103946,7 @@ var An = /* @__PURE__ */ __name(class An2 extends Bt.Client {
       false,
       ["sign"]
     );
-    var $ = new Uint8Array(await w.subtle.sign("HMAC", R, b.encode(oe))), ce = y.from(P2.map((te2, W) => P2[W] ^ $[W])), ye = ce.toString("base64");
+    var $ = new Uint8Array(await w.subtle.sign("HMAC", R, b.encode(oe))), ce = y.from(P2.map((te3, W) => P2[W] ^ $[W])), ye = ce.toString("base64");
     let Se = await w.subtle.importKey(
       "raw",
       A,
@@ -102984,12 +104065,12 @@ function postgresStore(env3) {
     async get(key2) {
       const rows = await db(env3)`
         select content_type, bytes from document_blobs where key = ${key2} limit 1`;
-      const row = rows[0];
-      if (!row)
+      const row2 = rows[0];
+      if (!row2)
         return null;
       return {
-        data: toBytes(row.bytes),
-        contentType: row.content_type
+        data: toBytes(row2.bytes),
+        contentType: row2.content_type
       };
     },
     async delete(key2) {
@@ -103199,27 +104280,27 @@ var brandInput = external_exports.object({
   templateId: external_exports.string().default("professional"),
   isDefault: external_exports.boolean().default(false)
 });
-function toBrandKit(row) {
-  const colors = row?.colors ?? {};
+function toBrandKit(row2) {
+  const colors = row2?.colors ?? {};
   return BrandKitSchema.parse({
-    name: row?.name ?? "Monarch",
-    website: row?.website ?? void 0,
-    logoUrl: row?.logo_url ?? void 0,
-    logoDarkUrl: row?.logo_dark_url ?? void 0,
-    email: row?.email ?? void 0,
-    phone: row?.phone ?? void 0,
-    address: row?.address ?? void 0,
-    taxId: row?.tax_id ?? void 0,
+    name: row2?.name ?? "Monarch",
+    website: row2?.website ?? void 0,
+    logoUrl: row2?.logo_url ?? void 0,
+    logoDarkUrl: row2?.logo_dark_url ?? void 0,
+    email: row2?.email ?? void 0,
+    phone: row2?.phone ?? void 0,
+    address: row2?.address ?? void 0,
+    taxId: row2?.tax_id ?? void 0,
     primaryColor: colors.primary ?? "#0B1B3A",
     accentColor: colors.accent ?? "#F59E0B",
-    inkColor: row?.ink_color ?? "#111827",
-    surfaceColor: row?.surface_color ?? "#F8FAFC",
-    arabicFont: row?.arabic_font ?? "ibm-plex-arabic",
-    latinFont: row?.latin_font ?? "inter",
-    fontFamily: row?.arabic_font ?? "Reem Kufi",
-    templateId: row?.template_id ?? "professional",
-    source: row?.source === "website" ? "website" : "manual",
-    fetchedAt: row?.fetched_at ? String(row.fetched_at) : void 0
+    inkColor: row2?.ink_color ?? "#111827",
+    surfaceColor: row2?.surface_color ?? "#F8FAFC",
+    arabicFont: row2?.arabic_font ?? "ibm-plex-arabic",
+    latinFont: row2?.latin_font ?? "inter",
+    fontFamily: row2?.arabic_font ?? "Reem Kufi",
+    templateId: row2?.template_id ?? "professional",
+    source: row2?.source === "website" ? "website" : "manual",
+    fetchedAt: row2?.fetched_at ? String(row2.fetched_at) : void 0
   });
 }
 __name(toBrandKit, "toBrandKit");
@@ -103255,7 +104336,7 @@ app.post("/brands", async (c2) => {
   if (b.isDefault)
     await sql`update brands set is_default = false where org_id = ${orgId}`;
   const colors = JSON.stringify({ primary: b.primaryColor, accent: b.accentColor });
-  const [row] = await sql`
+  const [row2] = await sql`
     insert into brands (
       org_id, name, website, logo_url, logo_dark_url, email, phone, address, tax_id,
       colors, ink_color, surface_color, arabic_font, latin_font, template_id, source, is_default
@@ -103266,7 +104347,7 @@ app.post("/brands", async (c2) => {
       ${b.templateId}, 'manual', ${b.isDefault}
     )
     returning id, name, website, colors, arabic_font, latin_font, template_id, is_default`;
-  return c2.json({ brand: row }, 201);
+  return c2.json({ brand: row2 }, 201);
 });
 app.post("/brands/fetch", async (c2) => {
   const body = external_exports.object({ website: external_exports.string().min(1), brandId: external_exports.string().uuid().optional(), apply: external_exports.boolean().default(false) }).safeParse(await c2.req.json().catch(() => ({})));
@@ -103335,7 +104416,7 @@ app.put("/brands/:id", async (c2) => {
     primary: b.primaryColor ?? currentColors.primary ?? "#0B1B3A",
     accent: b.accentColor ?? currentColors.accent ?? "#F59E0B"
   }) : null;
-  const [row] = await sql`
+  const [row2] = await sql`
     update brands set
       name = coalesce(${b.name ?? null}, name),
       website = coalesce(${b.website ?? null}, website),
@@ -103355,7 +104436,7 @@ app.put("/brands/:id", async (c2) => {
       updated_at = now()
     where id = ${id} and org_id = ${orgId}
     returning id, name, website, logo_url, colors, arabic_font, latin_font, template_id, is_default`;
-  return c2.json({ brand: row });
+  return c2.json({ brand: row2 });
 });
 app.get("/fonts", (c2) => {
   const script = c2.req.query("script");
@@ -103379,11 +104460,11 @@ app.post("/clients", async (c2) => {
   if (!body.success)
     return c2.json({ error: "invalid_input" }, 400);
   const d = body.data;
-  const [row] = await db(c2.env)`
+  const [row2] = await db(c2.env)`
     insert into clients (org_id, name, address, email, phone, tax_id)
     values (${c2.get("orgId")}, ${d.name}, ${d.address ?? null}, ${d.email ?? null}, ${d.phone ?? null}, ${d.taxId ?? null})
     returning id, name, address, email, phone, tax_id`;
-  return c2.json({ client: row }, 201);
+  return c2.json({ client: row2 }, 201);
 });
 app.get("/price-lists", async (c2) => {
   const sql = db(c2.env);
@@ -103434,15 +104515,15 @@ async function auditContext(env3, orgId) {
     unitPrice: Number(r.unit_price)
   }));
   const history = [];
-  for (const row of historyRows) {
-    const spec = row.spec;
+  for (const row2 of historyRows) {
+    const spec = row2.spec;
     if (!spec?.items)
       continue;
     for (const item of spec.items) {
       if (item.unitPrice === null || item.unitPrice === void 0)
         continue;
       history.push({
-        clientName: row.client_name ?? spec.client?.name ?? "",
+        clientName: row2.client_name ?? spec.client?.name ?? "",
         description: item.description,
         unitPrice: item.unitPrice
       });
@@ -103497,13 +104578,13 @@ app.post("/documents", async (c2) => {
     defaults: { taxRate: Number(c2.env.DEFAULT_TAX_RATE || "14"), highDiscountThreshold: 20 }
   });
   const serial = spec.serial ?? newSerial(spec.kind);
-  const [row] = await db(c2.env)`
+  const [row2] = await db(c2.env)`
     insert into documents (org_id, kind, serial, client_id, status, spec, computed, audit, created_by)
     values (${c2.get("orgId")}, ${spec.kind}, ${serial}, ${body.data.clientId ?? null},
             ${report2.verdict}, ${JSON.stringify(spec)}::jsonb, ${JSON.stringify(computed)}::jsonb,
             ${JSON.stringify(report2)}::jsonb, ${c2.get("userId")})
     returning id, kind, serial, status, created_at`;
-  return c2.json({ document: row, spec, computed, audit: report2 }, 201);
+  return c2.json({ document: row2, spec, computed, audit: report2 }, 201);
 });
 app.get("/documents", async (c2) => {
   const rows = await db(c2.env)`
@@ -103521,7 +104602,7 @@ app.get("/documents/:id", async (c2) => {
   return c2.json({ document: rows[0] });
 });
 var renderSchema = external_exports.object({
-  formats: external_exports.array(external_exports.enum(["docx", "pdf"])).default(["docx"]),
+  formats: external_exports.array(external_exports.enum(["docx", "pdf", "pptx", "xlsx"])).default(["docx"]),
   brandId: external_exports.string().uuid().optional(),
   /** When true, store the rendered files instead of returning them. */
   persist: external_exports.boolean().default(false),
@@ -103529,8 +104610,23 @@ var renderSchema = external_exports.object({
 });
 var CONTENT_TYPES = {
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  pdf: "application/pdf"
+  pdf: "application/pdf",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 };
+function renderOne(format3, spec, computed, brand) {
+  switch (format3) {
+    case "pdf":
+      return renderQuotePdf(spec, computed, brand, { direction: spec.language === "en" ? "ltr" : "rtl" });
+    case "pptx":
+      return Promise.resolve(renderDeckPptx(spec, computed, brand));
+    case "xlsx":
+      return Promise.resolve(renderSheetXlsx(spec, computed, brand));
+    default:
+      return renderQuoteDocx(spec, computed, brand);
+  }
+}
+__name(renderOne, "renderOne");
 app.post("/documents/:id/render", async (c2) => {
   const body = renderSchema.safeParse(await c2.req.json().catch(() => ({})));
   if (!body.success)
@@ -103553,7 +104649,7 @@ app.post("/documents/:id/render", async (c2) => {
   const store = blobStore(c2.env);
   const rendered = {};
   for (const format3 of body.data.formats) {
-    rendered[format3] = format3 === "pdf" ? await renderQuotePdf(spec, computed, brand, { direction: spec.language === "en" ? "ltr" : "rtl" }) : await renderQuoteDocx(spec, computed, brand);
+    rendered[format3] = await renderOne(format3, spec, computed, brand);
   }
   const baseName = doc.serial ?? "document";
   const files = [];
@@ -103661,7 +104757,7 @@ var jsonError = /* @__PURE__ */ __name(async (request, env3, _ctx, middlewareCtx
 }, "jsonError");
 var middleware_miniflare3_json_error_default = jsonError;
 
-// .wrangler/tmp/bundle-Il6zim/middleware-insertion-facade.js
+// .wrangler/tmp/bundle-DibeL5/middleware-insertion-facade.js
 var __INTERNAL_WRANGLER_MIDDLEWARE__ = [
   middleware_ensure_req_body_drained_default,
   middleware_miniflare3_json_error_default
@@ -103698,7 +104794,7 @@ function __facade_invoke__(request, env3, ctx, dispatch, finalMiddleware) {
 }
 __name(__facade_invoke__, "__facade_invoke__");
 
-// .wrangler/tmp/bundle-Il6zim/middleware-loader.entry.ts
+// .wrangler/tmp/bundle-DibeL5/middleware-loader.entry.ts
 var __Facade_ScheduledController__ = class {
   constructor(scheduledTime, cron, noRetry) {
     this.scheduledTime = scheduledTime;
