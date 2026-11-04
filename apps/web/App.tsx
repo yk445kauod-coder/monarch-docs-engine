@@ -412,6 +412,17 @@ export default function App() {
                 )}
               </section>
 
+              {design?.html && (
+                <section className="space-y-3">
+                  <h3 className="font-black text-slate-900 text-sm uppercase tracking-widest px-2">معاينة التصميم</h3>
+                  <iframe
+                    title="deck-preview"
+                    srcDoc={design.html}
+                    className="w-full h-[420px] rounded-[2rem] border-4 border-slate-100 bg-slate-900"
+                  />
+                </section>
+              )}
+
               <section className="space-y-4">
                 <h3 className="font-black text-slate-900 text-sm uppercase tracking-widest px-2">اللغة والخطوط</h3>
                 <div className="flex gap-2">
