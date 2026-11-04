@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Quotation, QuoteItem, ClientInfo, CompanyInfo, ExportFormat, TemplateType, FontType, DocumentLanguage } from './types';
 import { generateQuotationData } from './services/geminiService';
+import { extractQuotation, type AuditReport } from './services/apiClient';
 import { exportToPdf, exportToHtml, exportToDoc, exportToImage } from './services/exportService';
 import QuotationPreview from './components/QuotationPreview';
 import { 
@@ -64,6 +65,7 @@ export default function App() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [activeTab, setActiveTab] = useState<'details' | 'items' | 'design' | 'saved'>('details');
   const [savedQuotes, setSavedQuotes] = useState<Quotation[]>([]);
+  const [audit, setAudit] = useState<AuditReport | null>(null);
 
   useEffect(() => {
     const savedCompany = localStorage.getItem('ai_quote_company');
@@ -105,7 +107,17 @@ export default function App() {
     if (!prompt) return;
     setIsGenerating(true);
     try {
-      const generated = await generateQuotationData(prompt, quote);
+      let generated: Partial<Quotation>;
+      try {
+        // Preferred path: server-side extraction + audit gate.
+        const result = await extractQuotation(prompt, quote);
+        generated = result.patch;
+        setAudit(result.audit);
+      } catch {
+        // Fallback: local model call when the API is unreachable.
+        generated = await generateQuotationData(prompt, quote);
+        setAudit(null);
+      }
       setQuote(prev => {
         const newItems = generated.items || prev.items;
         const subtotal = newItems.reduce((acc, item) => acc + item.total, 0);
@@ -171,7 +183,7 @@ export default function App() {
     <div className={`min-h-screen flex flex-col lg:flex-row bg-[#f1f5f9] overflow-hidden h-screen text-right font-tajawal`} dir="rtl">
       <div className="w-full lg:w-[500px] bg-white border-l border-slate-200 flex flex-col h-full shadow-2xl z-20 no-print">
         <div className="p-8 border-b border-slate-100 bg-slate-900 text-white shrink-0 flex justify-between items-center">
-          <h1 className="text-3xl font-black flex items-center gap-3 tracking-tighter"><SparklesIcon className="h-9 w-9 text-indigo-400" />صانع العروض</h1>
+          <h1 className="text-3xl font-black flex items-center gap-3 tracking-tighter"><SparklesIcon className="h-9 w-9 text-indigo-400" />Monarch</h1>
           <button onClick={() => setIsSetup(false)} className="text-[10px] bg-white/10 px-4 py-2 rounded-full font-black hover:bg-white/20 transition-all tracking-widest uppercase">تعديل الهوية</button>
         </div>
 
@@ -247,6 +259,44 @@ export default function App() {
 
           {activeTab === 'items' && (
             <div className="space-y-6 animate-in slide-in-from-right duration-300">
+              {audit && (
+                <div
+                  className={`rounded-3xl p-6 border-2 space-y-3 ${
+                    audit.verdict === 'blocked'
+                      ? 'bg-red-50 border-red-200'
+                      : audit.verdict === 'review'
+                        ? 'bg-amber-50 border-amber-200'
+                        : 'bg-emerald-50 border-emerald-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black uppercase tracking-widest text-slate-500">مراجعة Monarch</span>
+                    <span
+                      className={`text-xs font-black px-3 py-1 rounded-full text-white ${
+                        audit.verdict === 'blocked'
+                          ? 'bg-red-500'
+                          : audit.verdict === 'review'
+                            ? 'bg-amber-500'
+                            : 'bg-emerald-500'
+                      }`}
+                    >
+                      {audit.verdict === 'blocked' ? 'ممنوع الإرسال' : audit.verdict === 'review' ? 'يحتاج مراجعة' : 'جاهز للإرسال'}
+                    </span>
+                  </div>
+                  {audit.findings.length > 0 ? (
+                    <ul className="space-y-1">
+                      {audit.findings.map((f, i) => (
+                        <li key={i} className="text-xs font-bold text-slate-600 flex gap-2">
+                          <span className="font-mono text-[10px] text-slate-400">{f.code}</span>
+                          <span>{f.message}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-xs font-bold text-emerald-700">لا توجد ملاحظات — المستند مطابق للهوية والأرقام.</p>
+                  )}
+                </div>
+              )}
               <div className="flex justify-between items-center px-2">
                 <h3 className="font-black text-slate-900 text-xl tracking-tight">بنود العرض</h3>
                 <button onClick={() => { const q = { ...quote, items: [...quote.items, { id: Math.random().toString(36).substr(2, 9), description: 'بند جديد', quantity: 1, unitPrice: 0, total: 0, uom: 'وحدة' }] }; setQuote(q); persistQuote(q); }} className="bg-indigo-600 text-white p-3 rounded-2xl hover:bg-indigo-700 transition-all shadow-lg"><PlusIcon className="h-6 w-6" /></button>

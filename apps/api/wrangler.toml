@@ -1,0 +1,11 @@
+name = "monarch-api"
+main = "src/index.ts"
+compatibility_date = "2024-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+ENVIRONMENT = "development"
+DEFAULT_TAX_RATE = "14"
+
+# Secrets (set with: wrangler secret put NAME):
+#   NEON_DATABASE_URL, SESSION_SECRET, GEMINI_API_KEY, GROQ_API_KEY
