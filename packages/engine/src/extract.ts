@@ -112,6 +112,12 @@ const TAX_RE = /ضريبة|ضرائب|vat|tax/i;
 const DISCOUNT_RE = /خصم|discount/i;
 const TOTAL_RE = /إجمالي|اجمالي|المجموع|total/i;
 const PERCENT_RE = /(\d+(?:\.\d+)?)\s*%/;
+const DESC_LABEL_RE = /^(?:بند|البند|وصف|الوصف|item|description)\s*[:：]?\s*/i;
+const QTY_LABEL_RE = /^(?:الكمية|كمية|عدد|qty|quantity)\s*[:：]?/i;
+const PRICE_LABEL_RE = /^(?:السعر|سعر|بسعر|price|unit\s*price)\s*[:：]?/i;
+/** Label words that carry no item meaning once the numbers are gone. */
+const LABEL_WORDS_RE =
+  /(?:^|\s)(?:بند|البند|وصف|الوصف|بيان|البيان|item|description|بسعر|سعر|السعر|@|عدد|كمية|الكمية|qty|quantity|price)(?=\s|$)/gi;
 
 function detectUom(line: string): string {
   for (const [re, uom] of UNIT_WORDS) if (re.test(line)) return uom;
@@ -122,9 +128,22 @@ function detectUom(line: string): string {
 function cleanDescription(line: string): string {
   return line
     .replace(/[\d.]+/g, ' ')
-    .replace(/بسعر|سعر|@|عدد|كمية|qty|price/gi, ' ')
+    .replace(LABEL_WORDS_RE, ' ')
+    .replace(/[،,؛;:：]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+/**
+ * A line that is only a description, with no number on it. In a labelled block
+ * like `بند: صيانة` / `الكمية: 2` the text lives on one line and the numbers on
+ * the next, so the description is carried forward to the next numbered line.
+ */
+function descriptionOnly(line: string): string | null {
+  if (/\d/.test(line)) return null;
+  if (TAX_RE.test(line) || DISCOUNT_RE.test(line) || TOTAL_RE.test(line)) return null;
+  const text = line.replace(DESC_LABEL_RE, '').replace(/[:：،,؛;]+$/g, '').trim();
+  return text.length >= 3 ? text : null;
 }
 
 /**
@@ -148,8 +167,57 @@ export const ruleBasedProvider: ExtractProvider = {
       }
     }
 
+    const lines = text
+      .split(/\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+
+    // Pass 1: merge labelled blocks. `بند: صيانة` / `الكمية: 2` / `السعر: 500`
+    // describe one item spread over lines, so they are folded into a single
+    // canonical `description qty price` line before parsing.
+    const merged: string[] = [];
+    let block: { desc?: string; qty?: number; price?: number } | null = null;
+    const flush = () => {
+      if (!block) return;
+      if (block.desc !== undefined) {
+        merged.push(
+          [block.desc, block.qty ?? 1, block.price ?? block.qty ?? 0].join(' '),
+        );
+      }
+      block = null;
+    };
+
+    for (const line of lines) {
+      const isDescLabel = DESC_LABEL_RE.test(line);
+      const isQtyLabel = QTY_LABEL_RE.test(line);
+      const isPriceLabel = PRICE_LABEL_RE.test(line);
+
+      if (isDescLabel || isQtyLabel || isPriceLabel) {
+        // A new description label starts a new item.
+        if (isDescLabel && block?.desc !== undefined) flush();
+        block ??= {};
+        const nums = line.match(/\d+(?:\.\d+)?/g);
+        if (isDescLabel) {
+          const name = line.replace(DESC_LABEL_RE, '').replace(/[:：،,؛;]+$/g, '').trim();
+          if (name) block.desc = name;
+        } else if (isQtyLabel && nums?.length) {
+          block.qty = Number(nums[0]);
+        } else if (isPriceLabel && nums?.length) {
+          block.price = Number(nums[nums.length - 1]);
+        }
+        // A labelled line can also close a block once it has a description.
+        if (block.desc !== undefined && block.qty !== undefined && block.price !== undefined) flush();
+        continue;
+      }
+
+      flush();
+      merged.push(line);
+    }
+    flush();
+
     const items: DocumentSpec['items'] = [];
-    for (const rawLine of text.split(/\n|[،,؛;]|(?:\s+و\s+)/)) {
+    let pending: string | null = null;
+    for (const rawLine of merged.join('\n').split(/\n|[،,؛;]|(?:\s+و\s+)/)) {
       const line = rawLine.trim();
       if (!line || line.length < 2) continue;
 
@@ -171,9 +239,16 @@ export const ruleBasedProvider: ExtractProvider = {
       }
 
       const numbers = line.match(/\d+(?:\.\d+)?/g);
-      if (!numbers?.length) continue;
+      if (!numbers?.length) {
+        // Text-only line: remember it as the description for the next numbers.
+        pending = descriptionOnly(line);
+        continue;
+      }
 
-      const description = cleanDescription(line);
+      // Prefer the line's own description when it has one; only fall back to the
+      // carried label text when the line itself cleans down to nothing.
+      const description = cleanDescription(line) || pending;
+      pending = null;
       if (!description) continue;
 
       const qty = Number(numbers[0]);

@@ -162,4 +162,28 @@ describe('ruleBasedProvider', () => {
     expect(spec.items).toEqual([]);
     expect(spec.assumptions.length).toBeGreaterThan(0);
   });
+
+  it('merges a labelled block into one item', async () => {
+    const spec = await extractDocument(
+      {
+        ...input,
+        text: ['عرض سعر لشركة النور', 'بند: صيانة مكيفات', 'الكمية: 2', 'السعر: 500', 'ضريبة 14%'].join('\n'),
+      },
+      ruleBasedProvider,
+    );
+    expect(spec.items).toHaveLength(1);
+    expect(spec.items[0].description).toBe('صيانة مكيفات');
+    expect(spec.items[0].qty).toBe(2);
+    expect(spec.items[0].unitPrice).toBe(500);
+    expect(spec.taxRate).toBe(14);
+  });
+
+  it('keeps a plain line intact when it already names the item', async () => {
+    const spec = await extractDocument(
+      { ...input, text: 'استشارة هندسية 5000' },
+      ruleBasedProvider,
+    );
+    expect(spec.items).toHaveLength(1);
+    expect(spec.items[0].description).toContain('استشارة');
+  });
 });

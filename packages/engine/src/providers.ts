@@ -5,8 +5,8 @@
  * speaks one vendor's API and returns JSON; the shared schema validation in
  * extractDocument is what keeps the model inside its lane.
  */
-import type { DocumentSpec } from '@monarch/schema';
-import type { ExtractInput, ExtractProvider } from './extract.js';
+import { DocumentSpecSchema, type DocumentSpec } from '@monarch/schema';
+import { ExtractError, type ExtractInput, type ExtractProvider } from './extract.js';
 
 /** Default Groq model. Overridable per provider so a key can pick its own. */
 export const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b';
@@ -183,8 +183,9 @@ export function groqProvider(options: ProviderOptions): ExtractProvider {
 
 /**
  * Try each provider in order and return the first valid result. A provider
- * that throws or returns something the schema rejects is skipped, so a
- * single vendor outage degrades rather than fails.
+ * that throws *or* returns something the schema rejects is skipped, so a
+ * vendor returning malformed JSON degrades to the next provider instead of
+ * failing the whole extraction.
  */
 export function chainProvider(providers: ExtractProvider[], onFallback?: (name: string, error: unknown) => void): ExtractProvider {
   if (providers.length === 0) throw new Error('chainProvider needs at least one provider');
@@ -194,7 +195,14 @@ export function chainProvider(providers: ExtractProvider[], onFallback?: (name: 
       let lastError: unknown;
       for (const provider of providers) {
         try {
-          return await provider.extract(input);
+          const raw = await provider.extract(input);
+          const parsed = DocumentSpecSchema.safeParse(raw);
+          if (!parsed.success) {
+            lastError = new ExtractError(`provider "${provider.name}" returned an invalid document`, parsed.error);
+            onFallback?.(provider.name, lastError);
+            continue;
+          }
+          return parsed.data;
         } catch (error) {
           lastError = error;
           onFallback?.(provider.name, error);

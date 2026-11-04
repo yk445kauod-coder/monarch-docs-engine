@@ -38,7 +38,22 @@ import {
 } from '@monarch/schema';
 import { db, type Env, type Sql } from './db.js';
 import { blobStore } from './storage.js';
-import { listPlans, loadOrgPlan, loadUsage, consumeDocument, consumeRender, currentPeriod } from './quota.js';
+import { listPlans, loadOrgPlan, loadUsage, consumeDocument, consumeRender } from './quota.js';
+import {
+  listChannels,
+  createChannel,
+  deleteChannel,
+  findChannelBySource,
+  claimDelivery,
+  completeDelivery,
+  touchChannel,
+  signPayload,
+  parseSignatureHeader,
+  safeEqual,
+  waLink,
+  sha256,
+  type ChannelType,
+} from './channels.js';
 import {
   hashPassword,
   newSerial,
@@ -998,6 +1013,127 @@ app.get('/files', async (c) => {
   return new Response(blob.data, {
     headers: { 'Content-Type': blob.contentType, 'Content-Disposition': `attachment; filename="${key.split('/').pop()}"` },
   });
+});
+
+// -------------------------------------------------------------- channels
+
+app.use('/channels', authMiddleware);
+app.use('/channels/*', authMiddleware);
+
+/** Feature flags per plan, so a channel cannot be enabled on a plan without it. */
+async function channelAllowed(env: Env, orgId: string, type: ChannelType): Promise<boolean> {
+  const plan = await loadOrgPlan(env, orgId);
+  if (!plan) return false;
+  if (type === 'webhook') return plan.webhooksEnabled;
+  if (type === 'whatsapp') return plan.whatsappEnabled;
+  if (type === 'mcp') return plan.mcpEnabled;
+  return false;
+}
+
+app.get('/channels', async (c) => {
+  const channels = await listChannels(c.env, c.get('orgId'));
+  return c.json({ channels });
+});
+
+app.post('/channels', async (c) => {
+  const body = z
+    .object({
+      type: z.enum(['webhook', 'whatsapp', 'mcp']),
+      label: z.string().optional(),
+      source: z.string().min(1).optional(),
+    })
+    .safeParse(await c.req.json().catch(() => ({})));
+  if (!body.success) return c.json({ error: 'invalid_input' }, 400);
+
+  if (!(await channelAllowed(c.env, c.get('orgId'), body.data.type))) {
+    return c.json({ error: 'plan_feature_unavailable', feature: body.data.type }, 402);
+  }
+  const channel = await createChannel(c.env, c.get('orgId'), body.data);
+  return c.json({ channel }, 201);
+});
+
+app.delete('/channels/:id', async (c) => {
+  const ok = await deleteChannel(c.env, c.get('orgId'), c.req.param('id'));
+  if (!ok) return c.json({ error: 'not_found' }, 404);
+  return c.json({ ok: true });
+});
+
+/** A wa.me deep link that opens WhatsApp with the message pre-filled. */
+app.get('/channels/whatsapp/link', async (c) => {
+  const phone = c.req.query('phone');
+  const text = c.req.query('text') ?? '';
+  if (!phone) return c.json({ error: 'missing_phone' }, 400);
+  return c.json({ url: waLink(phone, text) });
+});
+
+/**
+ * Signed inbound webhook. Unauthenticated by design: the caller proves itself
+ * with an HMAC of the raw body, and the channel's source maps it to an org.
+ * Runs the same extract → calc → audit pipeline as the web app and stores a
+ * draft document, so nothing reaches a customer without an audit verdict.
+ */
+app.post('/webhooks/:source', async (c) => {
+  const source = c.req.param('source');
+  const channel = await findChannelBySource(c.env, source);
+  if (!channel) return c.json({ error: 'unknown_source' }, 404);
+
+  const config = (channel.config ?? {}) as { signingSecret?: string };
+  const secret = config.signingSecret;
+  if (!secret) return c.json({ error: 'channel_misconfigured' }, 500);
+
+  const raw = await c.req.text();
+  const signature = parseSignatureHeader(c.req.header('X-Monarch-Signature'));
+  if (!signature) return c.json({ error: 'missing_signature' }, 401);
+  const expected = await signPayload(secret, raw);
+  if (!safeEqual(signature, expected)) return c.json({ error: 'bad_signature' }, 401);
+
+  let payload: { text?: string; kind?: string; language?: string; currency?: string; dedupeKey?: string };
+  try {
+    payload = JSON.parse(raw) as typeof payload;
+  } catch {
+    return c.json({ error: 'invalid_json' }, 400);
+  }
+  if (!payload.text?.trim()) return c.json({ error: 'missing_text' }, 400);
+
+  const orgId = channel.org_id as string;
+  const channelId = channel.id as string;
+
+  // Idempotency: a retried delivery with the same key is acknowledged, not
+  // turned into a second document.
+  const dedupeKey = payload.dedupeKey ?? (await sha256(raw));
+  const deliveryId = await claimDelivery(c.env, channelId, dedupeKey);
+  if (!deliveryId) return c.json({ ok: true, duplicate: true }, 200);
+
+  try {
+    const kind = (payload.kind ?? 'quote') as DocumentSpec['kind'];
+    const spec = await extractDocument(
+      {
+        kind,
+        language: (payload.language ?? 'ar') as DocumentSpec['language'],
+        currency: payload.currency ?? 'EGP',
+        text: payload.text,
+      },
+      extractionProvider(c.env),
+    );
+    const { computed, report } = await computeAndAudit(c.env, orgId, spec);
+    const clientId = await resolveClientId(c.env, orgId, spec);
+    const serial = spec.serial ?? newSerial(spec.kind);
+
+    const [doc] = await db(c.env)`
+      insert into documents (org_id, kind, serial, client_id, status, spec, computed, audit, created_by)
+      values (${orgId}, ${spec.kind}, ${serial}, ${clientId}, ${report.verdict},
+              ${JSON.stringify(spec)}::jsonb, ${JSON.stringify(computed)}::jsonb,
+              ${JSON.stringify(report)}::jsonb, null)
+      returning id, kind, serial, status`;
+
+    await completeDelivery(c.env, deliveryId, 'sent', `document ${serial}`, doc!.id as string);
+    await touchChannel(c.env, channelId);
+    return c.json({ document: doc, spec, computed, audit: report }, 201);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'unknown';
+    await completeDelivery(c.env, deliveryId, 'failed', message);
+    return c.json({ error: 'extract_failed', detail: message }, 422);
+  }
 });
 
 // ------------------------------------------------------- extract provider

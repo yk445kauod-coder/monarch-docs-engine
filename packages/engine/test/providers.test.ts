@@ -11,6 +11,16 @@ import type { ExtractInput } from '../src/extract.js';
 
 const input: ExtractInput = { kind: 'quote', language: 'ar', currency: 'EGP', text: 'صيانة مكيف ٢ وحدة' };
 
+/** A minimal spec the schema accepts, used to stand in for a provider result. */
+const validSpec = (title: string) => ({
+  kind: 'quote' as const,
+  title,
+  currency: 'EGP',
+  language: 'ar' as const,
+  client: { name: 'عميل' },
+  items: [{ description: 'صيانة', qty: 2, uom: 'وحدة', unitPrice: 500 }],
+});
+
 const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
@@ -99,19 +109,28 @@ describe('groqProvider', () => {
 
 describe('chainProvider', () => {
   it('returns the first successful result without calling later providers', async () => {
-    const first = { name: 'first', extract: vi.fn(async () => ({ ok: 1 })) };
-    const second = { name: 'second', extract: vi.fn(async () => ({ ok: 2 })) };
+    const first = { name: 'first', extract: vi.fn(async () => validSpec('first')) };
+    const second = { name: 'second', extract: vi.fn(async () => validSpec('second')) };
     const out = await chainProvider([first, second]).extract(input);
-    expect(out).toEqual({ ok: 1 });
+    expect(out.title).toBe('first');
     expect(second.extract).not.toHaveBeenCalled();
   });
 
   it('falls through to the next provider when one throws', async () => {
     const errors: string[] = [];
     const first = { name: 'first', extract: async () => { throw new Error('down'); } };
-    const second = { name: 'second', extract: async () => ({ ok: 2 }) };
+    const second = { name: 'second', extract: async () => validSpec('second') };
     const out = await chainProvider([first, second], (name) => errors.push(name)).extract(input);
-    expect(out).toEqual({ ok: 2 });
+    expect(out.title).toBe('second');
+    expect(errors).toEqual(['first']);
+  });
+
+  it('falls through when a provider returns a spec the schema rejects', async () => {
+    const errors: string[] = [];
+    const first = { name: 'first', extract: async () => ({ title: 'no items' }) };
+    const second = { name: 'second', extract: async () => validSpec('second') };
+    const out = await chainProvider([first, second], (name) => errors.push(name)).extract(input);
+    expect(out.title).toBe('second');
     expect(errors).toEqual(['first']);
   });
 
@@ -119,6 +138,12 @@ describe('chainProvider', () => {
     const first = { name: 'first', extract: async () => { throw new Error('one'); } };
     const second = { name: 'second', extract: async () => { throw new Error('two'); } };
     await expect(chainProvider([first, second]).extract(input)).rejects.toThrow('two');
+  });
+
+  it('throws when every provider returns an invalid document', async () => {
+    const first = { name: 'first', extract: async () => ({}) };
+    const second = { name: 'second', extract: async () => ({}) };
+    await expect(chainProvider([first, second]).extract(input)).rejects.toThrow('invalid document');
   });
 
   it('refuses an empty provider list', () => {
