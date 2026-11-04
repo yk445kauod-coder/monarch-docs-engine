@@ -34,6 +34,8 @@ Engine = pure TS (extract → calc → audit → render). LLM returns JSON only;
 - Tests use the SDK's `InMemoryTransport.createLinkedPair()` for a real client↔server round-trip (`apps/api/test/mcp.test.ts`).
 
 ## Environment quirks (learned the hard way)
+- **`@neondatabase/serverless` does NOT support nested `sql` fragments.** Interpolating one `sql\`\`` result into another leaks its literal template text into the query → Postgres `42601`. Build conditionals from scalar params only (e.g. `case when ${flag} then now() else null end`, `(${scope==='all'} or (col is not null) = ${want})`).
+- **Three Neon DBs.** Staging = root `.dev.vars` `NEON_STAGING_URL` (`sanad-staging`). The local API uses `apps/api/.dev.vars` `NEON_DATABASE_URL` (`ep-dry-darkness-bcgh9shg`). Prod = root `.dev.vars` `NEON_DATABASE_URL` (`sanad`), left at migration 0001. Confirm which URL you target before migrating.
 - **Gemini model aliases rot fast.** `gemini-2.0-flash` is gone (404). Probe `GET /v1beta/models?key=…` and prefer the `gemini-flash-latest` alias. Google's own error text suggesting `gemini-3.8-flash` was wrong — that model 404s. `gemini-3-flash-preview` works; `gemini-flash-latest` is occasionally 503.
 - Groq design calls hit `429` under load; the chain provider falls back to the next provider, then to rules. A rules-sourced plan is normal, not a bug.
 - `.wrangler/` temp bundles were committed historically; now gitignored. `wrangler dev` rewrites them each start.
@@ -47,5 +49,6 @@ Engine = pure TS (extract → calc → audit → render). LLM returns JSON only;
 - Raw `audit()` requires a schema-parsed spec (needs `spec.requirements`); a hand-built object throws `Cannot read properties of undefined (reading 'forEach')`. Parse with `DocumentSpecSchema` first.
 
 ## Verify commands
-- Tests: `npx vitest run` (219 passing, 18 files). Typecheck: `npm run typecheck` (root `tsc -b`). Web: `npm run build -w @monarch/web` (root `tsc -b` does NOT cover the web app).
+- Tests: `npx vitest run` (240 passing, 19 files). Typecheck: `npm run typecheck` (root `tsc -b`). Web: `npm run build -w @monarch/web` (root `tsc -b` does NOT cover the web app).
+- Live API check: `wrangler dev --port 8787 --local` from `apps/api/` (needs `.dev.vars`); a stale server keeps serving old code, so kill it first.
 - API dry-run bundle: `npx wrangler deploy --dry-run --outdir /tmp/out --config apps/api/wrangler.toml`.
