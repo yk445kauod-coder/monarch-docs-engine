@@ -223,10 +223,37 @@ export interface SessionUser {
   org_id: string;
   org_name: string;
   plan: string;
+  usage?: { period: string; documentsCreated: number; rendersCount: number; llmTokens: number };
+  planDetail?: {
+    id: string;
+    name: string;
+    priceMonthlyUsd: number;
+    documentsPerMonth: number | null;
+    seats: number | null;
+    seatsUsed?: number;
+  };
 }
 
 export async function me(): Promise<SessionUser> {
-  return request<SessionUser>('/me');
+  // `/me` returns the plan as an object; keep the id available as a plain string too.
+  const raw = await request<Omit<SessionUser, 'plan'> & { plan: string | NonNullable<SessionUser['planDetail']> }>('/me');
+  const detail = typeof raw.plan === 'object' ? raw.plan : undefined;
+  return { ...raw, plan: detail ? detail.id : (raw.plan as string), planDetail: detail };
+}
+
+export interface PlanRecord {
+  id: string;
+  name: string;
+  priceMonthlyUsd: number;
+  documentsPerMonth: number | null;
+  seats: number | null;
+  whatsappEnabled: boolean;
+  webhooksEnabled: boolean;
+  mcpEnabled: boolean;
+}
+
+export async function listPlans(): Promise<{ plans: PlanRecord[] }> {
+  return request<{ plans: PlanRecord[] }>('/pricing');
 }
 
 export interface ClientRecord {

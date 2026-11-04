@@ -38,6 +38,7 @@ import {
 } from '@monarch/schema';
 import { db, type Env, type Sql } from './db.js';
 import { blobStore } from './storage.js';
+import { listPlans, loadOrgPlan, loadUsage, consumeDocument, consumeRender, currentPeriod } from './quota.js';
 import {
   hashPassword,
   newSerial,
@@ -169,7 +170,23 @@ app.get('/me', async (c) => {
     select u.id, u.email, u.role, o.id as org_id, o.name as org_name, o.plan
     from users u join orgs o on o.id = u.org_id
     where u.id = ${c.get('userId')} limit 1`;
-  return c.json(rows[0] ?? {});
+  const user = rows[0];
+  if (!user) return c.json({});
+
+  const [plan, usage, seats] = await Promise.all([
+    loadOrgPlan(c.env, c.get('orgId')),
+    loadUsage(c.env, c.get('orgId')),
+    sql`select count(*)::int as count from users where org_id = ${c.get('orgId')}`,
+  ]);
+  return c.json({ ...user, usage, plan: { ...plan, seatsUsed: Number(seats[0]?.count ?? 1) } });
+});
+
+// --------------------------------------------------------------- pricing
+
+/** The public plan catalogue, read from the DB so pricing needs no deploy. */
+app.get('/pricing', async (c) => {
+  const plans = await listPlans(c.env);
+  return c.json({ plans });
 });
 
 // ---------------------------------------------------------------- brands
@@ -565,6 +582,17 @@ app.post('/documents', async (c) => {
 
   const spec = parsed.data;
   const orgId = c.get('orgId');
+
+  // Plan gate: creating a document is what the monthly quota counts.
+  const plan = await loadOrgPlan(c.env, orgId);
+  const quota = await consumeDocument(c.env, orgId, plan?.documentsPerMonth ?? null);
+  if (!quota.allowed) {
+    return c.json(
+      { error: 'quota_exceeded', used: quota.used, limit: quota.limit, plan: plan?.id ?? 'free' },
+      402,
+    );
+  }
+
   const { computed, report } = await computeAndAudit(c.env, orgId, spec);
   const clientId = await resolveClientId(c.env, orgId, spec, body.data.clientId);
 
@@ -868,6 +896,10 @@ app.post('/documents/:id/render', async (c) => {
     where id = ${c.req.param('id')} and org_id = ${orgId} limit 1`;
   const doc = rows[0];
   if (!doc) return c.json({ error: 'not_found' }, 404);
+
+  // Renders are counted for usage visibility. No plan caps them today, so the
+  // call never denies; the guard is there for when a plan sets a limit.
+  await consumeRender(c.env, orgId, null);
 
   const brand = await loadBrand(c.env, orgId, body.data.brandId);
   const spec: DocumentSpec & { serial?: string } = {

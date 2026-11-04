@@ -18,6 +18,7 @@ import {
   updateDocument,
   deleteDocument,
   renderDocument,
+  ApiError,
   type AuditReport,
   type DesignPlanResponse,
   type DocumentRecord,
@@ -192,6 +193,15 @@ export default function App() {
     }
   }, []);
 
+  /** Keep the quota badge current after a save creates a new document. */
+  const refreshUsage = useCallback(async () => {
+    try {
+      setSession(await me());
+    } catch {
+      // The badge simply stays at its last value.
+    }
+  }, []);
+
   const saveCompanySetup = async (e: React.FormEvent) => {
     e.preventDefault();
     const payload = {
@@ -239,14 +249,20 @@ export default function App() {
       const result = currentDocId
         ? await updateDocument(currentDocId, spec)
         : await createDocument(spec);
-      if (!currentDocId) setCurrentDocId(result.document.id);
+      if (!currentDocId) {
+        setCurrentDocId(result.document.id);
+        await refreshUsage();
+      }
       setAudit(result.audit);
       await refreshDocuments();
       setSaveState('saved');
-    } catch {
+    } catch (err) {
       setSaveState('error');
+      if (err instanceof ApiError && err.code === 'quota_exceeded') {
+        alert('وصلت للحد الأقصى من المستندات في باقتك هذا الشهر. قم بترقية الباقة للمتابعة.');
+      }
     }
-  }, [session, isSetup, currentDocId, toSpec, refreshDocuments]);
+  }, [session, isSetup, currentDocId, toSpec, refreshDocuments, refreshUsage]);
 
   /** Debounced auto-save: the editor fires on every keystroke. */
   const saveTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -441,6 +457,12 @@ export default function App() {
         <div className="p-8 border-b border-slate-100 bg-slate-900 text-white shrink-0 flex justify-between items-center">
           <h1 className="text-3xl font-black flex items-center gap-3 tracking-tighter"><SparklesIcon className="h-9 w-9 text-indigo-400" />Monarch</h1>
           <div className="flex items-center gap-2">
+            {session.usage && (
+              <span className="text-[10px] font-black px-3 py-1.5 rounded-full tracking-widest bg-white/10" title={`باقة ${session.planDetail?.name ?? session.plan}`}>
+                {session.usage.documentsCreated}
+                {session.planDetail?.documentsPerMonth != null ? `/${session.planDetail.documentsPerMonth}` : ''} مستند
+              </span>
+            )}
             <span className={`text-[10px] font-black px-3 py-1.5 rounded-full tracking-widest ${saveState === 'error' ? 'bg-red-500/80' : saveState === 'saving' ? 'bg-amber-500/80' : 'bg-emerald-500/80'}`}>
               {saveState === 'error' ? 'فشل الحفظ' : saveState === 'saving' ? 'جارٍ الحفظ…' : 'محفوظ'}
             </span>
