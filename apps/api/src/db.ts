@@ -7,6 +7,7 @@ export interface Env {
   GROQ_API_KEY?: string;
   ENVIRONMENT: string;
   DEFAULT_TAX_RATE: string;
+  APP_ORIGIN?: string;
   R2?: R2Bucket;
 }
 

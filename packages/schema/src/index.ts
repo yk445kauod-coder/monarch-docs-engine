@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export * from './fonts.js';
+
 /**
  * DocumentSpec is the single source of truth produced by extraction.
  * The LLM may only produce this shape — never totals, never files.
@@ -28,8 +30,18 @@ export const RequirementSchema = z.object({
   sourceRef: z.string().optional(),
 });
 
+export const SlideSchema = z.object({
+  title: z.string().min(1),
+  /** Bullet points; kept short so a slide never overflows. */
+  bullets: z.array(z.string()).default([]),
+  /** Optional speaker note, not rendered on the slide face. */
+  note: z.string().optional(),
+  layout: z.enum(['title', 'bullets', 'closing']).default('bullets'),
+});
+export type Slide = z.infer<typeof SlideSchema>;
+
 export const DocumentSpecSchema = z.object({
-  kind: z.enum(['quote', 'slides', 'sheet']),
+  kind: z.enum(['quote', 'invoice', 'slides', 'sheet']),
   title: z.string().min(1),
   currency: z.string().min(1),
   language: z.enum(['ar', 'en']),
@@ -48,6 +60,8 @@ export const DocumentSpecSchema = z.object({
   requirements: z.array(RequirementSchema).default([]),
   /** What the extractor assumed, surfaced for human review. */
   assumptions: z.array(z.string()).default([]),
+  /** Slide deck outline. Only used when kind is 'slides'. */
+  slides: z.array(SlideSchema).default([]),
 });
 
 export type QuoteItem = z.infer<typeof QuoteItemSchema>;
@@ -56,11 +70,28 @@ export type DocumentSpec = z.infer<typeof DocumentSpecSchema>;
 
 export const BrandKitSchema = z.object({
   name: z.string(),
+  /** Business website. Used to fetch the design system, logo and fonts. */
+  website: z.string().nullable().optional(),
   logoUrl: z.string().nullable().optional(),
+  /** Alternate logo for dark surfaces. */
+  logoDarkUrl: z.string().nullable().optional(),
+  email: z.string().nullable().optional(),
+  phone: z.string().nullable().optional(),
+  address: z.string().nullable().optional(),
+  taxId: z.string().nullable().optional(),
   primaryColor: z.string().default('#0B1B3A'),
   accentColor: z.string().default('#F59E0B'),
+  /** Text and surface tokens pulled from the site's design system. */
+  inkColor: z.string().default('#111827'),
+  surfaceColor: z.string().default('#F8FAFC'),
+  /** Separate font choices so a document can pair an Arabic and a Latin face. */
+  arabicFont: z.string().default('ibm-plex-arabic'),
+  latinFont: z.string().default('inter'),
   fontFamily: z.string().default('Reem Kufi'),
   templateId: z.string().default('professional'),
+  /** Provenance of the brand kit, shown in the UI. */
+  source: z.enum(['manual', 'website']).default('manual'),
+  fetchedAt: z.string().nullable().optional(),
 });
 export type BrandKit = z.infer<typeof BrandKitSchema>;
 
