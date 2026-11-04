@@ -8,6 +8,11 @@
 import type { DocumentSpec } from '@monarch/schema';
 import type { ExtractInput, ExtractProvider } from './extract.js';
 
+/** Default Groq model. Overridable per provider so a key can pick its own. */
+export const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b';
+/** Default Gemini model. */
+export const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest';
+
 /** JSON Schema handed to the model so it cannot invent a different shape. */
 export const EXTRACTION_JSON_SCHEMA = {
   type: 'object',
@@ -122,7 +127,7 @@ const postJson = async (
 
 /** Google Gemini, using a response schema so the model returns JSON. */
 export function geminiProvider(options: ProviderOptions): ExtractProvider {
-  const model = options.model ?? 'gemini-2.0-flash';
+  const model = options.model ?? DEFAULT_GEMINI_MODEL;
   const doFetch = options.fetchImpl ?? fetch;
   return {
     name: 'gemini',
@@ -148,7 +153,7 @@ export function geminiProvider(options: ProviderOptions): ExtractProvider {
 
 /** Groq, using OpenAI-compatible JSON mode. */
 export function groqProvider(options: ProviderOptions): ExtractProvider {
-  const model = options.model ?? 'llama-3.3-70b-versatile';
+  const model = options.model ?? DEFAULT_GROQ_MODEL;
   const doFetch = options.fetchImpl ?? fetch;
   return {
     name: 'groq',

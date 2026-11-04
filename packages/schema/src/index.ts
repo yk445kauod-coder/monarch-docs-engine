@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export * from './fonts.js';
+export * from './design.js';
 
 /**
  * DocumentSpec is the single source of truth produced by extraction.

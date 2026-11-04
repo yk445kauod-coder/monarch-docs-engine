@@ -32,3 +32,6 @@ apps/api/.dev.vars
 # build artifacts
 *.tsbuildinfo
 dist
+
+# wrangler build artifacts
+.wrangler/

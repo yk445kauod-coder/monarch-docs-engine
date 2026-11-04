@@ -1,13 +1,14 @@
 /**
  * Web-artifact slide deck.
  *
- * A self-contained HTML presentation: one file, no build step, no network
- * dependency beyond the Google Fonts stylesheet. It applies the brand kit's
- * colours and the chosen Arabic and Latin fonts, and switches direction for
- * Arabic. Meant to be embedded in an iframe or opened directly.
+ * Renders the neutral slide model from the layout engine as one self-contained
+ * HTML presentation: absolute-positioned blocks in the brand's colours and the
+ * chosen Arabic and Latin fonts. One file, no build step, no runtime
+ * dependency beyond the Google Fonts stylesheet.
  */
 import { fontStack, googleFontsUrl } from '@monarch/schema';
-import type { BrandKit, ComputedDoc, DocumentSpec, Slide } from '@monarch/schema';
+import type { BrandKit, ColorRole, DeckDesign, SlideBlock } from '@monarch/schema';
+import { SLIDE_SIZE } from './layout.js';
 
 const escapeHtml = (s: string): string =>
   s
@@ -17,27 +18,6 @@ const escapeHtml = (s: string): string =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
-const LABELS = {
-  ar: { total: 'الإجمالي', terms: 'شروط الدفع', next: 'التالي', prev: 'السابق' },
-  en: { total: 'Total', terms: 'Payment terms', next: 'Next', prev: 'Previous' },
-} as const;
-
-/** Derive an outline from the line items when the extractor gave none. */
-function outline(spec: DocumentSpec): Slide[] {
-  if (spec.slides.length > 0) return spec.slides;
-  const rtl = spec.language === 'ar';
-  const slides: Slide[] = [];
-  if (spec.items.length > 0) {
-    slides.push({
-      title: rtl ? 'نطاق العمل' : 'Scope of work',
-      bullets: spec.items.slice(0, 8).map((i) => `${i.description} — ${i.qty} ${i.uom}`),
-      layout: 'bullets',
-    });
-  }
-  if (spec.notes) slides.push({ title: rtl ? 'ملاحظات' : 'Notes', bullets: [spec.notes], layout: 'bullets' });
-  return slides;
-}
-
 export interface DeckHtmlOptions {
   /** Google Fonts stylesheet URL to inject. Defaults to one built from the brand fonts. */
   fontsUrl?: string;
@@ -46,63 +26,71 @@ export interface DeckHtmlOptions {
 }
 
 /**
- * Brand-locked HTML deck. Pure: takes JSON + computed numbers + brand kit and
+ * Brand-locked HTML deck. Pure: takes the laid-out design and brand kit and
  * returns a UTF-8 HTML document.
  */
-export function renderDeckHtml(
-  spec: DocumentSpec,
-  computed: ComputedDoc,
-  brand: BrandKit,
-  options: DeckHtmlOptions = {},
-): Uint8Array {
-  const rtl = spec.language === 'ar';
-  const t = LABELS[spec.language];
+export function renderDeckHtml(design: DeckDesign, brand: BrandKit, options: DeckHtmlOptions = {}): Uint8Array {
+  const rtl = design.slides[0]?.rtl ?? false;
   const arabicStack = fontStack(brand.arabicFont, 'arabic');
   const latinStack = fontStack(brand.latinFont, 'latin');
-  const fontsUrl = options.fontsUrl ?? googleFontsUrl([brand.arabicFont, brand.latinFont].filter(Boolean) as string[]);
+  const fontsUrl =
+    options.fontsUrl ?? googleFontsUrl([brand.arabicFont, brand.latinFont].filter(Boolean) as string[]);
   const interactive = options.interactive ?? true;
 
-  const cover = `
-    <section class="slide cover" data-slide="0">
-      <div class="band"></div>
-      <div class="cover-body">
-        <div class="brand">${escapeHtml(brand.name)}</div>
-        <h1>${escapeHtml(spec.title)}</h1>
-        <p class="meta">${escapeHtml(spec.client.name || '')}</p>
-        <p class="meta small">${escapeHtml([spec.serial, spec.date].filter(Boolean).join('  ·  '))}</p>
-      </div>
-      <div class="accent-band"></div>
-    </section>`;
+  const colorVars = (): string => {
+    const vars: Record<ColorRole, string> = {
+      primary: brand.primaryColor,
+      accent: brand.accentColor,
+      accent2: design.theme.accent2 ?? brand.accentColor,
+      ink: brand.inkColor,
+      surface: design.theme.surface ?? brand.surfaceColor,
+      white: '#ffffff',
+    };
+    return Object.entries(vars)
+      .map(([k, v]) => `--${k}: ${v};`)
+      .join(' ');
+  };
 
-  const contentSlides = outline(spec)
-    .map((slide, i) => {
-      const bullets = slide.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('');
-      return `
-    <section class="slide content" data-slide="${i + 1}">
-      <div class="tab"></div>
-      <h2>${escapeHtml(slide.title)}</h2>
-      <ul>${bullets}</ul>
-      <span class="page">${i + 1}</span>
-    </section>`;
-    })
-    .join('');
+  const blockHtml = (block: SlideBlock): string => {
+    const box = `left:${((block.block.x / SLIDE_SIZE.width) * 100).toFixed(3)}%;top:${((block.block.y / SLIDE_SIZE.height) * 100).toFixed(3)}%;width:${((block.block.w / SLIDE_SIZE.width) * 100).toFixed(3)}%;height:${((block.block.h / SLIDE_SIZE.height) * 100).toFixed(3)}%;`;
+    if (block.kind === 'rule') {
+      return `<div class="rule" style="${box}background:var(--${block.colorRole});"></div>`;
+    }
+    if (block.kind === 'image') {
+      return block.url
+        ? `<img class="image" src="${escapeHtml(block.url)}" alt="" style="${box}border-radius:${block.radius}px;" />`
+        : `<div class="image placeholder" style="${box}border-radius:${block.radius}px;"></div>`;
+    }
+    if (block.kind === 'panel') {
+      const kids = block.children
+        .map(
+          (child) =>
+            `<div class="text" style="left:${((child.block.x - block.block.x) / block.block.w * 100).toFixed(2)}%;top:${((child.block.y - block.block.y) / block.block.h * 100).toFixed(2)}%;width:${(child.block.w / block.block.w * 100).toFixed(2)}%;height:${(child.block.h / block.block.h * 100).toFixed(2)}%;` +
+            `font-size:${child.size}pt;font-weight:${child.weight};color:var(--${child.colorRole});text-align:${child.align === 'center' ? 'center' : child.align === 'end' ? (child.rtl ? 'left' : 'right') : child.rtl ? 'right' : 'left'};` +
+            `display:flex;align-items:center;justify-content:${child.align === 'center' ? 'center' : child.align === 'end' ? 'flex-end' : 'flex-start'};">${escapeHtml(child.text)}</div>`,
+        )
+        .join('');
+      return `<div class="panel" style="${box}background:var(--${block.fillRole});border-radius:${block.radius}px;">${kids}</div>`;
+    }
+    const align = block.align === 'center' ? 'center' : block.align === 'end' ? (block.rtl ? 'left' : 'right') : block.rtl ? 'right' : 'left';
+    const justify = block.align === 'center' ? 'center' : block.align === 'end' ? 'flex-end' : 'flex-start';
+    return (
+      `<div class="text${block.bullet ? ' bullet' : ''}" style="${box}` +
+      `font-size:${block.size}pt;font-weight:${block.weight};color:var(--${block.colorRole});text-align:${align};` +
+      `display:flex;align-items:${block.size >= 30 ? 'center' : 'flex-start'};justify-content:${justify};">${escapeHtml(block.text)}</div>`
+    );
+  };
 
-  const closing = `
-    <section class="slide closing" data-slide="${outline(spec).length + 1}">
-      <div class="closing-body">
-        <div class="label">${escapeHtml(t.total)}</div>
-        <div class="total">${escapeHtml(computed.total)} <span class="cur">${escapeHtml(spec.currency)}</span></div>
-        <div class="brand">${escapeHtml(brand.name)}</div>
-        ${spec.paymentTerms ? `<div class="meta">${escapeHtml(t.terms)}: ${escapeHtml(spec.paymentTerms)}</div>` : ''}
-      </div>
-    </section>`;
+  const slideHtml = (index: number): string => {
+    const slide = design.slides[index];
+    const bg = slide.backgroundEnd
+      ? `linear-gradient(135deg, var(--${slide.background}), var(--${slide.backgroundEnd}))`
+      : `var(--${slide.background})`;
+    return `<section class="slide" data-slide="${index}" style="background:${bg};">${slide.blocks.map(blockHtml).join('')}</section>`;
+  };
 
   const nav = interactive
-    ? `<nav class="nav">
-      <button id="prev" aria-label="${escapeHtml(t.prev)}">‹</button>
-      <span id="counter">1 / ${outline(spec).length + 2}</span>
-      <button id="next" aria-label="${escapeHtml(t.next)}">›</button>
-    </nav>`
+    ? `<nav class="nav"><button id="prev" aria-label="previous">‹</button><span id="counter">1 / ${design.slides.length}</span><button id="next" aria-label="next">›</button></nav>`
     : '';
 
   const script = interactive
@@ -126,66 +114,37 @@ export function renderDeckHtml(
     : '<script>document.querySelectorAll(".slide").forEach(s => s.classList.add("active"));</script>';
 
   const html = `<!doctype html>
-<html lang="${spec.language}" dir="${rtl ? 'rtl' : 'ltr'}">
+<html lang="${rtl ? 'ar' : 'en'}" dir="${rtl ? 'rtl' : 'ltr'}">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>${escapeHtml(spec.title)} — ${escapeHtml(brand.name)}</title>
+<title>${escapeHtml(brand.name)}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="${escapeHtml(fontsUrl)}" />
 <style>
-  :root {
-    --primary: ${brand.primaryColor};
-    --accent: ${brand.accentColor};
-    --ink: ${brand.inkColor};
-    --surface: ${brand.surfaceColor};
-    --font-arabic: ${arabicStack};
-    --font-latin: ${latinStack};
-    --font: ${rtl ? arabicStack : latinStack};
-  }
+  :root { ${colorVars()} --font-arabic: ${arabicStack}; --font-latin: ${latinStack}; --font: ${rtl ? arabicStack : latinStack}; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: #0b1020; color: var(--ink); }
+  html, body { margin: 0; height: 100%; background: #0b1020; }
   body { font-family: var(--font); }
   .deck { position: relative; height: 100%; overflow: hidden; }
-  .slide {
-    position: absolute; inset: 0; display: none;
-    background: #fff; padding: 6vh 7vw;
-  }
+  .slide { position: absolute; inset: 0; display: none; }
   .slide.active { display: block; animation: fade .25s ease; }
-  @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-  h1, h2 { color: var(--primary); font-family: var(--font); line-height: 1.15; margin: 0 0 .6em; }
-  h1 { font-size: clamp(2rem, 5vw, 3.6rem); }
-  h2 { font-size: clamp(1.5rem, 3.4vw, 2.4rem); }
-  .cover { display: none; }
-  .cover.active { display: flex; flex-direction: column; justify-content: center; }
-  .band { position: absolute; top: 0; inset-inline: 0; height: 1.1vh; background: var(--primary); }
-  .accent-band { position: absolute; bottom: 0; inset-inline: 0; height: .7vh; background: var(--accent); }
-  .cover-body { max-width: 60ch; }
-  .brand { color: var(--primary); font-weight: 700; letter-spacing: .01em; }
-  .cover .brand { font-size: 1.1rem; margin-bottom: 1.2rem; }
-  .meta { color: var(--ink); opacity: .75; }
-  .meta.small { font-size: .85rem; opacity: .55; }
-  .tab { position: absolute; inset-inline-start: 0; top: 0; bottom: 0; width: .5vw; background: var(--accent); }
-  .content ul { margin: 0; padding-inline-start: 1.4em; display: grid; gap: .55em; font-size: clamp(1rem, 1.7vw, 1.35rem); }
-  .content li::marker { color: var(--accent); }
-  .page { position: absolute; inset-inline-end: 3vw; bottom: 3vh; color: var(--accent); font-weight: 700; }
-  .closing { display: none; background: var(--primary); color: #fff; }
-  .closing.active { display: flex; align-items: center; }
-  .closing .label { color: var(--accent); font-size: 1.1rem; }
-  .closing .total { font-size: clamp(2.4rem, 6vw, 4.5rem); font-weight: 800; margin: .2em 0 .6em; }
-  .closing .cur { font-size: .45em; opacity: .8; }
-  .closing .brand { color: #fff; margin-bottom: .4rem; }
-  .closing .meta { color: #fff; opacity: .8; }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  .text, .panel, .rule, .image { position: absolute; }
+  .text { line-height: 1.2; white-space: pre-wrap; overflow: hidden; }
+  .text.bullet::before { content: "•"; color: var(--accent); margin-inline-end: .5em; }
+  .rule { border-radius: 2px; }
+  .panel { overflow: hidden; }
+  .panel .text { position: absolute; }
+  .image { object-fit: cover; }
+  .image.placeholder { border: 2px solid var(--primary); background: var(--surface); }
   .nav {
     position: absolute; inset-inline-end: 2vw; bottom: 2vh; display: flex; align-items: center; gap: .6rem;
     background: rgba(0,0,0,.45); color: #fff; border-radius: 999px; padding: .35rem .8rem;
-    font-size: .9rem; backdrop-filter: blur(6px);
+    font-size: .9rem; backdrop-filter: blur(6px); z-index: 10;
   }
-  .nav button {
-    all: unset; cursor: pointer; width: 1.8rem; height: 1.8rem; text-align: center; line-height: 1.8rem;
-    border-radius: 999px; background: rgba(255,255,255,.15); font-size: 1.2rem;
-  }
+  .nav button { all: unset; cursor: pointer; width: 1.8rem; height: 1.8rem; text-align: center; line-height: 1.8rem; border-radius: 999px; background: rgba(255,255,255,.15); font-size: 1.2rem; }
   .nav button:hover { background: var(--accent); color: var(--primary); }
   @media print {
     .slide, .slide.active { display: block !important; position: relative; page-break-after: always; height: 100vh; }
@@ -195,9 +154,7 @@ export function renderDeckHtml(
 </head>
 <body>
 <div class="deck">
-  ${cover}
-  ${contentSlides}
-  ${closing}
+  ${design.slides.map((_, i) => slideHtml(i)).join('\n  ')}
   ${nav}
 </div>
 ${script}

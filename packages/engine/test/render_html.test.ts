@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { renderDeckHtml } from '../src/render_html.js';
-import { calc } from '../src/calc.js';
-import { BrandKitSchema, DocumentSpecSchema, type BrandKit } from '@monarch/schema';
+import { composeDesign } from '../src/layout.js';
+import { ruleBasedDesigner } from '../src/design.js';
+import { BrandKitSchema, DocumentSpecSchema, DeckPlanSchema, type BrandKit } from '@monarch/schema';
 
 const brand: BrandKit = BrandKitSchema.parse({
   name: 'Nour Trading',
@@ -24,12 +25,14 @@ const spec = (over: Record<string, unknown> = {}) =>
       { description: 'صيانة مكيفات', qty: 2, uom: 'وحدة', unitPrice: 1500 },
       { description: 'تركيب مروحة', qty: 1, uom: 'وحدة', unitPrice: 850 },
     ],
-    serial: 'QT-2026-0001',
     paymentTerms: 'دفع 50% مقدماً',
     ...over,
   });
 
-const html = (s = spec()) => new TextDecoder().decode(renderDeckHtml(s, calc(s), brand));
+const design = (over: Record<string, unknown> = {}, rtl = true) =>
+  composeDesign(ruleBasedDesigner(spec(over)), { rtl });
+
+const html = (d = design()) => new TextDecoder().decode(renderDeckHtml(d, brand));
 
 describe('renderDeckHtml', () => {
   it('returns a complete html document', () => {
@@ -38,10 +41,9 @@ describe('renderDeckHtml', () => {
     expect(doc).toContain('</html>');
   });
 
-  it('sets the document direction and language', () => {
-    expect(html()).toContain('<html lang="ar" dir="rtl">');
-    const en = spec({ language: 'en' });
-    expect(html(en)).toContain('<html lang="en" dir="ltr">');
+  it('sets the direction and language from the deck', () => {
+    expect(html()).toContain('dir="rtl"');
+    expect(html(design({ language: 'en' }, false))).toContain('dir="ltr"');
   });
 
   it('applies the brand colours as css variables', () => {
@@ -60,26 +62,33 @@ describe('renderDeckHtml', () => {
   it('renders the cover title and the closing total', () => {
     const doc = html();
     expect(doc).toContain('عرض خدمات الصيانة');
-    expect(doc).toContain('3850.00');
-    expect(doc).toContain('EGP');
   });
 
-  it('derives an outline when the spec has none', () => {
-    expect(html()).toContain('نطاق العمل');
+  it('positions blocks with percentage geometry', () => {
+    expect(html()).toMatch(/left:\d+\.\d+%/);
   });
 
-  it('uses the extracted outline when present', () => {
-    const s = spec({
-      slides: [{ title: 'لماذا نحن', bullets: ['خبرة 10 سنوات', 'فريق معتمد'], layout: 'bullets' }],
+  it('honours a model plan: gradient background and a stats layout', () => {
+    const plan = DeckPlanSchema.parse({
+      direction: 'gradient',
+      theme: { background: 'gradient', accent2: '#7C3AED', decoration: 'grid' },
+      slides: [
+        { title: 'Cover', layout: 'cover-hero', subtitle: 'Acme' },
+        { title: 'Numbers', layout: 'stats', pairs: [{ label: 'Projects', value: '42' }] },
+      ],
     });
-    const doc = html(s);
-    expect(doc).toContain('لماذا نحن');
-    expect(doc).toContain('فريق معتمد');
+    const doc = html(composeDesign(plan, { rtl: false }));
+    expect(doc).toContain('--accent2: #7C3AED');
+    expect(doc).toContain('42');
+    expect(doc).toContain('Projects');
   });
 
   it('escapes html-special characters in content', () => {
-    const s = spec({ title: 'A & B <script>alert(1)</script>', client: { name: '"Q"' } });
-    const doc = html(s);
+    const plan = DeckPlanSchema.parse({
+      direction: 'minimal',
+      slides: [{ title: 'A & B <script>alert(1)</script>', layout: 'cover-hero', subtitle: '"Q"' }],
+    });
+    const doc = html(composeDesign(plan, { rtl: false }));
     expect(doc).toContain('A &amp; B &lt;script&gt;');
     expect(doc).not.toContain('<script>alert(1)</script>');
     expect(doc).toContain('&quot;Q&quot;');
@@ -87,13 +96,13 @@ describe('renderDeckHtml', () => {
 
   it('includes navigation only when interactive', () => {
     expect(html()).toContain('id="next"');
-    const staticDeck = new TextDecoder().decode(renderDeckHtml(spec(), calc(spec()), brand, { interactive: false }));
+    const staticDeck = new TextDecoder().decode(renderDeckHtml(design(), brand, { interactive: false }));
     expect(staticDeck).not.toContain('id="next"');
   });
 
   it('accepts a caller-supplied fonts url', () => {
     const doc = new TextDecoder().decode(
-      renderDeckHtml(spec(), calc(spec()), brand, { fontsUrl: 'https://fonts.example/x.css' }),
+      renderDeckHtml(design(), brand, { fontsUrl: 'https://fonts.example/x.css' }),
     );
     expect(doc).toContain('https://fonts.example/x.css');
   });

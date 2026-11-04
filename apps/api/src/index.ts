@@ -10,6 +10,10 @@ import {
   renderDeckPptx,
   renderSheetXlsx,
   renderDeckHtml,
+  planDeckDetailed,
+  composeDesign,
+  defaultDesignProviders,
+  chainDesignProvider,
   ruleBasedProvider,
   defaultProviders,
   chainProvider,
@@ -23,8 +27,10 @@ import {
   LATIN_FONTS,
   BrandKitSchema,
   DocumentSpecSchema,
+  DeckPlanSchema,
   googleFontsUrl,
   type BrandKit,
+  type DeckDesign,
   type DocumentSpec,
   type HistoryLine,
   type PriceItem,
@@ -572,25 +578,89 @@ const CONTENT_TYPES = {
 
 type RenderFormat = keyof typeof CONTENT_TYPES;
 
+/** The plan-driven formats go through the design director and layout engine. */
+const DESIGN_FORMATS: RenderFormat[] = ['pptx', 'html'];
+
+/**
+ * Resolve a design for the document. `plan` may be supplied by the caller (an
+ * approved plan from a previous call); otherwise the design director plans it,
+ * with the rule-based designer as the fallback.
+ */
+async function resolveDesign(
+  env: Env,
+  spec: DocumentSpec & { serial?: string },
+  brand: BrandKit,
+  providedPlan?: unknown,
+) {
+  const rtl = spec.language !== 'en';
+  if (providedPlan) {
+    const parsed = DeckPlanSchema.safeParse(providedPlan);
+    if (parsed.success) {
+      return { plan: parsed.data, design: composeDesign(parsed.data, { rtl }), source: 'ai' as const };
+    }
+  }
+  const providers = defaultDesignProviders(env);
+  const provider = providers.length > 0 ? chainDesignProvider(providers) : undefined;
+  const { plan, source } = await planDeckDetailed(spec, brand, {
+    provider,
+    onFallback: (error) => console.warn('design:fallback', String((error as Error)?.message ?? error).slice(0, 300)),
+  });
+  return { plan, design: composeDesign(plan, { rtl }), source };
+}
+
 function renderOne(
   format: RenderFormat,
   spec: DocumentSpec & { serial?: string },
   computed: never,
   brand: BrandKit,
+  design: DeckDesign,
 ): Promise<Uint8Array> {
   switch (format) {
     case 'pdf':
       return renderQuotePdf(spec, computed, brand, { direction: spec.language === 'en' ? 'ltr' : 'rtl' });
     case 'pptx':
-      return Promise.resolve(renderDeckPptx(spec, computed, brand));
+      return Promise.resolve(renderDeckPptx(design, brand));
     case 'xlsx':
       return Promise.resolve(renderSheetXlsx(spec, computed, brand));
     case 'html':
-      return Promise.resolve(renderDeckHtml(spec, computed, brand));
+      return Promise.resolve(renderDeckHtml(design, brand));
     default:
       return renderQuoteDocx(spec, computed, brand);
   }
 }
+
+// ------------------------------------------------------------ design plans
+
+/** Plan a deck without rendering it, so a human can review the design first. */
+app.post('/documents/:id/design', async (c) => {
+  const body = z
+    .object({ brandId: z.string().uuid().optional(), plan: z.unknown().optional() })
+    .safeParse(await c.req.json().catch(() => ({})));
+  if (!body.success) return c.json({ error: 'invalid_input' }, 400);
+  const sql = db(c.env);
+  const orgId = c.get('orgId');
+  const rows = await sql`
+    select id, kind, serial, spec from documents
+    where id = ${c.req.param('id')} and org_id = ${orgId} limit 1`;
+  const doc = rows[0];
+  if (!doc) return c.json({ error: 'not_found' }, 404);
+
+  const brand = await loadBrand(c.env, orgId, body.data.brandId);
+  const spec: DocumentSpec & { serial?: string } = {
+    ...(doc.spec as DocumentSpec),
+    serial: (doc.serial as string) ?? undefined,
+  };
+  const { plan, design, source } = await resolveDesign(c.env, spec, brand, body.data.plan);
+  return c.json({
+    plan,
+    source,
+    direction: plan.direction,
+    rationale: plan.rationale,
+    skills: plan.skills,
+    slideCount: design.slides.length,
+    archetypes: design.slides.map((s) => s.archetype),
+  });
+});
 
 app.post('/documents/:id/render', async (c) => {
   const body = renderSchema.safeParse(await c.req.json().catch(() => ({})));
@@ -612,10 +682,24 @@ app.post('/documents/:id/render', async (c) => {
   };
   const computed = doc.computed as never;
 
+  // The design is only needed for the plan-driven formats.
+  const needsDesign = body.data.formats.some((f) => DESIGN_FORMATS.includes(f));
+  const resolved = needsDesign ? await resolveDesign(c.env, spec, brand, body.data.plan) : null;
+  const plan = resolved?.plan;
+  const design: DeckDesign =
+    resolved?.design ??
+    ({
+      direction: 'corporate',
+      rationale: '',
+      skills: [],
+      theme: DeckPlanSchema.shape.theme.parse({}),
+      slides: [],
+    } as DeckDesign);
+
   const store = blobStore(c.env);
   const rendered: Record<string, Uint8Array> = {};
   for (const format of body.data.formats) {
-    rendered[format] = await renderOne(format, spec, computed, brand);
+    rendered[format] = await renderOne(format, spec, computed, brand, design);
   }
 
   const baseName = doc.serial ?? 'document';
@@ -638,6 +722,7 @@ app.post('/documents/:id/render', async (c) => {
       'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename="${baseName}.${format}"`,
       'X-Monarch-Storage': store.kind,
     };
+    if (plan) headers['X-Monarch-Direction'] = plan.direction;
     if (inline) {
       // The deck is generated from user data: forbid scripts and framing so an
       // injected document cannot run in the API origin.
@@ -648,7 +733,12 @@ app.post('/documents/:id/render', async (c) => {
     return new Response(rendered[format], { headers });
   }
 
-  return c.json({ files, storageKind: store.kind, brand: brand.name });
+  return c.json({
+    files,
+    storageKind: store.kind,
+    brand: brand.name,
+    ...(plan ? { design: { direction: plan.direction, rationale: plan.rationale, skills: plan.skills, archetypes: design.slides.map((s) => s.archetype) } } : {}),
+  });
 });
 
 app.get('/documents/:id/files', async (c) => {
