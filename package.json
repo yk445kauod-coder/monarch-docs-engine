@@ -9,7 +9,7 @@
     "test:watch": "vitest",
     "dev:api": "npm -w @monarch/api run dev",
     "dev:web": "npm -w @monarch/web run dev",
-    "typecheck": "tsc -b --force"
+    "typecheck": "tsc -b --force && tsc -p apps/web/tsconfig.json --noEmit"
   },
   "devDependencies": {
     "typescript": "~5.8.2",

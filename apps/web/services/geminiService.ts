@@ -1,6 +1,6 @@
 
 import { GoogleGenAI, Type } from "@google/genai";
-import { Quotation, QuoteItem } from "../types";
+import type { Quotation, QuoteItem } from "../types";
 
 const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
@@ -47,7 +47,7 @@ export const generateQuotationData = async (prompt: string, currentQuote: Quotat
   });
 
   try {
-    const data = JSON.parse(response.text);
+    const data = JSON.parse(response.text ?? '{}');
     const itemsWithIds = data.items.map((item: any) => ({
       ...item,
       id: Math.random().toString(36).substr(2, 9),

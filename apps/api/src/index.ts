@@ -514,6 +514,48 @@ app.post('/documents/extract', async (c) => {
 
 const createSchema = z.object({ spec: z.unknown(), clientId: z.string().uuid().optional() });
 
+/**
+ * Compute the numbers and run the audit for a spec. The audit verdict is
+ * derived from code rules only — the model never supplies it.
+ */
+async function computeAndAudit(env: Env, orgId: string, spec: DocumentSpec) {
+  const computed = calc(spec);
+  const { priceList, history } = await auditContext(env, orgId);
+  const report = audit({
+    spec,
+    computed,
+    priceList,
+    history,
+    defaults: { taxRate: Number(env.DEFAULT_TAX_RATE || '14'), highDiscountThreshold: 20 },
+  });
+  return { computed, report };
+}
+
+/**
+ * Find or create the client row for a spec's client name, so documents link to
+ * the org's client memory (and the history audit can compare per client).
+ */
+async function resolveClientId(
+  env: Env,
+  orgId: string,
+  spec: DocumentSpec,
+  explicit?: string,
+): Promise<string | null> {
+  if (explicit) return explicit;
+  const name = spec.client?.name?.trim();
+  if (!name || name === '—') return null;
+  const sql = db(env);
+  const existing = await sql`
+    select id from clients where org_id = ${orgId} and name = ${name} limit 1`;
+  if (existing[0]) return existing[0].id as string;
+  const [created] = await sql`
+    insert into clients (org_id, name, address, email, phone, tax_id)
+    values (${orgId}, ${name}, ${spec.client.address ?? null}, ${spec.client.email ?? null},
+            ${spec.client.phone ?? null}, ${spec.client.taxId ?? null})
+    returning id`;
+  return (created?.id as string) ?? null;
+}
+
 app.post('/documents', async (c) => {
   const body = createSchema.safeParse(await c.req.json().catch(() => ({})));
   if (!body.success) return c.json({ error: 'invalid_input' }, 400);
@@ -522,25 +564,68 @@ app.post('/documents', async (c) => {
   if (!parsed.success) return c.json({ error: 'invalid_spec', details: parsed.error.issues }, 400);
 
   const spec = parsed.data;
-  const computed = calc(spec);
-  const { priceList, history } = await auditContext(c.env, c.get('orgId'));
-  const report = audit({
-    spec,
-    computed,
-    priceList,
-    history,
-    defaults: { taxRate: Number(c.env.DEFAULT_TAX_RATE || '14'), highDiscountThreshold: 20 },
-  });
+  const orgId = c.get('orgId');
+  const { computed, report } = await computeAndAudit(c.env, orgId, spec);
+  const clientId = await resolveClientId(c.env, orgId, spec, body.data.clientId);
 
   const serial = spec.serial ?? newSerial(spec.kind);
   const [row] = await db(c.env)`
     insert into documents (org_id, kind, serial, client_id, status, spec, computed, audit, created_by)
-    values (${c.get('orgId')}, ${spec.kind}, ${serial}, ${body.data.clientId ?? null},
+    values (${orgId}, ${spec.kind}, ${serial}, ${clientId},
             ${report.verdict}, ${JSON.stringify(spec)}::jsonb, ${JSON.stringify(computed)}::jsonb,
             ${JSON.stringify(report)}::jsonb, ${c.get('userId')})
     returning id, kind, serial, status, created_at`;
 
   return c.json({ document: row, spec, computed, audit: report }, 201);
+});
+
+/**
+ * Update a document's spec. Recomputes and re-audits, and clears any stored
+ * design plan so the deck is re-planned against the new content.
+ */
+app.put('/documents/:id', async (c) => {
+  const body = createSchema.safeParse(await c.req.json().catch(() => ({})));
+  if (!body.success) return c.json({ error: 'invalid_input' }, 400);
+
+  const parsed = DocumentSpecSchema.safeParse(body.data.spec);
+  if (!parsed.success) return c.json({ error: 'invalid_spec', details: parsed.error.issues }, 400);
+
+  const spec = parsed.data;
+  const sql = db(c.env);
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+
+  const existing = await sql`select id, status from documents where id = ${id} and org_id = ${orgId} limit 1`;
+  if (!existing[0]) return c.json({ error: 'not_found' }, 404);
+  // A sent document is immutable: re-issuing one must be a new document.
+  if (existing[0].status === 'sent') return c.json({ error: 'already_sent' }, 409);
+
+  const { computed, report } = await computeAndAudit(c.env, orgId, spec);
+  const clientId = await resolveClientId(c.env, orgId, spec, body.data.clientId);
+  const [row] = await sql`
+    update documents set
+      kind = ${spec.kind},
+      client_id = ${clientId},
+      status = ${report.verdict},
+      spec = ${JSON.stringify(spec)}::jsonb,
+      computed = ${JSON.stringify(computed)}::jsonb,
+      audit = ${JSON.stringify(report)}::jsonb,
+      design_plan = null,
+      plan_fingerprint = null,
+      updated_at = now()
+    where id = ${id} and org_id = ${orgId}
+    returning id, kind, serial, status, created_at, updated_at`;
+
+  return c.json({ document: row, spec, computed, audit: report });
+});
+
+app.delete('/documents/:id', async (c) => {
+  const sql = db(c.env);
+  const rows = await sql`
+    delete from documents where id = ${c.req.param('id')} and org_id = ${c.get('orgId')}
+    returning id`;
+  if (rows.length === 0) return c.json({ error: 'not_found' }, 404);
+  return c.json({ ok: true });
 });
 
 app.get('/documents', async (c) => {

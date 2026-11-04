@@ -1,14 +1,35 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { Quotation, QuoteItem, ClientInfo, CompanyInfo, ExportFormat, TemplateType, FontType, DocumentLanguage } from './types';
+import type { Quotation, QuoteItem, TemplateType, FontType, DocumentLanguage } from './types';
 import { generateQuotationData } from './services/geminiService';
-import { extractQuotation, planDesign, type AuditReport, type DesignPlanResponse } from './services/apiClient';
-import { exportToPdf, exportToHtml, exportToDoc, exportToImage } from './services/exportService';
+import {
+  extractQuotation,
+  planDesign,
+  me,
+  logout as apiLogout,
+  getToken,
+  setToken,
+  listBrands,
+  createBrand,
+  updateBrand,
+  listDocuments,
+  getDocument,
+  createDocument,
+  updateDocument,
+  deleteDocument,
+  renderDocument,
+  type AuditReport,
+  type DesignPlanResponse,
+  type DocumentRecord,
+  type SessionUser,
+} from './services/apiClient';
+import { exportToHtml, exportToImage } from './services/exportService';
 import QuotationPreview from './components/QuotationPreview';
+import AuthGate from './components/AuthGate';
 import { 
   PlusIcon, SparklesIcon, TrashIcon, DocumentTextIcon, CodeBracketIcon, DocumentIcon, PrinterIcon, UserIcon, 
-  BuildingOfficeIcon, SwatchIcon, ArrowPathIcon, ArrowRightIcon, CurrencyDollarIcon, LanguageIcon, 
-  CheckBadgeIcon, PhotoIcon, ClockIcon, ClipboardDocumentCheckIcon, PencilSquareIcon, BanknotesIcon, ArrowDownTrayIcon,
+  SwatchIcon, ArrowPathIcon, ArrowRightIcon, 
+  CheckBadgeIcon, PhotoIcon, PencilSquareIcon,
   HashtagIcon, ArrowPathRoundedSquareIcon
 } from '@heroicons/react/24/outline';
 
@@ -69,41 +90,131 @@ const TEMPLATES: { id: TemplateType, name: string, description: string }[] = [
 ];
 
 export default function App() {
+  // Session is required: documents live on the server, not in localStorage.
+  const [session, setSession] = useState<SessionUser | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const [isSetup, setIsSetup] = useState(false);
   const [quote, setQuote] = useState<Quotation>(INITIAL_QUOTE());
   const [prompt, setPrompt] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [activeTab, setActiveTab] = useState<'details' | 'items' | 'design' | 'saved'>('details');
-  const [savedQuotes, setSavedQuotes] = useState<Quotation[]>([]);
+  const [savedQuotes, setSavedQuotes] = useState<DocumentRecord[]>([]);
+  const [currentDocId, setCurrentDocId] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [audit, setAudit] = useState<AuditReport | null>(null);
   const [design, setDesign] = useState<DesignPlanResponse | null>(null);
   const [isDesigning, setIsDesigning] = useState(false);
+  const [brandId, setBrandId] = useState<string | null>(null);
 
+  // Validate the stored token once on mount.
   useEffect(() => {
-    const savedCompany = localStorage.getItem('ai_quote_company');
-    if (savedCompany) {
-      const company = JSON.parse(savedCompany);
-      setQuote(q => ({ ...q, company, currency: company.defaultCurrency || q.currency }));
-      setIsSetup(true);
+    if (!getToken()) {
+      setAuthChecked(true);
+      return;
     }
-    const savedList = localStorage.getItem('ai_saved_quotations');
-    if (savedList) setSavedQuotes(JSON.parse(savedList));
+    me()
+      .then((user) => setSession(user))
+      .catch(() => setToken(null))
+      .finally(() => setAuthChecked(true));
   }, []);
 
-  const persistQuote = useCallback((q: Quotation) => {
-    setSavedQuotes(prev => {
-      const filtered = prev.filter(item => item.id !== q.id);
-      const newList = [{ ...q, lastUpdated: Date.now() }, ...filtered];
-      localStorage.setItem('ai_saved_quotations', JSON.stringify(newList));
-      return newList;
-    });
+  /** Load the org's brand kit and saved documents once authenticated. */
+  useEffect(() => {
+    if (!session) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const [brands, docs] = await Promise.all([listBrands(), listDocuments()]);
+        if (cancelled) return;
+        const brand = brands.brands[0];
+        if (brand) {
+          setBrandId(brand.id);
+          setQuote((q) => ({
+            ...q,
+            company: {
+              ...q.company,
+              name: brand.name,
+              address: brand.colors ? q.company.address : q.company.address,
+              email: q.company.email,
+              phone: q.company.phone,
+            },
+            brand: {
+              ...q.brand,
+              name: brand.name,
+              website: brand.website ?? undefined,
+              logoUrl: brand.logo_url ?? undefined,
+              primaryColor: brand.colors?.primary ?? q.brand.primaryColor,
+              accentColor: brand.colors?.accent ?? q.brand.accentColor,
+              inkColor: brand.ink_color ?? q.brand.inkColor,
+              surfaceColor: brand.surface_color ?? q.brand.surfaceColor,
+              arabicFont: brand.arabic_font ?? q.brand.arabicFont,
+              latinFont: brand.latin_font ?? q.brand.latinFont,
+              source: brand.source === 'website' ? 'website' : 'manual',
+            },
+          }));
+          setIsSetup(true);
+        }
+        setSavedQuotes(docs.documents);
+      } catch {
+        // A failed preload is not fatal: the user can still create documents.
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [session]);
+
+  /** Map the working quotation onto the engine's DocumentSpec. */
+  const toSpec = useCallback((q: Quotation) => ({
+    kind: 'quote' as const,
+    title: q.title || 'عرض سعر',
+    currency: q.currency,
+    language: q.documentLanguage,
+    client: { name: q.client.name || '—', address: q.client.address || undefined, email: q.client.email || undefined, phone: q.client.phone || undefined },
+    items: q.items.map((item) => ({
+      description: item.description,
+      qty: item.quantity,
+      uom: item.uom,
+      unitPrice: item.unitPrice,
+      total: item.total,
+    })),
+    taxRate: q.taxRate,
+    paymentTerms: q.paymentTerms || undefined,
+    notes: q.notes || undefined,
+    date: q.date,
+    serial: q.serialNumber,
+  }), []);
+
+  const refreshDocuments = useCallback(async () => {
+    try {
+      const docs = await listDocuments();
+      setSavedQuotes(docs.documents);
+    } catch {
+      // Leave the last known list in place on a transient failure.
+    }
   }, []);
 
-  const saveCompanySetup = (e: React.FormEvent) => {
+  const saveCompanySetup = async (e: React.FormEvent) => {
     e.preventDefault();
-    localStorage.setItem('ai_quote_company', JSON.stringify(quote.company));
+    const payload = {
+      name: quote.company.name,
+      email: quote.company.email,
+      phone: quote.company.phone,
+      address: quote.company.address,
+      logoUrl: quote.company.logo,
+      primaryColor: quote.brand.primaryColor,
+      accentColor: quote.brand.accentColor,
+      inkColor: quote.brand.inkColor,
+      surfaceColor: quote.brand.surfaceColor,
+      arabicFont: quote.brand.arabicFont,
+      latinFont: quote.brand.latinFont,
+      isDefault: true,
+    };
+    try {
+      const result = brandId ? await updateBrand(brandId, payload) : await createBrand(payload);
+      setBrandId(result.brand.id);
+    } catch {
+      // Keep the identity locally so the user is not blocked by a failed save.
+    }
     setIsSetup(true);
-    persistQuote(quote);
   };
 
   const calculateTotals = useCallback((items: QuoteItem[]) => {
@@ -114,6 +225,35 @@ export default function App() {
   }, [quote.taxRate]);
 
   useEffect(() => { calculateTotals(quote.items); }, [quote.items, quote.taxRate, calculateTotals]);
+
+  /**
+   * Persist the current quotation to the server. The first save creates the
+   * document and remembers its id; later saves update it. The server owns the
+   * computed totals and the audit verdict.
+   */
+  const persistQuote = useCallback(async (q: Quotation) => {
+    if (!session || !isSetup) return;
+    setSaveState('saving');
+    try {
+      const spec = toSpec(q);
+      const result = currentDocId
+        ? await updateDocument(currentDocId, spec)
+        : await createDocument(spec);
+      if (!currentDocId) setCurrentDocId(result.document.id);
+      setAudit(result.audit);
+      await refreshDocuments();
+      setSaveState('saved');
+    } catch {
+      setSaveState('error');
+    }
+  }, [session, isSetup, currentDocId, toSpec, refreshDocuments]);
+
+  /** Debounced auto-save: the editor fires on every keystroke. */
+  const saveTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const queueSave = useCallback((q: Quotation) => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => { void queueSave(q); }, 1200);
+  }, [persistQuote]);
 
   const handleAiGenerate = async () => {
     if (!prompt) return;
@@ -134,32 +274,11 @@ export default function App() {
         const newItems = generated.items || prev.items;
         const subtotal = newItems.reduce((acc, item) => acc + item.total, 0);
         const updated = { ...prev, title: generated.title || prev.title, items: newItems, notes: generated.notes || prev.notes, paymentTerms: generated.paymentTerms || prev.paymentTerms, currency: generated.currency || prev.currency, subtotal, taxAmount: (subtotal * prev.taxRate) / 100, totalAmount: subtotal + (subtotal * prev.taxRate) / 100 };
-        persistQuote(updated); return updated;
+        queueSave(updated); return updated;
       });
       setActiveTab('items');
     } catch (error) { alert(error instanceof Error ? error.message : "Error"); } finally { setIsGenerating(false); }
   };
-
-  /** Map the working quotation onto the engine's DocumentSpec. */
-  const toSpec = (q: Quotation) => ({
-    kind: 'slides',
-    title: q.title || 'عرض سعر',
-    currency: q.currency,
-    language: q.documentLanguage,
-    client: { name: q.client.name || '—', address: q.client.address || undefined },
-    items: q.items.map((item) => ({
-      description: item.description,
-      qty: item.quantity,
-      uom: item.uom,
-      unitPrice: item.unitPrice,
-      total: item.total,
-    })),
-    taxRate: q.taxRate,
-    paymentTerms: q.paymentTerms || undefined,
-    notes: q.notes || undefined,
-    date: q.date,
-    serial: q.serialNumber,
-  });
 
   /** Ask the AI design director to plan the deck and preview it inline. */
   const handlePlanDesign = async () => {
@@ -167,7 +286,9 @@ export default function App() {
     try {
       const result = await planDesign(toSpec(quote), quote.brand);
       setDesign(result);
-      persistQuote({ ...quote, templateId: (result.direction as TemplateType) || quote.templateId });
+      const updated = { ...quote, templateId: (result.direction as TemplateType) || quote.templateId };
+      setQuote(updated);
+      queueSave(updated);
     } catch (error) {
       alert(error instanceof Error ? error.message : 'تعذر توليد التصميم');
     } finally {
@@ -177,17 +298,105 @@ export default function App() {
 
   const updateItem = (id: string, updates: Partial<QuoteItem>) => {
     const newItems = quote.items.map(item => { if (item.id === id) { const updated = { ...item, ...updates }; updated.total = (updated.quantity || 0) * (updated.unitPrice || 0); return updated; } return item; });
-    const updated = { ...quote, items: newItems }; setQuote(updated); persistQuote(updated);
+    const updated = { ...quote, items: newItems }; setQuote(updated); queueSave(updated);
   };
 
-  const deleteSaved = (id: string) => { const newList = savedQuotes.filter(q => q.id !== id); setSavedQuotes(newList); localStorage.setItem('ai_saved_quotations', JSON.stringify(newList)); };
+  const deleteSaved = async (id: string) => {
+    setSavedQuotes(prev => prev.filter(d => d.id !== id));
+    if (currentDocId === id) setCurrentDocId(null);
+    try { await deleteDocument(id); } catch { await refreshDocuments(); }
+  };
+
+  /** Open a saved document: its spec becomes the working quotation. */
+  const openSaved = async (doc: DocumentRecord) => {
+    try {
+      const { document } = await getDocument(doc.id);
+      const spec = document.spec as {
+        title?: string; currency?: string; language?: DocumentLanguage;
+        client?: { name?: string; address?: string; email?: string; phone?: string };
+        items?: { description: string; qty: number; uom: string; unitPrice: number | null; total?: number }[];
+        taxRate?: number | null; notes?: string; paymentTerms?: string; serial?: string; date?: string;
+      };
+      const items: QuoteItem[] = (spec.items ?? []).map((it, i) => ({
+        id: `${doc.id}-${i}`,
+        description: it.description,
+        quantity: it.qty,
+        unitPrice: it.unitPrice ?? 0,
+        total: it.total ?? (it.unitPrice ?? 0) * it.qty,
+        uom: it.uom,
+      }));
+      setQuote((prev) => ({
+        ...prev,
+        id: doc.id,
+        serialNumber: spec.serial ?? prev.serialNumber,
+        title: spec.title ?? prev.title,
+        currency: spec.currency ?? prev.currency,
+        documentLanguage: spec.language ?? prev.documentLanguage,
+        client: { ...prev.client, ...(spec.client ?? {}) },
+        items,
+        taxRate: spec.taxRate ?? prev.taxRate,
+        notes: spec.notes ?? '',
+        paymentTerms: spec.paymentTerms ?? '',
+      }));
+      setAudit(document.audit);
+      setCurrentDocId(doc.id);
+      setActiveTab('details');
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'تعذر فتح المستند');
+    }
+  };
+
+  /** Start a blank quotation; the next save creates a new document. */
+  const newQuote = () => {
+    setQuote(INITIAL_QUOTE());
+    setCurrentDocId(null);
+    setAudit(null);
+    setDesign(null);
+    setActiveTab('details');
+  };
 
   const handleRegenerateSerial = () => {
     const newSerial = generateNewSerial();
     const updated = { ...quote, serialNumber: newSerial };
     setQuote(updated);
-    persistQuote(updated);
+    queueSave(updated);
   };
+
+  const handleLogout = async () => {
+    try { await apiLogout(); } catch { /* clearing the token is enough */ }
+    setToken(null);
+    setSession(null);
+    setQuote(INITIAL_QUOTE());
+    setSavedQuotes([]);
+    setCurrentDocId(null);
+  };
+
+  /** Download a brand-locked file from the server engine. */
+  const downloadRendered = async (format: 'docx' | 'pdf' | 'pptx' | 'xlsx') => {
+    if (!currentDocId) {
+      alert('احفظ المستند أولاً');
+      return;
+    }
+    try {
+      const blob = await renderDocument(currentDocId, format);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${quote.serialNumber || 'document'}.${format}`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'تعذر التصدير');
+    }
+  };
+
+  if (!authChecked) {
+    return <div className="min-h-screen bg-slate-900 flex items-center justify-center text-white font-black" dir="rtl">جارٍ التحميل…</div>;
+  }
+
+  if (!session) {
+    return <AuthGate onAuthenticated={() => { me().then(setSession).catch(() => setToken(null)); }} />;
+  }
 
   if (!isSetup) {
     return (
@@ -231,7 +440,13 @@ export default function App() {
       <div className="w-full lg:w-[500px] bg-white border-l border-slate-200 flex flex-col h-full shadow-2xl z-20 no-print">
         <div className="p-8 border-b border-slate-100 bg-slate-900 text-white shrink-0 flex justify-between items-center">
           <h1 className="text-3xl font-black flex items-center gap-3 tracking-tighter"><SparklesIcon className="h-9 w-9 text-indigo-400" />Monarch</h1>
-          <button onClick={() => setIsSetup(false)} className="text-[10px] bg-white/10 px-4 py-2 rounded-full font-black hover:bg-white/20 transition-all tracking-widest uppercase">تعديل الهوية</button>
+          <div className="flex items-center gap-2">
+            <span className={`text-[10px] font-black px-3 py-1.5 rounded-full tracking-widest ${saveState === 'error' ? 'bg-red-500/80' : saveState === 'saving' ? 'bg-amber-500/80' : 'bg-emerald-500/80'}`}>
+              {saveState === 'error' ? 'فشل الحفظ' : saveState === 'saving' ? 'جارٍ الحفظ…' : 'محفوظ'}
+            </span>
+            <button onClick={() => setIsSetup(false)} className="text-[10px] bg-white/10 px-4 py-2 rounded-full font-black hover:bg-white/20 transition-all tracking-widest uppercase">تعديل الهوية</button>
+            <button onClick={handleLogout} className="text-[10px] bg-white/10 px-4 py-2 rounded-full font-black hover:bg-white/20 transition-all tracking-widest uppercase">خروج</button>
+          </div>
         </div>
 
         <div className="flex bg-slate-50 shrink-0 border-b border-slate-200 p-2 gap-2">
@@ -264,7 +479,7 @@ export default function App() {
                       placeholder="عنوان عرض السعر" 
                       className="w-full p-5 bg-slate-100 rounded-3xl border-none focus:ring-8 ring-indigo-50 transition-all font-black text-lg pr-12" 
                       value={quote.title} 
-                      onChange={e => { const q = { ...quote, title: e.target.value }; setQuote(q); persistQuote(q); }} 
+                      onChange={e => { const q = { ...quote, title: e.target.value }; setQuote(q); queueSave(q); }} 
                     />
                     <PencilSquareIcon className="h-6 w-6 absolute right-5 top-1/2 -translate-y-1/2 text-slate-300" />
                   </div>
@@ -274,7 +489,7 @@ export default function App() {
                         placeholder="الرقم التسلسلي" 
                         className="w-full p-5 bg-slate-100 rounded-3xl border-none focus:ring-8 ring-indigo-50 transition-all font-bold text-sm" 
                         value={quote.serialNumber} 
-                        onChange={e => { const q = { ...quote, serialNumber: e.target.value }; setQuote(q); persistQuote(q); }} 
+                        onChange={e => { const q = { ...quote, serialNumber: e.target.value }; setQuote(q); queueSave(q); }} 
                       />
                     </div>
                     <button 
@@ -292,11 +507,11 @@ export default function App() {
                 <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest px-2 flex items-center gap-2">
                   <UserIcon className="h-4 w-4" /> بيانات العميل
                 </h3>
-                <input placeholder="اسم العميل" className="w-full p-5 bg-slate-100 rounded-3xl border-none focus:ring-8 ring-indigo-50 transition-all font-black" value={quote.client.name} onChange={e => { const q = { ...quote, client: { ...quote.client, name: e.target.value } }; setQuote(q); persistQuote(q); }} />
-                <input placeholder="عنوان العميل" className="w-full p-5 bg-slate-100 rounded-3xl border-none focus:ring-8 ring-indigo-50 transition-all font-bold" value={quote.client.address} onChange={e => { const q = { ...quote, client: { ...quote.client, address: e.target.value } }; setQuote(q); persistQuote(q); }} />
+                <input placeholder="اسم العميل" className="w-full p-5 bg-slate-100 rounded-3xl border-none focus:ring-8 ring-indigo-50 transition-all font-black" value={quote.client.name} onChange={e => { const q = { ...quote, client: { ...quote.client, name: e.target.value } }; setQuote(q); queueSave(q); }} />
+                <input placeholder="عنوان العميل" className="w-full p-5 bg-slate-100 rounded-3xl border-none focus:ring-8 ring-indigo-50 transition-all font-bold" value={quote.client.address} onChange={e => { const q = { ...quote, client: { ...quote.client, address: e.target.value } }; setQuote(q); queueSave(q); }} />
                 <div className="space-y-2">
                   <label className="text-[10px] font-black text-slate-400 mr-2 uppercase tracking-tighter">العملة الحالية</label>
-                  <select className="w-full p-5 bg-slate-100 rounded-3xl text-sm appearance-none cursor-pointer border-none ring-1 ring-slate-200 font-black" value={quote.currency} onChange={e => { const q = { ...quote, currency: e.target.value }; setQuote(q); persistQuote(q); }}>
+                  <select className="w-full p-5 bg-slate-100 rounded-3xl text-sm appearance-none cursor-pointer border-none ring-1 ring-slate-200 font-black" value={quote.currency} onChange={e => { const q = { ...quote, currency: e.target.value }; setQuote(q); queueSave(q); }}>
                     {CURRENCIES.map(c => <option key={c} value={c}>{c}</option>)}
                   </select>
                 </div>
@@ -346,12 +561,12 @@ export default function App() {
               )}
               <div className="flex justify-between items-center px-2">
                 <h3 className="font-black text-slate-900 text-xl tracking-tight">بنود العرض</h3>
-                <button onClick={() => { const q = { ...quote, items: [...quote.items, { id: Math.random().toString(36).substr(2, 9), description: 'بند جديد', quantity: 1, unitPrice: 0, total: 0, uom: 'وحدة' }] }; setQuote(q); persistQuote(q); }} className="bg-indigo-600 text-white p-3 rounded-2xl hover:bg-indigo-700 transition-all shadow-lg"><PlusIcon className="h-6 w-6" /></button>
+                <button onClick={() => { const q = { ...quote, items: [...quote.items, { id: Math.random().toString(36).substr(2, 9), description: 'بند جديد', quantity: 1, unitPrice: 0, total: 0, uom: 'وحدة' }] }; setQuote(q); queueSave(q); }} className="bg-indigo-600 text-white p-3 rounded-2xl hover:bg-indigo-700 transition-all shadow-lg"><PlusIcon className="h-6 w-6" /></button>
               </div>
               {quote.items.length === 0 && <div className="text-center py-24 bg-slate-50 border-4 border-dashed border-slate-200 rounded-[2.5rem] text-slate-400 text-sm font-black">أضف بنوداً لعرض السعر</div>}
               {quote.items.map(item => (
                 <div key={item.id} className="p-6 bg-white rounded-3xl border-2 border-slate-100 space-y-4 shadow-sm group relative hover:border-indigo-100 transition-all">
-                   <button onClick={() => { const q = { ...quote, items: quote.items.filter(i => i.id !== item.id) }; setQuote(q); persistQuote(q); }} className="absolute -left-2 -top-2 bg-red-100 text-red-600 p-2 rounded-full opacity-0 group-hover:opacity-100 transition-all hover:bg-red-200"><TrashIcon className="h-4 w-4" /></button>
+                   <button onClick={() => { const q = { ...quote, items: quote.items.filter(i => i.id !== item.id) }; setQuote(q); queueSave(q); }} className="absolute -left-2 -top-2 bg-red-100 text-red-600 p-2 rounded-full opacity-0 group-hover:opacity-100 transition-all hover:bg-red-200"><TrashIcon className="h-4 w-4" /></button>
                   <input className="w-full bg-slate-50 p-4 rounded-xl text-sm font-black border-none ring-1 ring-slate-100" value={item.description} onChange={e => updateItem(item.id, { description: e.target.value })} />
                   <div className="grid grid-cols-3 gap-3">
                     <div className="space-y-1"><label className="text-[10px] font-black opacity-30 mr-1 uppercase">الكمية</label><input type="number" className="w-full p-3 bg-slate-50 rounded-xl text-sm font-bold border-none" value={item.quantity} onChange={e => updateItem(item.id, { quantity: Number(e.target.value) })} /></div>
@@ -449,18 +664,23 @@ export default function App() {
           
           {activeTab === 'saved' && (
             <div className="space-y-4 animate-in slide-in-from-right duration-300">
-              <div className="flex justify-between items-center mb-2"><h3 className="font-black text-slate-900 text-lg">الأرشيف والمحفوظات</h3><button onClick={() => { const q = INITIAL_QUOTE(); setQuote(q); persistQuote(q); setActiveTab('details'); }} className="bg-indigo-100 text-indigo-700 text-[10px] px-5 py-2 rounded-full font-black shadow-sm">+ عرض جديد</button></div>
+              <div className="flex justify-between items-center mb-2"><h3 className="font-black text-slate-900 text-lg">الأرشيف والمحفوظات</h3><button onClick={newQuote} className="bg-indigo-100 text-indigo-700 text-[10px] px-5 py-2 rounded-full font-black shadow-sm">+ عرض جديد</button></div>
               {savedQuotes.length === 0 && <div className="text-center py-24 text-slate-300 text-sm font-black italic bg-slate-50 rounded-[2rem] border-4 border-dashed border-slate-200">الأرشيف فارغ</div>}
-              {savedQuotes.map(sq => (
-                <div key={sq.id} className={`p-6 rounded-[1.5rem] border-4 transition-all cursor-pointer group flex flex-col gap-3 ${quote.id === sq.id ? 'bg-indigo-50 border-indigo-400 shadow-md' : 'bg-white border-slate-100 hover:border-indigo-200'}`} onClick={() => setQuote(sq)}>
+              {savedQuotes.map((doc) => (
+                <div key={doc.id} className={`p-6 rounded-[1.5rem] border-4 transition-all cursor-pointer group flex flex-col gap-3 ${currentDocId === doc.id ? 'bg-indigo-50 border-indigo-400 shadow-md' : 'bg-white border-slate-100 hover:border-indigo-200'}`} onClick={() => openSaved(doc)}>
                   <div className="flex justify-between items-start">
                     <div>
-                      <p className={`font-black text-base ${quote.id === sq.id ? 'text-indigo-900' : 'text-slate-800'}`}>{sq.title}</p>
-                      <p className="text-[10px] opacity-40 font-black mt-1 tracking-widest">{sq.serialNumber} • {new Date(sq.lastUpdated || 0).toLocaleDateString()}</p>
+                      <p className={`font-black text-base ${currentDocId === doc.id ? 'text-indigo-900' : 'text-slate-800'}`}>{doc.client_name || doc.serial || 'مستند'}</p>
+                      <p className="text-[10px] opacity-40 font-black mt-1 tracking-widest">{doc.serial} • {new Date(doc.created_at).toLocaleDateString()}</p>
                     </div>
-                    <button onClick={(e) => { e.stopPropagation(); deleteSaved(sq.id); }} className="text-red-300 hover:text-red-600 transition-all p-2 rounded-full hover:bg-red-50"><TrashIcon className="h-5 w-5" /></button>
+                    <button onClick={(e) => { e.stopPropagation(); void deleteSaved(doc.id); }} className="text-red-300 hover:text-red-600 transition-all p-2 rounded-full hover:bg-red-50"><TrashIcon className="h-5 w-5" /></button>
                   </div>
-                  <div className="mt-4 flex justify-between items-center border-t border-slate-100 pt-3"><span className="text-xs font-black text-indigo-700 bg-indigo-100 px-3 py-1.5 rounded-full">{sq.totalAmount.toLocaleString()} {sq.currency}</span><ArrowRightIcon className={`h-4 w-4 group-hover:translate-x-[-4px] transition-transform ${quote.id === sq.id ? 'text-indigo-500' : 'text-slate-300'}`} /></div>
+                  <div className="mt-4 flex justify-between items-center border-t border-slate-100 pt-3">
+                    <span className={`text-xs font-black px-3 py-1.5 rounded-full ${doc.status === 'ok' ? 'text-emerald-700 bg-emerald-100' : doc.status === 'blocked' ? 'text-red-700 bg-red-100' : 'text-amber-700 bg-amber-100'}`}>
+                      {doc.status === 'ok' ? 'معتمد' : doc.status === 'blocked' ? 'ممنوع الإرسال' : doc.status === 'sent' ? 'مُرسل' : 'مراجعة'}
+                    </span>
+                    <ArrowRightIcon className={`h-4 w-4 group-hover:translate-x-[-4px] transition-transform ${currentDocId === doc.id ? 'text-indigo-500' : 'text-slate-300'}`} />
+                  </div>
                 </div>
               ))}
             </div>
@@ -474,10 +694,10 @@ export default function App() {
             <div className="flex items-baseline gap-2"><span className="text-5xl font-black text-slate-900 leading-none tracking-tighter">{quote.totalAmount.toLocaleString()}</span><span className="text-xs font-black text-indigo-600 uppercase tracking-widest">{quote.currency}</span></div>
           </div>
           <div className="grid grid-cols-5 gap-3">
-            <button title="Export PDF" onClick={() => exportToPdf('quotation-preview', quote.serialNumber)} className="flex flex-col items-center justify-center bg-red-600 text-white p-4 rounded-2xl hover:bg-red-700 transition-all shadow-xl shadow-red-100 active:scale-95"><DocumentIcon className="h-7 w-7" /><span className="text-[10px] font-black mt-2 uppercase tracking-tighter">PDF</span></button>
+            <button title="Export PDF" onClick={() => void downloadRendered('pdf')} className="flex flex-col items-center justify-center bg-red-600 text-white p-4 rounded-2xl hover:bg-red-700 transition-all shadow-xl shadow-red-100 active:scale-95"><DocumentIcon className="h-7 w-7" /><span className="text-[10px] font-black mt-2 uppercase tracking-tighter">PDF</span></button>
             <button title="Export Image" onClick={() => exportToImage('quotation-preview', quote.serialNumber, 'png')} className="flex flex-col items-center justify-center bg-emerald-600 text-white p-4 rounded-2xl hover:bg-emerald-700 transition-all shadow-xl shadow-emerald-100 active:scale-95"><PhotoIcon className="h-7 w-7" /><span className="text-[10px] font-black mt-2 uppercase tracking-tighter">IMG</span></button>
             <button title="Export HTML" onClick={() => exportToHtml('quotation-preview', quote.serialNumber)} className="flex flex-col items-center justify-center bg-sky-500 text-white p-4 rounded-2xl hover:bg-sky-600 transition-all shadow-xl shadow-sky-100 active:scale-95"><CodeBracketIcon className="h-7 w-7" /><span className="text-[10px] font-black mt-2 uppercase tracking-tighter">HTML</span></button>
-            <button title="Export Word" onClick={() => exportToDoc('quotation-preview', quote.serialNumber)} className="flex flex-col items-center justify-center bg-indigo-700 text-white p-4 rounded-2xl hover:bg-indigo-800 transition-all shadow-xl shadow-indigo-100 active:scale-95"><DocumentTextIcon className="h-7 w-7" /><span className="text-[10px] font-black mt-2 uppercase tracking-tighter">DOC</span></button>
+            <button title="Export Word" onClick={() => void downloadRendered('docx')} className="flex flex-col items-center justify-center bg-indigo-700 text-white p-4 rounded-2xl hover:bg-indigo-800 transition-all shadow-xl shadow-indigo-100 active:scale-95"><DocumentTextIcon className="h-7 w-7" /><span className="text-[10px] font-black mt-2 uppercase tracking-tighter">DOC</span></button>
             <button title="Print View" onClick={() => window.print()} className="flex flex-col items-center justify-center bg-white border-2 border-slate-200 text-slate-600 p-4 rounded-2xl hover:bg-slate-100 transition-all active:scale-95"><PrinterIcon className="h-7 w-7" /><span className="text-[10px] font-black mt-2 uppercase tracking-tighter">PRINT</span></button>
           </div>
         </div>
@@ -486,7 +706,7 @@ export default function App() {
       {/* Main Preview Stage */}
       <div className="flex-grow bg-[#e2e8f0]/40 overflow-y-auto p-12 lg:p-24 flex justify-center items-start scroll-smooth relative">
         <div className="w-full max-w-[880px] origin-top transition-transform duration-500 hover:scale-[1.005]">
-          <QuotationPreview quote={quote} id="quotation-preview" onUpdate={(updates) => { const updated = { ...quote, ...updates }; setQuote(updated); persistQuote(updated); }} />
+          <QuotationPreview quote={quote} id="quotation-preview" onUpdate={(updates) => { const updated = { ...quote, ...updates }; setQuote(updated); queueSave(updated); }} />
         </div>
       </div>
     </div>

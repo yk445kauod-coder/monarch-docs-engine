@@ -10,6 +10,18 @@ export const setToken = (token: string | null): void => {
   else localStorage.removeItem(TOKEN_KEY);
 };
 
+/** An API failure that keeps the status and the server's error code. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message?: string,
+  ) {
+    super(message ?? `${code} (${status})`);
+    this.name = 'ApiError';
+  }
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = getToken();
   const res = await fetch(`${BASE}${path}`, {
@@ -20,7 +32,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       ...(init.headers ?? {}),
     },
   });
-  if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new ApiError(res.status, body.error ?? 'request_failed');
+  }
   return (await res.json()) as T;
 }
 
@@ -102,7 +117,7 @@ export interface DesignPlanResponse {
  * Plan a deck for an in-progress quotation. Stateless: nothing is saved, so the
  * designer can be re-run as the user edits.
  */
-export async function planDesign(spec: unknown, brand?: Record<string, unknown>): Promise<DesignPlanResponse> {
+export async function planDesign(spec: unknown, brand?: unknown): Promise<DesignPlanResponse> {
   return request<DesignPlanResponse>('/design/plan', {
     method: 'POST',
     body: JSON.stringify({ spec, brand, preview: true }),
@@ -129,6 +144,35 @@ export interface BrandRecord {
 
 export async function listBrands(): Promise<{ brands: BrandRecord[] }> {
   return request<{ brands: BrandRecord[] }>('/brands');
+}
+
+export interface BrandInput {
+  name: string;
+  website?: string;
+  logoUrl?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  taxId?: string;
+  primaryColor?: string;
+  accentColor?: string;
+  inkColor?: string;
+  surfaceColor?: string;
+  arabicFont?: string;
+  latinFont?: string;
+  templateId?: string;
+  isDefault?: boolean;
+}
+
+export async function createBrand(brand: BrandInput): Promise<{ brand: BrandRecord }> {
+  return request<{ brand: BrandRecord }>('/brands', { method: 'POST', body: JSON.stringify(brand) });
+}
+
+export async function updateBrand(id: string, brand: Partial<BrandInput>): Promise<{ brand: BrandRecord }> {
+  return request<{ brand: BrandRecord }>(`/brands/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(brand),
+  });
 }
 
 export interface BrandFetchResult {
@@ -166,6 +210,114 @@ export async function login(email: string, password: string) {
     method: 'POST',
     body: JSON.stringify({ email, password }),
   });
+}
+
+export async function logout(): Promise<void> {
+  await request<{ ok: boolean }>('/auth/logout', { method: 'POST' });
+}
+
+export interface SessionUser {
+  id: string;
+  email: string;
+  role: string;
+  org_id: string;
+  org_name: string;
+  plan: string;
+}
+
+export async function me(): Promise<SessionUser> {
+  return request<SessionUser>('/me');
+}
+
+export interface ClientRecord {
+  id: string;
+  name: string;
+  address?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  tax_id?: string | null;
+}
+
+export async function listClients(): Promise<{ clients: ClientRecord[] }> {
+  return request<{ clients: ClientRecord[] }>('/clients');
+}
+
+export async function createClient(client: {
+  name: string;
+  address?: string;
+  email?: string;
+  phone?: string;
+}): Promise<{ client: ClientRecord }> {
+  return request<{ client: ClientRecord }>('/clients', {
+    method: 'POST',
+    body: JSON.stringify(client),
+  });
+}
+
+export interface DocumentRecord {
+  id: string;
+  kind: string;
+  serial: string | null;
+  status: 'blocked' | 'review' | 'ok' | 'sent';
+  created_at: string;
+  client_name?: string | null;
+}
+
+export interface DocumentDetail extends DocumentRecord {
+  spec: Record<string, unknown>;
+  computed: { subtotal: string; taxAmount: string; total: string };
+  audit: AuditReport;
+}
+
+export async function listDocuments(): Promise<{ documents: DocumentRecord[] }> {
+  return request<{ documents: DocumentRecord[] }>('/documents');
+}
+
+export async function getDocument(id: string): Promise<{ document: DocumentDetail }> {
+  return request<{ document: DocumentDetail }>(`/documents/${id}`);
+}
+
+/** Save a new document. The server computes the numbers and runs the audit. */
+export async function createDocument(
+  spec: unknown,
+  clientId?: string,
+): Promise<{ document: DocumentRecord; spec: unknown; computed: unknown; audit: AuditReport }> {
+  return request('/documents', { method: 'POST', body: JSON.stringify({ spec, clientId }) });
+}
+
+/** Update an existing document; clears any stored design plan. */
+export async function updateDocument(
+  id: string,
+  spec: unknown,
+  clientId?: string,
+): Promise<{ document: DocumentRecord; spec: unknown; computed: unknown; audit: AuditReport }> {
+  return request(`/documents/${id}`, { method: 'PUT', body: JSON.stringify({ spec, clientId }) });
+}
+
+export async function deleteDocument(id: string): Promise<void> {
+  await request(`/documents/${id}`, { method: 'DELETE' });
+}
+
+/**
+ * Render a stored document to one or more formats and return the first file
+ * as a Blob. Multi-format renders return a manifest instead, so this is used
+ * one format at a time from the web app.
+ */
+export async function renderDocument(id: string, format: 'docx' | 'pdf' | 'pptx' | 'xlsx'): Promise<Blob> {
+  const token = getToken();
+  const res = await fetch(`${BASE}/documents/${id}/render`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ formats: [format] }),
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new ApiError(res.status, body.error ?? 'render_failed');
+  }
+  return res.blob();
 }
 
 /**

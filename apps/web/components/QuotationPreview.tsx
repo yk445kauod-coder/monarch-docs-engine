@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { Quotation, TemplateType, QuoteItem, FontType } from '../types';
+import type { Quotation, TemplateType, QuoteItem, FontType } from '../types';
 
 interface QuotationPreviewProps {
   quote: Quotation;
@@ -93,7 +93,7 @@ const QuotationPreview: React.FC<QuotationPreviewProps> = ({ quote, id, onUpdate
         cornerRadius: 'rounded-[2rem]'
       }
     };
-    return s[tid] || s.professional;
+    return s[tid] ?? s.professional!;
   };
 
   const style = getStyle(templateId);
