@@ -27,6 +27,8 @@ import {
   type SessionUser,
   type PlanRecord,
   listPlans,
+  sendDocument,
+  SendBlockedError,
 } from './services/apiClient';
 import { exportToHtml, exportToImage } from './services/exportService';
 import QuotationPreview from './components/QuotationPreview';
@@ -117,6 +119,8 @@ export default function App() {
   const [currentDocId, setCurrentDocId] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [audit, setAudit] = useState<AuditReport | null>(null);
+  const [sending, setSending] = useState(false);
+  const [sentInfo, setSentInfo] = useState<string | null>(null);
   const [design, setDesign] = useState<DesignPlanResponse | null>(null);
   const [isDesigning, setIsDesigning] = useState(false);
   const [brandId, setBrandId] = useState<string | null>(null);
@@ -513,6 +517,37 @@ export default function App() {
     }
   };
 
+  /**
+   * Release the document through the server's send gate. `blocked` is refused;
+   * a `review` verdict is re-sent with acknowledgement so a human can sign off
+   * on the warnings they have seen.
+   */
+  const handleSend = async (acknowledge = false) => {
+    if (!currentDocId) {
+      alert('احفظ المستند أولاً');
+      return;
+    }
+    setSending(true);
+    setSentInfo(null);
+    try {
+      const result = await sendDocument(currentDocId, { acknowledge });
+      setSentInfo(`تم إرسال ${result.document.serial ?? 'المستند'}${result.acknowledged ? ' مع تأكيد التحذيرات' : ''}`);
+      await refreshDocuments();
+    } catch (error) {
+      if (error instanceof SendBlockedError) {
+        if (error.reason === 'review_unacknowledged' && confirm(`فيه ${error.blocking.length} تحذير. إرسال مع التأكيد؟`)) {
+          setSending(false);
+          return handleSend(true);
+        }
+        alert(error.hint ?? 'المستند ممنوع من الإرسال');
+      } else {
+        alert(error instanceof Error ? error.message : 'تعذر الإرسال');
+      }
+    } finally {
+      setSending(false);
+    }
+  };
+
   /** The org's current plan row, used to gate channel features in the UI. */
   const currentPlan = plans.find((p) => p.id === session?.plan) ?? session?.planDetail ?? null;
 
@@ -780,6 +815,28 @@ export default function App() {
                   ) : (
                     <p className="text-xs font-bold text-emerald-700">لا توجد ملاحظات — المستند مطابق للهوية والأرقام.</p>
                   )}
+                  <div className="flex items-center gap-3 pt-2">
+                    <button
+                      onClick={() => handleSend(false)}
+                      disabled={sending || audit.verdict === 'blocked' || !currentDocId}
+                      className={`flex-1 py-3 rounded-2xl text-sm font-black transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${
+                        audit.verdict === 'blocked'
+                          ? 'bg-slate-200 text-slate-500'
+                          : audit.verdict === 'review'
+                            ? 'bg-amber-500 text-white hover:bg-amber-600'
+                            : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                      }`}
+                    >
+                      {sending
+                        ? 'جارٍ الإرسال…'
+                        : audit.verdict === 'blocked'
+                          ? 'ممنوع الإرسال — صلّح الأخطاء'
+                          : audit.verdict === 'review'
+                            ? 'إرسال مع تأكيد التحذيرات'
+                            : 'إرسال المستند'}
+                    </button>
+                  </div>
+                  {sentInfo && <p className="text-xs font-black text-emerald-700">{sentInfo}</p>}
                 </div>
               )}
               <div className="flex justify-between items-center px-2">

@@ -22,6 +22,12 @@ export class ApiError extends Error {
   }
 }
 
+/** Auth header for the calls that cannot go through `request` (e.g. sends). */
+export function authHeaders(): Record<string, string> {
+  const token = getToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = getToken();
   const res = await fetch(`${BASE}${path}`, {
@@ -367,6 +373,47 @@ export async function archiveDocument(id: string, archived: boolean): Promise<{ 
     method: 'POST',
     body: JSON.stringify({ archived }),
   });
+}
+
+export interface SendResult {
+  ok: boolean;
+  document: { id: string; serial: string | null; status: string };
+  verdict: string;
+  acknowledged: boolean;
+}
+
+export class SendBlockedError extends Error {
+  constructor(
+    public readonly reason: string,
+    public readonly verdict: string,
+    public readonly blocking: AuditFinding[],
+    public readonly hint?: string,
+  ) {
+    super(reason);
+    this.name = 'SendBlockedError';
+  }
+}
+
+/**
+ * Release a document through the send gate. The server decides: `blocked` is
+ * refused outright, and a `review` verdict needs `acknowledge` set. A refusal
+ * arrives as 409 with the blocking findings, surfaced as SendBlockedError.
+ */
+export async function sendDocument(
+  id: string,
+  opts: { channelId?: string; to?: string; acknowledge?: boolean } = {},
+): Promise<SendResult> {
+  const res = await fetch(`${BASE}/documents/${id}/send`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify(opts),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 409 && data?.error) {
+    throw new SendBlockedError(data.error, data.verdict ?? 'review', data.blocking ?? [], data.hint);
+  }
+  if (!res.ok) throw new ApiError(res.status, data?.error ?? `HTTP ${res.status}`);
+  return data as SendResult;
 }
 
 export async function getDocument(id: string): Promise<{ document: DocumentDetail }> {

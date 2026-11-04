@@ -17,6 +17,7 @@ import {
   isAudioFile,
   skillCatalog,
   renderDeckHtml,
+  decideSend,
   type ExtractInput,
 } from '@monarch/engine';
 import {
@@ -29,6 +30,7 @@ import {
   googleFontsUrl,
   type DeckDesign,
   type DocumentSpec,
+  type AuditReport,
 } from '@monarch/schema';
 import { db, type Env, type Sql } from './db.js';
 import { blobStore } from './storage.js';
@@ -664,6 +666,95 @@ app.post('/documents/:id/archive', async (c) => {
     returning id, archived_at`;
   if (rows.length === 0) return c.json({ error: 'not_found' }, 404);
   return c.json({ document: rows[0] });
+});
+
+/**
+ * The send gate. This is the product's core promise: a document does not leave
+ * the building until its audit says so. `blocked` is never releasable; a
+ * `review` verdict needs an explicit human acknowledgement, which is recorded
+ * on the delivery row so there is an audit trail of what was waved through.
+ */
+app.post('/documents/:id/send', async (c) => {
+  const body = z
+    .object({
+      channelId: z.string().uuid().optional(),
+      to: z.string().min(1).optional(),
+      acknowledge: z.boolean().default(false),
+    })
+    .safeParse(await c.req.json().catch(() => ({})));
+  if (!body.success) return c.json({ error: 'invalid_input', details: body.error.issues }, 400);
+
+  const sql = db(c.env);
+  const orgId = c.get('orgId');
+  const rows = await sql`
+    select id, kind, serial, status, spec, computed, audit, sent_at, archived_at
+    from documents where id = ${c.req.param('id')} and org_id = ${orgId} limit 1`;
+  const doc = rows[0];
+  if (!doc) return c.json({ error: 'not_found' }, 404);
+  if (doc.archived_at) return c.json({ error: 'document_archived' }, 409);
+
+  const report = doc.audit as AuditReport;
+  const decision = decideSend({
+    verdict: report.verdict,
+    findings: report.findings,
+    acknowledge: body.data.acknowledge,
+  });
+  if (!decision.allowed) {
+    return c.json(
+      {
+        error: decision.reason,
+        verdict: decision.verdict,
+        blocking: decision.blocking,
+        hint:
+          decision.reason === 'review_unacknowledged'
+            ? 'أكّد التحذيرات (acknowledge=true) لإتمام الإرسال'
+            : 'المستند فيه أخطاء مانعة لازم تتصلح قبل الإرسال',
+      },
+      409,
+    );
+  }
+
+  // A channel is optional: a manual send can still be recorded. When a channel
+  // is named it must belong to the org and be enabled.
+  let channelId: string | null = null;
+  if (body.data.channelId) {
+    const ch = await sql`
+      select id, type, enabled from channels
+      where id = ${body.data.channelId} and org_id = ${orgId} limit 1`;
+    if (!ch[0]) return c.json({ error: 'channel_not_found' }, 404);
+    if (!ch[0].enabled) return c.json({ error: 'channel_disabled' }, 409);
+    channelId = ch[0].id as string;
+  }
+
+  let deliveryId: string | null = null;
+  if (channelId) {
+    deliveryId = await claimDelivery(c.env, channelId, `send:${doc.id}:${Date.now()}`);
+  }
+
+  await sql`
+    update documents set status = 'sent', sent_at = now(), updated_at = now()
+    where id = ${doc.id} and org_id = ${orgId}`;
+  if (channelId) {
+    await touchChannel(c.env, channelId);
+    if (deliveryId) {
+      await completeDelivery(
+        c.env,
+        deliveryId,
+        'sent',
+        body.data.acknowledge && report.verdict === 'review'
+          ? 'sent with acknowledged warnings'
+          : 'sent',
+        doc.id as string,
+      );
+    }
+  }
+
+  return c.json({
+    ok: true,
+    document: { id: doc.id, serial: doc.serial, status: 'sent' },
+    verdict: decision.verdict,
+    acknowledged: body.data.acknowledge,
+  });
 });
 
 app.get('/documents', async (c) => {
