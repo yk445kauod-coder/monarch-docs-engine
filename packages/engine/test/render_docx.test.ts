@@ -78,4 +78,42 @@ describe('renderQuoteDocx', () => {
     const bytes = await renderQuoteDocx(s, calc(s), brand);
     expect(bytes.length).toBeGreaterThan(1000);
   });
+
+  const part = (bytes: Uint8Array, name: string): string =>
+    new TextDecoder().decode(unzipSync(bytes)[name] ?? new Uint8Array());
+
+  it('writes a footer part with page numbering', async () => {
+    const s = spec();
+    const bytes = await renderQuoteDocx(s, calc(s), brand);
+    const footer = part(bytes, 'word/footer1.xml');
+    expect(footer).toContain('PAGE');
+    expect(footer).toContain('NUMPAGES');
+  });
+
+  it('renders invoice-specific fields: due date, PO number, paid and balance', async () => {
+    const s = spec({
+      kind: 'invoice',
+      serial: 'IV-2026-0001',
+      dueDate: '2026-12-01',
+      poNumber: 'PO-77',
+      amountPaid: 50,
+    });
+    const body = part(await renderQuoteDocx(s, calc(s), brand), 'word/document.xml');
+    expect(body).toContain('IV-2026-0001');
+    expect(body).toContain('2026-12-01');
+    expect(body).toContain('PO-77');
+    expect(body).toContain('المدفوع');
+    expect(body).toContain('المتبقي');
+  });
+
+  it('handles a very large item list (400 items)', async () => {
+    const items = Array.from({ length: 400 }, (_, i) => ({
+      description: `بند رقم ${i + 1} تفصيلي للاختبار`,
+      qty: 2,
+      uom: 'وحدة',
+      unitPrice: 100 + i,
+    }));
+    const bytes = await renderQuoteDocx(spec({ items }), calc(spec({ items })), brand);
+    expect(bytes.length).toBeGreaterThan(10000);
+  });
 });

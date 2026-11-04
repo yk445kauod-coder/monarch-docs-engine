@@ -1,4 +1,4 @@
-import type { Quotation, QuoteItem } from '../types';
+import type { Quotation, QuoteItem, DocumentKind } from '../types';
 
 const BASE = (import.meta as { env?: Record<string, string> }).env?.VITE_API_URL ?? 'http://localhost:8787';
 
@@ -53,6 +53,7 @@ export interface AuditReport {
 
 export interface ExtractResponse {
   spec: {
+    kind?: DocumentKind;
     title: string;
     currency: string;
     client: { name: string };
@@ -61,6 +62,10 @@ export interface ExtractResponse {
     paymentTerms?: string;
     taxRate?: number | null;
     validityDays?: number | null;
+    discount?: number | null;
+    dueDate?: string;
+    poNumber?: string;
+    amountPaid?: number | null;
   };
   computed: { total: string; subtotal: string; taxAmount: string };
   audit: AuditReport;
@@ -238,6 +243,9 @@ export interface SessionUser {
     documentsPerMonth: number | null;
     seats: number | null;
     seatsUsed?: number;
+    whatsappEnabled?: boolean;
+    webhooksEnabled?: boolean;
+    mcpEnabled?: boolean;
   };
 }
 
@@ -262,6 +270,47 @@ export interface PlanRecord {
 export async function listPlans(): Promise<{ plans: PlanRecord[] }> {
   return request<{ plans: PlanRecord[] }>('/pricing');
 }
+
+export interface ChannelRecord {
+  id: string;
+  type: 'webhook' | 'whatsapp' | 'mcp';
+  label: string | null;
+  source: string | null;
+  enabled: boolean;
+  createdAt: string;
+  lastUsedAt: string | null;
+  /** Returned only by the create call, and only once. */
+  secret?: string;
+}
+
+export async function listChannels(): Promise<{ channels: ChannelRecord[] }> {
+  return request<{ channels: ChannelRecord[] }>('/channels');
+}
+
+export async function createChannel(input: {
+  type: 'webhook' | 'whatsapp' | 'mcp';
+  label?: string;
+  source?: string;
+}): Promise<{ channel: ChannelRecord }> {
+  return request<{ channel: ChannelRecord }>('/channels', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteChannel(id: string): Promise<void> {
+  await request(`/channels/${id}`, { method: 'DELETE' });
+}
+
+/** A wa.me deep link that opens WhatsApp with the message pre-filled. */
+export async function whatsappLink(phone: string, text: string): Promise<{ url: string }> {
+  return request<{ url: string }>(
+    `/channels/whatsapp/link?phone=${encodeURIComponent(phone)}&text=${encodeURIComponent(text)}`,
+  );
+}
+
+/** The public base URL of this API, used to show channel endpoints in the UI. */
+export const apiBaseUrl = BASE;
 
 export interface ClientRecord {
   id: string;
@@ -294,6 +343,8 @@ export interface DocumentRecord {
   serial: string | null;
   status: 'blocked' | 'review' | 'ok' | 'sent';
   created_at: string;
+  updated_at?: string | null;
+  archived_at?: string | null;
   client_name?: string | null;
 }
 
@@ -303,8 +354,19 @@ export interface DocumentDetail extends DocumentRecord {
   audit: AuditReport;
 }
 
-export async function listDocuments(): Promise<{ documents: DocumentRecord[] }> {
-  return request<{ documents: DocumentRecord[] }>('/documents');
+export type DocumentScope = 'active' | 'archived' | 'all';
+
+export async function listDocuments(scope: DocumentScope = 'active'): Promise<{ documents: DocumentRecord[] }> {
+  const qs = scope === 'active' ? '' : `?archived=${scope === 'archived' ? '1' : 'all'}`;
+  return request<{ documents: DocumentRecord[] }>(`/documents${qs}`);
+}
+
+/** Archive (soft delete) or restore a document without losing its history. */
+export async function archiveDocument(id: string, archived: boolean): Promise<{ document: DocumentRecord }> {
+  return request(`/documents/${id}/archive`, {
+    method: 'POST',
+    body: JSON.stringify({ archived }),
+  });
 }
 
 export async function getDocument(id: string): Promise<{ document: DocumentDetail }> {
@@ -372,7 +434,7 @@ export async function extractQuotation(
       : await request<ExtractResponse>('/documents/extract', {
           method: 'POST',
           body: JSON.stringify({
-            kind: 'quote',
+            kind: quote.kind,
             language: quote.documentLanguage,
             currency: quote.currency,
             text,
@@ -393,6 +455,12 @@ export async function extractQuotation(
       items,
       notes: data.spec.notes,
       paymentTerms: data.spec.paymentTerms,
+      kind: data.spec.kind,
+      taxRate: data.spec.taxRate ?? undefined,
+      discount: data.spec.discount ?? undefined,
+      dueDate: data.spec.dueDate,
+      poNumber: data.spec.poNumber,
+      amountPaid: data.spec.amountPaid ?? undefined,
     },
     audit: data.audit,
   };
@@ -405,7 +473,7 @@ async function extractMultipart(
 ): Promise<ExtractResponse> {
   const token = getToken();
   const form = new FormData();
-  form.append('kind', 'quote');
+  form.append('kind', quote.kind);
   form.append('language', quote.documentLanguage);
   form.append('currency', quote.currency);
   if (text) form.append('text', text);

@@ -649,17 +649,41 @@ app.delete('/documents/:id', async (c) => {
   return c.json({ ok: true });
 });
 
+/**
+ * Archive (soft delete) or restore a document. Archived rows keep their spec,
+ * audit trail and rendered files; they are simply hidden from the active list.
+ */
+app.post('/documents/:id/archive', async (c) => {
+  const body = z.object({ archived: z.boolean().default(true) }).safeParse(await c.req.json().catch(() => ({})));
+  if (!body.success) return c.json({ error: 'invalid_input' }, 400);
+  const sql = db(c.env);
+  const rows = await sql`
+    update documents
+    set archived_at = case when ${body.data.archived} then now() else null end, updated_at = now()
+    where id = ${c.req.param('id')} and org_id = ${c.get('orgId')}
+    returning id, archived_at`;
+  if (rows.length === 0) return c.json({ error: 'not_found' }, 404);
+  return c.json({ document: rows[0] });
+});
+
 app.get('/documents', async (c) => {
-  const rows = await db(c.env)`
-    select d.id, d.kind, d.serial, d.status, d.created_at, c.name as client_name
+  // By default the active list hides archived documents; `archived=1` lists
+  // only the archive, and `archived=all` lists everything.
+  const sql = db(c.env);
+  const scope = c.req.query('archived') ?? '0';
+  const wantArchived = scope === '1';
+  const rows = await sql`
+    select d.id, d.kind, d.serial, d.status, d.created_at, d.updated_at, d.archived_at, c.name as client_name
     from documents d left join clients c on c.id = d.client_id
-    where d.org_id = ${c.get('orgId')} order by d.created_at desc limit 100`;
+    where d.org_id = ${c.get('orgId')}
+      and (${scope === 'all'} or (d.archived_at is not null) = ${wantArchived})
+    order by d.updated_at desc nulls last, d.created_at desc limit 200`;
   return c.json({ documents: rows });
 });
 
 app.get('/documents/:id', async (c) => {
   const rows = await db(c.env)`
-    select id, kind, serial, status, spec, computed, audit, created_at
+    select id, kind, serial, status, spec, computed, audit, created_at, updated_at, archived_at
     from documents where id = ${c.req.param('id')} and org_id = ${c.get('orgId')} limit 1`;
   if (rows.length === 0) return c.json({ error: 'not_found' }, 404);
   return c.json({ document: rows[0] });

@@ -97,4 +97,37 @@ describe('renderSheetXlsx', () => {
     const z = unzip(renderSheetXlsx(risky, calc(risky), brand));
     expect(xml(z, 'xl/worksheets/sheet1.xml')).toContain('A &amp; B &lt;x&gt;');
   });
+
+  it('adds paid and balance rows for invoices with a partial payment', () => {
+    const inv = spec({ kind: 'invoice', amountPaid: 1000 });
+    const z = unzip(renderSheetXlsx(inv, calc(inv), brand));
+    const sheet = xml(z, 'xl/worksheets/sheet1.xml');
+    expect(sheet).toContain('المدفوع');
+    expect(sheet).toContain('المتبقي');
+  });
+
+  it('omits paid/balance rows for quotes', () => {
+    const z = unzip(renderSheetXlsx(spec(), calc(spec()), brand));
+    expect(xml(z, 'xl/worksheets/sheet1.xml')).not.toContain('المتبقي');
+  });
+
+  it('records invoice due date and PO number on the summary sheet', () => {
+    const inv = spec({ kind: 'invoice', dueDate: '2026-12-01', poNumber: 'PO-77' });
+    const z = unzip(renderSheetXlsx(inv, calc(inv), brand));
+    const meta = xml(z, 'xl/worksheets/sheet2.xml');
+    expect(meta).toContain('2026-12-01');
+    expect(meta).toContain('PO-77');
+  });
+
+  it('handles a very large item list (500 items)', () => {
+    const items = Array.from({ length: 500 }, (_, i) => ({
+      description: `بند ${i + 1}`,
+      qty: 2,
+      uom: 'وحدة',
+      unitPrice: 100 + i,
+    }));
+    const big = spec({ items });
+    const z = unzip(renderSheetXlsx(big, calc(big), brand));
+    expect(xml(z, 'xl/worksheets/sheet1.xml')).toContain('بند 500');
+  });
 });

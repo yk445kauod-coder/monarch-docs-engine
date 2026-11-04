@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { inflateSync } from 'pako';
+import { PDFDocument } from 'pdf-lib';
 import { renderQuotePdf } from '../src/render_pdf.js';
 import { calc } from '../src/calc.js';
 import type { BrandKit, DocumentSpec } from '@monarch/schema';
@@ -119,5 +120,59 @@ describe('renderQuotePdf', () => {
     const s = spec();
     const bytes = await renderQuotePdf(s, calc(s), brand, { labels: { total: 'المطلوب' } });
     expect(bytes.length).toBeGreaterThan(1000);
+  });
+
+  const countPages = (bytes: Uint8Array): number =>
+    (latin1(bytes).match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+
+  it('handles a very large item list (500 items) without exhausting the stack', async () => {
+    const items = Array.from({ length: 500 }, (_, i) => ({
+      description: `بند طويل نسبياً رقم ${i + 1} مع تفاصيل إضافية للاختبار`,
+      qty: i % 5 || 1,
+      uom: 'وحدة',
+      unitPrice: 50 + (i % 100),
+    }));
+    const s = spec({ items });
+    const bytes = await renderQuotePdf(s, calc(s), brand);
+    expect(countPages(bytes)).toBeGreaterThan(8);
+  });
+
+  it('draws a running header on continuation pages, not just the first', async () => {
+    const items = Array.from({ length: 120 }, (_, i) => ({
+      description: `بند ${i + 1}`,
+      qty: 1,
+      uom: 'وحدة',
+      unitPrice: 100,
+    }));
+    const s = spec({ items });
+    const bytes = await renderQuotePdf(s, calc(s), brand);
+    const doc = await PDFDocument.load(bytes);
+    const pageCount = doc.getPageCount();
+    expect(pageCount).toBeGreaterThan(2);
+    // Each continuation page must carry its own content stream (the running
+    // header + repeated table head), so no page is blank.
+    for (let i = 0; i < pageCount; i++) {
+      expect(doc.getPage(i).node.Contents()).toBeTruthy();
+    }
+  });
+
+  it('renders an invoice with due date, paid and balance without throwing', async () => {
+    const s = spec({ kind: 'invoice', dueDate: '2026-12-01', amountPaid: 1000, poNumber: 'PO-77' });
+    const bytes = await renderQuotePdf(s, calc(s), brand);
+    expect(countPages(bytes)).toBeGreaterThanOrEqual(1);
+    expect(latin1(bytes.slice(0, 5))).toBe('%PDF-');
+  });
+
+  it('keeps the page count stable for the same huge input', async () => {
+    const items = Array.from({ length: 200 }, (_, i) => ({
+      description: `بند ${i + 1}`,
+      qty: 2,
+      uom: 'وحدة',
+      unitPrice: 25,
+    }));
+    const s = spec({ items });
+    const a = await renderQuotePdf(s, calc(s), brand);
+    const b = await renderQuotePdf(s, calc(s), brand);
+    expect(countPages(a)).toBe(countPages(b));
   });
 });

@@ -140,7 +140,15 @@ export function audit(input: AuditInputs): AuditReport {
     push('TAX_DIFFERS', undefined, `الضريبة ${spec.taxRate}% تختلف عن الافتراضي ${defaults.taxRate}%`);
   }
   if (!spec.paymentTerms || normalize(spec.paymentTerms) === '') push('NO_PAYMENT_TERMS');
-  if (spec.validityDays === null || spec.validityDays === undefined) push('NO_VALIDITY');
+
+  // Invoices settle on a due date, not a validity window.
+  const isInvoice = spec.kind === 'invoice';
+  if (isInvoice) {
+    if (!spec.dueDate || !isParseableDate(spec.dueDate)) push('DUE_DATE_MISSING');
+    if (new Decimal(computed.amountPaid).greaterThan(computed.total)) push('PAID_EXCEEDS_TOTAL');
+  } else if (spec.validityDays === null || spec.validityDays === undefined) {
+    push('NO_VALIDITY');
+  }
 
   return { verdict: verdictFor(findings), findings };
 }

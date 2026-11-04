@@ -113,8 +113,16 @@ const DEFAULT_LABELS: Record<string, string> = {
   total: 'الإجمالي المستحق',
   paymentTerms: 'شروط الدفع',
   notes: 'ملاحظات',
+  dueDate: 'تاريخ الاستحقاق',
+  poNumber: 'أمر الشراء',
+  amountPaid: 'المدفوع',
+  balanceDue: 'المتبقي',
   requirements: 'المتطلبات',
   page: 'صفحة',
+  continued: 'تابع',
+  itemsCount: 'عدد البنود',
+  generated: 'أُنشئ بواسطة',
+  overflowNote: 'بقية البنود في الصفحات التالية',
 };
 
 /**
@@ -144,10 +152,28 @@ export async function renderQuotePdf(
 
   const currency = spec.currency || 'EGP';
   const contentW = PAGE_W - MARGIN * 2;
+  const brandName = brand.name || spec.client?.name || '';
+  const docLabel = labels[spec.kind] ?? labels.bill ?? '';
+  const serial = spec.serial ? `${labels.serial} ${spec.serial}` : '';
 
   const newPage = (): Ctx => {
     const page = pdf.addPage([PAGE_W, PAGE_H]);
     return { page, regular, bold, theme, rtl, y: PAGE_H - MARGIN };
+  };
+
+  /**
+   * A slim running header so a page that starts mid-table still carries the
+   * brand and the document identity. Without it a continuation page is an
+   * anonymous grid of numbers.
+   */
+  const drawRunningHeader = (rc: Ctx): void => {
+    const barH = 44;
+    rc.page.drawRectangle({ x: 0, y: PAGE_H - barH, width: PAGE_W, height: barH, color: c(theme.accent) });
+    drawText(rc, brandName, MARGIN, PAGE_H - 28, 11, { bold: true, color: [1, 1, 1] });
+    const right = [docLabel, spec.serial].filter(Boolean).join(' · ');
+    drawText(rc, right, PAGE_W - MARGIN - 260, PAGE_H - 22, 9, { color: [0.92, 0.94, 0.98], align: 'right', width: 260 });
+    drawText(rc, `${labels.continued ?? ''} (${labels.itemsCount ?? ''} ${spec.items.length})`, PAGE_W - MARGIN - 260, PAGE_H - 34, 7.5, { color: [0.85, 0.88, 0.95], align: 'right', width: 260 });
+    rc.y = PAGE_H - barH - 16;
   };
 
   const drawFooter = (ctx: Ctx, pageNo: number, total: number) => {
@@ -159,6 +185,8 @@ export async function renderQuotePdf(
     });
     const left = brand.website ?? brand.email ?? brand.phone ?? '';
     if (left) drawText(ctx, left, MARGIN, FOOTER_H - 14, 8, { color: theme.muted });
+    const centre = `${labels.itemsCount ?? ''}: ${spec.items.length}`;
+    drawText(ctx, centre, MARGIN, FOOTER_H - 14, 8, { color: theme.muted, align: 'center', width: contentW });
     const pageLabel = `${labels.page} ${pageNo} / ${total}`;
     drawText(ctx, pageLabel, PAGE_W - MARGIN - 120, FOOTER_H - 14, 8, { color: theme.muted, align: 'right', width: 120 });
   };
@@ -168,13 +196,10 @@ export async function renderQuotePdf(
   // ---- Header band ----
   const headerH = 92;
   ctx.page.drawRectangle({ x: 0, y: PAGE_H - headerH, width: PAGE_W, height: headerH, color: c(theme.accent) });
-  const brandName = brand.name || spec.client?.name || '';
   drawText(ctx, brandName, MARGIN, PAGE_H - 44, 20, { bold: true, color: [1, 1, 1] });
   const contact = [brand.email, brand.phone, brand.website].filter(Boolean).join('  ·  ');
   if (contact) drawText(ctx, contact, MARGIN, PAGE_H - 66, 8.5, { color: [0.9, 0.92, 0.97] });
-  const docLabel = labels[spec.kind] ?? labels.bill;
-  drawText(ctx, docLabel ?? '', PAGE_W - MARGIN - 220, PAGE_H - 44, 18, { bold: true, color: [1, 1, 1], align: 'right', width: 220 });
-  const serial = spec.serial ? `${labels.serial} ${spec.serial}` : '';
+  drawText(ctx, docLabel, PAGE_W - MARGIN - 220, PAGE_H - 44, 18, { bold: true, color: [1, 1, 1], align: 'right', width: 220 });
   if (serial) drawText(ctx, serial, PAGE_W - MARGIN - 220, PAGE_H - 66, 8.5, { color: [0.9, 0.92, 0.97], align: 'right', width: 220 });
 
   ctx.y = PAGE_H - headerH - 34;
@@ -191,7 +216,10 @@ export async function renderQuotePdf(
     drawText(ctx, value, metaX, metaTop - dy - 13, 10, { bold: true, align: 'right', width: 200 });
   };
   if (spec.date) metaRight(labels.date ?? '', spec.date, 0);
-  if (spec.validityDays) {
+  if (spec.kind === 'invoice') {
+    if (spec.dueDate) metaRight(labels.dueDate ?? '', spec.dueDate, 34);
+    if (spec.poNumber) metaRight(labels.poNumber ?? '', spec.poNumber, 68);
+  } else if (spec.validityDays) {
     const valid = new Date(new Date(spec.date || Date.now()).getTime() + spec.validityDays * 86400000);
     metaRight(labels.validUntil ?? '', valid.toISOString().slice(0, 10), 34);
   }
@@ -245,6 +273,7 @@ export async function renderQuotePdf(
   const ensureSpace = (needed: number) => {
     if (ctx.y - needed < FOOTER_H + 20) {
       ctx = newPage();
+      drawRunningHeader(ctx);
       drawTableHead();
     }
   };
@@ -307,6 +336,10 @@ export async function renderQuotePdf(
   if (Number(computed.discountAmount) > 0) totalRow(labels.discount ?? '', `- ${money(computed.discountAmount, currency)}`);
   totalRow(`${labels.tax ?? ''} (${computed.taxRate}%)`, money(computed.taxAmount, currency));
   totalRow(labels.total ?? '', money(computed.total, currency), true);
+  if (spec.kind === 'invoice' && Number(computed.amountPaid) > 0) {
+    totalRow(labels.amountPaid ?? '', `- ${money(computed.amountPaid, currency)}`);
+    totalRow(labels.balanceDue ?? '', money(computed.balanceDue, currency), true);
+  }
 
   // ---- Notes, terms, requirements ----
   const section = (heading: string, body?: string) => {

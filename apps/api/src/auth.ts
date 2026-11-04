@@ -47,6 +47,7 @@ export function newSessionToken(): string {
 export function newSerial(kind: string): string {
   const year = new Date().getUTCFullYear();
   const rand = Math.floor(Math.random() * 9000 + 1000);
-  const prefix = kind === 'quote' ? 'QT' : kind === 'slides' ? 'SL' : 'SH';
+  const prefix =
+    kind === 'quote' ? 'QT' : kind === 'invoice' ? 'IV' : kind === 'slides' ? 'SL' : 'SH';
   return `${prefix}-${year}-${rand}`;
 }

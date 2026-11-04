@@ -34,6 +34,9 @@ export function calc(spec: DocumentSpec): ComputedDoc {
   const taxAmount = taxable.times(taxRateValue).dividedBy(100);
   const total = taxable.plus(taxAmount);
 
+  const amountPaid = new Decimal(spec.amountPaid ?? 0);
+  const balanceDue = total.minus(amountPaid);
+
   return {
     lines,
     subtotal: money(subtotal),
@@ -41,5 +44,7 @@ export function calc(spec: DocumentSpec): ComputedDoc {
     taxRate: rate(spec.taxRate ?? 0),
     taxAmount: money(taxAmount),
     total: money(total),
+    amountPaid: money(amountPaid),
+    balanceDue: money(balanceDue),
   };
 }

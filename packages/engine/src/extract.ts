@@ -83,6 +83,9 @@ export async function extractDocument(
     ...(d.notes === undefined ? {} : { notes: d.notes }),
     ...(d.date === undefined ? {} : { date: d.date }),
     ...(d.serial === undefined ? {} : { serial: d.serial }),
+    ...(d.dueDate === undefined ? {} : { dueDate: d.dueDate }),
+    ...(d.poNumber === undefined ? {} : { poNumber: d.poNumber }),
+    ...(d.amountPaid === undefined ? {} : { amountPaid: d.amountPaid }),
     ...(d.declaredTotal === undefined ? {} : { declaredTotal: d.declaredTotal }),
   };
 }

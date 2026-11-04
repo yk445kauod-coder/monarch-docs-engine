@@ -2,7 +2,9 @@ import {
   AlignmentType,
   BorderStyle,
   Document,
+  Footer,
   HeadingLevel,
+  PageNumber,
   Packer,
   Paragraph,
   Table,
@@ -18,7 +20,12 @@ const hex = (c: string): string => c.replace('#', '').toUpperCase();
 const LABELS = {
   ar: {
     quoteNo: 'رقم العرض',
+    invoiceNo: 'رقم الفاتورة',
+    quote: 'عرض سعر',
+    invoice: 'فاتورة',
     date: 'التاريخ',
+    dueDate: 'تاريخ الاستحقاق',
+    poNumber: 'أمر الشراء',
     client: 'إلى العميل',
     description: 'وصف البند',
     qty: 'الكمية',
@@ -29,11 +36,20 @@ const LABELS = {
     discount: 'الخصم',
     tax: 'الضريبة',
     grand: 'الإجمالي الكلي',
+    amountPaid: 'المدفوع',
+    balanceDue: 'المتبقي',
     terms: 'شروط الدفع',
+    page: 'صفحة',
+    itemsCount: 'عدد البنود',
   },
   en: {
     quoteNo: 'Quotation No',
+    invoiceNo: 'Invoice No',
+    quote: 'Quotation',
+    invoice: 'Invoice',
     date: 'Date',
+    dueDate: 'Due Date',
+    poNumber: 'PO Number',
     client: 'Bill To',
     description: 'Description',
     qty: 'Qty',
@@ -44,7 +60,11 @@ const LABELS = {
     discount: 'Discount',
     tax: 'Tax',
     grand: 'Grand Total',
+    amountPaid: 'Amount Paid',
+    balanceDue: 'Balance Due',
     terms: 'Payment Terms',
+    page: 'Page',
+    itemsCount: 'Items',
   },
 } as const;
 
@@ -145,24 +165,51 @@ export async function renderQuoteDocx(
       ],
     });
 
+  const docLabel = spec.kind === 'invoice' ? t.invoice : t.quote;
+  const serialLabel = spec.kind === 'invoice' ? t.invoiceNo : t.quoteNo;
+
   const doc = new Document({
     creator: brand.name,
     title: spec.title,
     sections: [
       {
         properties: {},
+        footers: {
+          default: new Footer({
+            children: [
+              new Paragraph({
+                bidirectional: rtl,
+                alignment: rtl ? AlignmentType.RIGHT : AlignmentType.LEFT,
+                border: { top: { style: BorderStyle.SINGLE, size: 4, color: 'DDDDDD' } },
+                children: [
+                  new TextRun({ text: `${brand.name}  ·  ${t.itemsCount}: ${spec.items.length}  ·  `, size: 16, color: '888888' }),
+                  new TextRun({ text: `${t.page} `, size: 16, color: '888888' }),
+                  new TextRun({ children: [PageNumber.CURRENT], size: 16, color: '888888' }),
+                  new TextRun({ text: ' / ', size: 16, color: '888888' }),
+                  new TextRun({ children: [PageNumber.TOTAL_PAGES], size: 16, color: '888888' }),
+                ],
+              }),
+            ],
+          }),
+        },
         children: [
           new Paragraph({
             bidirectional: rtl,
             alignment: rtl ? AlignmentType.RIGHT : AlignmentType.LEFT,
             heading: HeadingLevel.HEADING_1,
-            children: [new TextRun({ text: spec.title, bold: true, color: primary, size: 36 })],
+            children: [new TextRun({ text: `${spec.title || docLabel}`, bold: true, color: primary, size: 36 })],
           }),
           para(`${brand.name}`, spec, { bold: true, size: 24, color: primary }),
-          para(`${t.quoteNo}: ${spec.serial ?? '-'}${spec.date ? `   ${t.date}: ${spec.date}` : ''}`, spec, {
-            size: 18,
-            color: '666666',
-          }),
+          para(
+            `${serialLabel}: ${spec.serial ?? '-'}${spec.date ? `   ${t.date}: ${spec.date}` : ''}${
+              spec.kind === 'invoice' && spec.dueDate ? `   ${t.dueDate}: ${spec.dueDate}` : ''
+            }`,
+            spec,
+            { size: 18, color: '666666' },
+          ),
+          ...(spec.kind === 'invoice' && spec.poNumber
+            ? [para(`${t.poNumber}: ${spec.poNumber}`, spec, { size: 18, color: '666666' })]
+            : []),
           para(`${t.client}: ${spec.client.name || '-'}`, spec, { bold: true }),
           ...(spec.client.address ? [para(spec.client.address, spec, { size: 18, color: '666666' })] : []),
           new Paragraph({ children: [] }),
@@ -174,7 +221,11 @@ export async function renderQuoteDocx(
             : []),
           totalRow(`${t.tax} (${computed.taxRate}%)`, computed.taxAmount),
           totalRow(t.grand, computed.total, true),
+          ...(spec.kind === 'invoice' && Number(computed.amountPaid) > 0
+            ? [totalRow(t.amountPaid, computed.amountPaid), totalRow(t.balanceDue, computed.balanceDue, true)]
+            : []),
           ...(spec.paymentTerms ? [new Paragraph({ children: [] }), para(`${t.terms}: ${spec.paymentTerms}`, spec)] : []),
+          ...(spec.notes ? [new Paragraph({ children: [] }), para(spec.notes, spec, { size: 18, color: '666666' })] : []),
         ],
       },
     ],

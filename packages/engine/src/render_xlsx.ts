@@ -32,8 +32,12 @@ const LABELS = {
     discount: 'الخصم',
     tax: 'الضريبة',
     grand: 'الإجمالي الكلي',
+    amountPaid: 'المدفوع',
+    balanceDue: 'المتبقي',
     field: 'البند',
     value: 'القيمة',
+    dueDate: 'تاريخ الاستحقاق',
+    poNumber: 'أمر الشراء',
   },
   en: {
     sheet: 'Line items',
@@ -47,8 +51,12 @@ const LABELS = {
     discount: 'Discount',
     tax: 'Tax',
     grand: 'Grand total',
+    amountPaid: 'Amount paid',
+    balanceDue: 'Balance due',
     field: 'Field',
     value: 'Value',
+    dueDate: 'Due date',
+    poNumber: 'PO number',
   },
 } as const;
 
@@ -105,14 +113,19 @@ export function renderSheetXlsx(spec: DocumentSpec, computed: ComputedDoc, brand
     .join('');
 
   const summaryStart = spec.items.length + 4;
-  const summaryRows = [
+  const summaryPairs: [string, number][] = [
     [t.subtotal, Number(computed.subtotal)],
     [t.discount, Number(computed.discountAmount)],
     [`${t.tax} (${computed.taxRate}%)`, Number(computed.taxAmount)],
     [t.grand, Number(computed.total)],
-  ]
+    ...(spec.kind === 'invoice' && Number(computed.amountPaid) > 0
+      ? ([[t.amountPaid, Number(computed.amountPaid)], [t.balanceDue, Number(computed.balanceDue)]] as [string, number][])
+      : []),
+  ];
+  const lastSummary = summaryStart + summaryPairs.length - 1;
+  const summaryRows = summaryPairs
     .map(([label, value], i) =>
-      row(summaryStart + i, inlineStr(`A${summaryStart + i}`, String(label), rtl) + num(`B${summaryStart + i}`, value as number, i === 3 ? 4 : 3)),
+      row(summaryStart + i, inlineStr(`A${summaryStart + i}`, String(label), rtl) + num(`B${summaryStart + i}`, value, summaryStart + i === lastSummary ? 4 : 3)),
     )
     .join('');
 
@@ -124,10 +137,13 @@ export function renderSheetXlsx(spec: DocumentSpec, computed: ComputedDoc, brand
     '<col min="3" max="3" width="12" customWidth="1"/><col min="4" max="5" width="16" customWidth="1"/></cols>' +
     `<sheetData>${row(1, headerCells)}${itemRows}${summaryRows}</sheetData></worksheet>`;
 
-  const meta = [
+  const meta: [string, string][] = [
     [spec.title, spec.serial ?? ''],
     [t.value, spec.currency],
     [brand.name, brand.website ?? ''],
+    ...(spec.kind === 'invoice'
+      ? ([[t.dueDate, spec.dueDate ?? ''], [t.poNumber, spec.poNumber ?? '']] as [string, string][])
+      : []),
   ];
   const sheet2 =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +

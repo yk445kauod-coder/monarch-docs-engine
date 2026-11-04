@@ -63,6 +63,12 @@ export const DocumentSpecSchema = z.object({
   assumptions: z.array(z.string()).default([]),
   /** Slide deck outline. Only used when kind is 'slides'. */
   slides: z.array(SlideSchema).default([]),
+  /** Invoice due date, ISO-ish. Used when kind is 'invoice'. */
+  dueDate: z.string().optional(),
+  /** Amount already paid against an invoice; the balance is total - paid. */
+  amountPaid: z.number().nullable().optional(),
+  /** The customer's purchase-order reference, printed on invoices. */
+  poNumber: z.string().optional(),
 });
 
 export type QuoteItem = z.infer<typeof QuoteItemSchema>;
@@ -149,6 +155,8 @@ export const AUDIT_CODES = {
   NO_PAYMENT_TERMS: { level: 'warn', message: 'شروط الدفع مفقودة' },
   NO_VALIDITY: { level: 'warn', message: 'مدة الصلاحية مفقودة' },
   NOT_IN_PRICELIST: { level: 'info', message: 'بند خارج قائمة الأسعار' },
+  DUE_DATE_MISSING: { level: 'error', message: 'تاريخ استحقاق الفاتورة مفقود' },
+  PAID_EXCEEDS_TOTAL: { level: 'error', message: 'المبلغ المدفوع أكبر من الإجمالي' },
 } as const satisfies Record<string, { level: AuditLevel; message: string }>;
 
 export type AuditCode = keyof typeof AUDIT_CODES;
@@ -174,4 +182,7 @@ export interface ComputedDoc {
   taxRate: string;
   taxAmount: string;
   total: string;
+  /** Paid-to-date and the remaining balance. Zero/total for non-invoices. */
+  amountPaid: string;
+  balanceDue: string;
 }

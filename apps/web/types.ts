@@ -76,7 +76,19 @@ export interface Quotation {
   labels: Record<string, string>; // Allow real-time editing of static labels
   /** Company identity that the documents are locked to. */
   brand: BrandKit;
+  /** quote | invoice — invoices add a due date, PO number and paid amount. */
+  kind: DocumentKind;
+  /** Discount as a percentage of the subtotal. */
+  discount?: number;
+  /** Invoice due date (ISO-ish). */
+  dueDate?: string;
+  /** Customer purchase-order reference, printed on invoices. */
+  poNumber?: string;
+  /** Amount already paid against an invoice. */
+  amountPaid?: number;
 }
+
+export type DocumentKind = 'quote' | 'invoice' | 'slides' | 'sheet';
 
 export enum ExportFormat {
   PDF = 'pdf',

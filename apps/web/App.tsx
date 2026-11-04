@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
-import type { Quotation, QuoteItem, TemplateType, FontType, DocumentLanguage } from './types';
+import type { Quotation, QuoteItem, TemplateType, FontType, DocumentLanguage, DocumentKind } from './types';
 import { generateQuotationData } from './services/geminiService';
 import {
   extractQuotation,
@@ -13,6 +13,7 @@ import {
   createBrand,
   updateBrand,
   listDocuments,
+  archiveDocument,
   getDocument,
   createDocument,
   updateDocument,
@@ -22,19 +23,26 @@ import {
   type AuditReport,
   type DesignPlanResponse,
   type DocumentRecord,
+  type DocumentScope,
   type SessionUser,
+  type PlanRecord,
+  listPlans,
 } from './services/apiClient';
 import { exportToHtml, exportToImage } from './services/exportService';
 import QuotationPreview from './components/QuotationPreview';
+import ChannelsPanel from './components/ChannelsPanel';
 import AuthGate from './components/AuthGate';
 import { 
   PlusIcon, SparklesIcon, TrashIcon, DocumentTextIcon, CodeBracketIcon, DocumentIcon, PrinterIcon, UserIcon, 
-  SwatchIcon, ArrowPathIcon, ArrowRightIcon, 
+  SwatchIcon, ArrowPathIcon, ArrowRightIcon, LinkIcon, PresentationChartBarIcon, TableCellsIcon, 
   CheckBadgeIcon, PhotoIcon, PencilSquareIcon,
-  HashtagIcon, ArrowPathRoundedSquareIcon, PaperClipIcon, MicrophoneIcon, XMarkIcon
+  HashtagIcon, ArrowPathRoundedSquareIcon, PaperClipIcon, MicrophoneIcon, XMarkIcon, ArchiveBoxIcon
 } from '@heroicons/react/24/outline';
 
-const generateNewSerial = () => `QT-${new Date().getFullYear()}-${Math.floor(Math.random() * 9000 + 1000)}`;
+const generateNewSerial = (kind: DocumentKind = 'quote') => {
+  const prefix = kind === 'invoice' ? 'IV' : kind === 'slides' ? 'SL' : kind === 'sheet' ? 'SH' : 'QT';
+  return `${prefix}-${new Date().getFullYear()}-${Math.floor(Math.random() * 9000 + 1000)}`;
+};
 
 const INITIAL_QUOTE = (): Quotation => ({
   id: Math.random().toString(36).substr(2, 9),
@@ -52,6 +60,8 @@ const INITIAL_QUOTE = (): Quotation => ({
   company: { name: '', address: '', email: '', phone: '', taxNumber: '', logo: '', defaultCurrency: 'جنيه مصري' },
   client: { name: '', address: '', email: '', phone: '' },
   title: 'عرض سعر جديد',
+  kind: 'quote',
+  discount: 0,
   templateId: 'professional',
   fontFamily: 'reem', // Document default remains Reem Kufi
   documentLanguage: 'ar',
@@ -101,14 +111,16 @@ export default function App() {
   const [attachFile, setAttachFile] = useState<File | null>(null);
   const [audioClip, setAudioClip] = useState<File | null>(null);
   const [isRecording, setIsRecording] = useState(false);
-  const [activeTab, setActiveTab] = useState<'details' | 'items' | 'design' | 'saved'>('details');
+  const [activeTab, setActiveTab] = useState<'details' | 'items' | 'design' | 'channels' | 'saved'>('details');
   const [savedQuotes, setSavedQuotes] = useState<DocumentRecord[]>([]);
+  const [docScope, setDocScope] = useState<DocumentScope>('active');
   const [currentDocId, setCurrentDocId] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [audit, setAudit] = useState<AuditReport | null>(null);
   const [design, setDesign] = useState<DesignPlanResponse | null>(null);
   const [isDesigning, setIsDesigning] = useState(false);
   const [brandId, setBrandId] = useState<string | null>(null);
+  const [plans, setPlans] = useState<PlanRecord[]>([]);
 
   // Validate the stored token once on mount.
   useEffect(() => {
@@ -159,6 +171,12 @@ export default function App() {
           setIsSetup(true);
         }
         setSavedQuotes(docs.documents);
+        try {
+          const { plans } = await listPlans();
+          if (!cancelled) setPlans(plans);
+        } catch {
+          // Pricing is informational; the channels panel gates on the plan detail.
+        }
       } catch {
         // A failed preload is not fatal: the user can still create documents.
       }
@@ -168,8 +186,8 @@ export default function App() {
 
   /** Map the working quotation onto the engine's DocumentSpec. */
   const toSpec = useCallback((q: Quotation) => ({
-    kind: 'quote' as const,
-    title: q.title || 'عرض سعر',
+    kind: q.kind,
+    title: q.title || (q.kind === 'invoice' ? 'فاتورة' : 'عرض سعر'),
     currency: q.currency,
     language: q.documentLanguage,
     client: { name: q.client.name || '—', address: q.client.address || undefined, email: q.client.email || undefined, phone: q.client.phone || undefined },
@@ -181,20 +199,29 @@ export default function App() {
       total: item.total,
     })),
     taxRate: q.taxRate,
+    discount: q.discount,
     paymentTerms: q.paymentTerms || undefined,
     notes: q.notes || undefined,
     date: q.date,
     serial: q.serialNumber,
+    ...(q.kind === 'invoice'
+      ? { dueDate: q.dueDate || undefined, poNumber: q.poNumber || undefined, amountPaid: q.amountPaid ?? 0 }
+      : {}),
   }), []);
 
   const refreshDocuments = useCallback(async () => {
     try {
-      const docs = await listDocuments();
+      const docs = await listDocuments(docScope);
       setSavedQuotes(docs.documents);
     } catch {
       // Leave the last known list in place on a transient failure.
     }
-  }, []);
+  }, [docScope]);
+
+  /** Reload the archive list whenever the active/archived scope changes. */
+  useEffect(() => {
+    if (session) void refreshDocuments();
+  }, [session, refreshDocuments]);
 
   /** Keep the quota badge current after a save creates a new document. */
   const refreshUsage = useCallback(async () => {
@@ -230,14 +257,17 @@ export default function App() {
     setIsSetup(true);
   };
 
-  const calculateTotals = useCallback((items: QuoteItem[]) => {
+  const calculateTotals = useCallback((items: QuoteItem[], discountPct = 0, taxRate = 14) => {
     const subtotal = items.reduce((acc, item) => acc + item.total, 0);
-    const taxAmount = (subtotal * quote.taxRate) / 100;
-    const totalAmount = subtotal + taxAmount;
+    const discountAmount = (subtotal * discountPct) / 100;
+    const taxAmount = ((subtotal - discountAmount) * taxRate) / 100;
+    const totalAmount = subtotal - discountAmount + taxAmount;
     setQuote(prev => ({ ...prev, items, subtotal, taxAmount, totalAmount }));
-  }, [quote.taxRate]);
+  }, []);
 
-  useEffect(() => { calculateTotals(quote.items); }, [quote.items, quote.taxRate, calculateTotals]);
+  useEffect(() => {
+    calculateTotals(quote.items, quote.discount ?? 0, quote.taxRate);
+  }, [quote.items, quote.taxRate, quote.discount, calculateTotals]);
 
   /**
    * Persist the current quotation to the server. The first save creates the
@@ -272,7 +302,7 @@ export default function App() {
   const recorderRef = React.useRef<MediaRecorder | null>(null);
   const queueSave = useCallback((q: Quotation) => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => { void queueSave(q); }, 1200);
+    saveTimer.current = setTimeout(() => { void persistQuote(q); }, 1200);
   }, [persistQuote]);
 
   const handleAiGenerate = async () => {
@@ -296,7 +326,27 @@ export default function App() {
       setQuote(prev => {
         const newItems = generated.items || prev.items;
         const subtotal = newItems.reduce((acc, item) => acc + item.total, 0);
-        const updated = { ...prev, title: generated.title || prev.title, items: newItems, notes: generated.notes || prev.notes, paymentTerms: generated.paymentTerms || prev.paymentTerms, currency: generated.currency || prev.currency, subtotal, taxAmount: (subtotal * prev.taxRate) / 100, totalAmount: subtotal + (subtotal * prev.taxRate) / 100 };
+        const discount = generated.discount ?? prev.discount ?? 0;
+        const taxRate = generated.taxRate ?? prev.taxRate;
+        const discountAmount = (subtotal * discount) / 100;
+        const taxAmount = ((subtotal - discountAmount) * taxRate) / 100;
+        const updated = {
+          ...prev,
+          title: generated.title || prev.title,
+          items: newItems,
+          notes: generated.notes || prev.notes,
+          paymentTerms: generated.paymentTerms || prev.paymentTerms,
+          currency: generated.currency || prev.currency,
+          kind: generated.kind ?? prev.kind,
+          discount,
+          taxRate,
+          dueDate: generated.dueDate ?? prev.dueDate,
+          poNumber: generated.poNumber ?? prev.poNumber,
+          amountPaid: generated.amountPaid ?? prev.amountPaid,
+          subtotal,
+          taxAmount,
+          totalAmount: subtotal - discountAmount + taxAmount,
+        };
         queueSave(updated); return updated;
       });
       setAttachFile(null);
@@ -362,15 +412,28 @@ export default function App() {
     try { await deleteDocument(id); } catch { await refreshDocuments(); }
   };
 
+  /** Archive or restore a document; history and rendered files are kept. */
+  const toggleArchive = async (doc: DocumentRecord) => {
+    const archived = !doc.archived_at;
+    setSavedQuotes(prev => prev.filter(d => d.id !== doc.id));
+    try {
+      await archiveDocument(doc.id, archived);
+    } catch {
+      /* re-sync below */
+    }
+    await refreshDocuments();
+  };
+
   /** Open a saved document: its spec becomes the working quotation. */
   const openSaved = async (doc: DocumentRecord) => {
     try {
       const { document } = await getDocument(doc.id);
       const spec = document.spec as {
-        title?: string; currency?: string; language?: DocumentLanguage;
+        kind?: DocumentKind; title?: string; currency?: string; language?: DocumentLanguage;
         client?: { name?: string; address?: string; email?: string; phone?: string };
         items?: { description: string; qty: number; uom: string; unitPrice: number | null; total?: number }[];
-        taxRate?: number | null; notes?: string; paymentTerms?: string; serial?: string; date?: string;
+        taxRate?: number | null; discount?: number | null; notes?: string; paymentTerms?: string; serial?: string; date?: string;
+        dueDate?: string; poNumber?: string; amountPaid?: number | null;
       };
       const items: QuoteItem[] = (spec.items ?? []).map((it, i) => ({
         id: `${doc.id}-${i}`,
@@ -392,6 +455,11 @@ export default function App() {
         taxRate: spec.taxRate ?? prev.taxRate,
         notes: spec.notes ?? '',
         paymentTerms: spec.paymentTerms ?? '',
+        kind: spec.kind ?? prev.kind,
+        discount: spec.discount ?? 0,
+        dueDate: spec.dueDate,
+        poNumber: spec.poNumber,
+        amountPaid: spec.amountPaid ?? 0,
       }));
       setAudit(document.audit);
       setCurrentDocId(doc.id);
@@ -411,7 +479,7 @@ export default function App() {
   };
 
   const handleRegenerateSerial = () => {
-    const newSerial = generateNewSerial();
+    const newSerial = generateNewSerial(quote.kind);
     const updated = { ...quote, serialNumber: newSerial };
     setQuote(updated);
     queueSave(updated);
@@ -444,6 +512,9 @@ export default function App() {
       alert(error instanceof Error ? error.message : 'تعذر التصدير');
     }
   };
+
+  /** The org's current plan row, used to gate channel features in the UI. */
+  const currentPlan = plans.find((p) => p.id === session?.plan) ?? session?.planDetail ?? null;
 
   if (!authChecked) {
     return <div className="min-h-screen bg-slate-900 flex items-center justify-center text-white font-black" dir="rtl">جارٍ التحميل…</div>;
@@ -511,9 +582,9 @@ export default function App() {
         </div>
 
         <div className="flex bg-slate-50 shrink-0 border-b border-slate-200 p-2 gap-2">
-          {(['details', 'items', 'design', 'saved'] as const).map((tab) => (
-            <button key={tab} onClick={() => setActiveTab(tab)} className={`flex-1 py-4 text-xs font-black transition-all rounded-2xl ${activeTab === tab ? 'bg-indigo-600 text-white shadow-xl shadow-indigo-100' : 'text-slate-400 hover:bg-slate-200 hover:text-slate-600'}`}>
-              {tab === 'details' ? 'المعلومات' : tab === 'items' ? 'البنود' : tab === 'design' ? 'القوالب' : 'الأرشيف'}
+          {(['details', 'items', 'design', 'channels', 'saved'] as const).map((tab) => (
+            <button key={tab} onClick={() => setActiveTab(tab)} className={`flex-1 py-4 text-[11px] font-black transition-all rounded-2xl ${activeTab === tab ? 'bg-indigo-600 text-white shadow-xl shadow-indigo-100' : 'text-slate-400 hover:bg-slate-200 hover:text-slate-600'}`}>
+              {tab === 'details' ? 'المعلومات' : tab === 'items' ? 'البنود' : tab === 'design' ? 'القوالب' : tab === 'channels' ? 'القنوات' : 'الأرشيف'}
             </button>
           ))}
         </div>
@@ -558,6 +629,67 @@ export default function App() {
                 <button onClick={handleAiGenerate} disabled={isGenerating || (!prompt && !attachFile && !audioClip)} className="w-full mt-4 bg-white text-indigo-700 font-black py-4 rounded-[1.2rem] flex items-center justify-center gap-3 hover:bg-indigo-50 transition-all disabled:opacity-50 shadow-xl">
                   {isGenerating ? <ArrowPathIcon className="h-6 w-6 animate-spin" /> : 'إنشاء بذكاء'}
                 </button>
+              </section>
+
+              <section className="space-y-3">
+                <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest px-2">نوع المستند</h3>
+                <div className="grid grid-cols-2 gap-3">
+                  {([['quote', 'عرض سعر'], ['invoice', 'فاتورة']] as const).map(([k, label]) => (
+                    <button
+                      key={k}
+                      onClick={() => {
+                        const nextKind: DocumentKind = k;
+                        const q = { ...quote, kind: nextKind, title: quote.title || (nextKind === 'invoice' ? 'فاتورة' : 'عرض سعر') };
+                        setQuote(q); queueSave(q);
+                      }}
+                      className={`py-4 rounded-2xl text-sm font-black transition-all ${quote.kind === k ? 'bg-indigo-600 text-white shadow-xl shadow-indigo-100' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              {quote.kind === 'invoice' && (
+                <section className="space-y-4 bg-amber-50 border-4 border-amber-100 rounded-[1.5rem] p-5">
+                  <h3 className="text-xs font-black text-amber-700 uppercase tracking-widest">بيانات الفاتورة</h3>
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black text-amber-700/70 mr-1 uppercase">تاريخ الاستحقاق</label>
+                    <input type="date" className="w-full p-4 bg-white rounded-2xl text-sm font-bold border-none" value={quote.dueDate ?? ''} onChange={e => { const q = { ...quote, dueDate: e.target.value }; setQuote(q); queueSave(q); }} />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <label className="text-[10px] font-black text-amber-700/70 mr-1 uppercase">أمر الشراء</label>
+                      <input className="w-full p-4 bg-white rounded-2xl text-sm font-bold border-none" value={quote.poNumber ?? ''} onChange={e => { const q = { ...quote, poNumber: e.target.value }; setQuote(q); queueSave(q); }} />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-[10px] font-black text-amber-700/70 mr-1 uppercase">المدفوع</label>
+                      <input type="number" className="w-full p-4 bg-white rounded-2xl text-sm font-bold border-none" value={quote.amountPaid ?? 0} onChange={e => { const q = { ...quote, amountPaid: Number(e.target.value) }; setQuote(q); queueSave(q); }} />
+                    </div>
+                  </div>
+                </section>
+              )}
+
+              <section className="space-y-4">
+                <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest px-2">الضرائب والخصم</h3>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black text-slate-400 mr-1 uppercase">نسبة الضريبة %</label>
+                    <input type="number" className="w-full p-4 bg-slate-100 rounded-2xl text-sm font-black border-none" value={quote.taxRate} onChange={e => { const q = { ...quote, taxRate: Number(e.target.value) }; setQuote(q); queueSave(q); }} />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black text-slate-400 mr-1 uppercase">الخصم %</label>
+                    <input type="number" className="w-full p-4 bg-slate-100 rounded-2xl text-sm font-black border-none" value={quote.discount ?? 0} onChange={e => { const q = { ...quote, discount: Number(e.target.value) }; setQuote(q); queueSave(q); }} />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-slate-400 mr-1 uppercase">شروط الدفع</label>
+                  <input className="w-full p-4 bg-slate-100 rounded-2xl text-sm font-bold border-none" placeholder="50% مقدم و50% عند التسليم" value={quote.paymentTerms} onChange={e => { const q = { ...quote, paymentTerms: e.target.value }; setQuote(q); queueSave(q); }} />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-slate-400 mr-1 uppercase">ملاحظات</label>
+                  <textarea className="w-full p-4 bg-slate-100 rounded-2xl text-sm font-bold border-none h-24 resize-none" value={quote.notes} onChange={e => { const q = { ...quote, notes: e.target.value }; setQuote(q); queueSave(q); }} />
+                </div>
               </section>
 
               <div className="space-y-6">
@@ -764,22 +896,50 @@ export default function App() {
             </div>
           )}
           
+          {activeTab === 'channels' && <ChannelsPanel plan={currentPlan} />}
+
           {activeTab === 'saved' && (
             <div className="space-y-4 animate-in slide-in-from-right duration-300">
-              <div className="flex justify-between items-center mb-2"><h3 className="font-black text-slate-900 text-lg">الأرشيف والمحفوظات</h3><button onClick={newQuote} className="bg-indigo-100 text-indigo-700 text-[10px] px-5 py-2 rounded-full font-black shadow-sm">+ عرض جديد</button></div>
-              {savedQuotes.length === 0 && <div className="text-center py-24 text-slate-300 text-sm font-black italic bg-slate-50 rounded-[2rem] border-4 border-dashed border-slate-200">الأرشيف فارغ</div>}
+              <div className="flex justify-between items-center mb-2">
+                <h3 className="font-black text-slate-900 text-lg">الأرشيف والمحفوظات</h3>
+                <button onClick={newQuote} className="bg-indigo-100 text-indigo-700 text-[10px] px-5 py-2 rounded-full font-black shadow-sm">+ عرض جديد</button>
+              </div>
+              <div className="flex gap-2 bg-slate-100 p-1.5 rounded-2xl">
+                {([['active', 'النشطة'], ['archived', 'المؤرشفة'], ['all', 'الكل']] as const).map(([scope, label]) => (
+                  <button
+                    key={scope}
+                    onClick={() => setDocScope(scope)}
+                    className={`flex-1 py-2.5 rounded-xl text-[11px] font-black transition-all ${docScope === scope ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {savedQuotes.length === 0 && <div className="text-center py-24 text-slate-300 text-sm font-black italic bg-slate-50 rounded-[2rem] border-4 border-dashed border-slate-200">{docScope === 'archived' ? 'لا توجد مستندات مؤرشفة' : 'الأرشيف فارغ'}</div>}
               {savedQuotes.map((doc) => (
-                <div key={doc.id} className={`p-6 rounded-[1.5rem] border-4 transition-all cursor-pointer group flex flex-col gap-3 ${currentDocId === doc.id ? 'bg-indigo-50 border-indigo-400 shadow-md' : 'bg-white border-slate-100 hover:border-indigo-200'}`} onClick={() => openSaved(doc)}>
+                <div key={doc.id} className={`p-6 rounded-[1.5rem] border-4 transition-all cursor-pointer group flex flex-col gap-3 ${currentDocId === doc.id ? 'bg-indigo-50 border-indigo-400 shadow-md' : doc.archived_at ? 'bg-slate-50 border-slate-100 opacity-80' : 'bg-white border-slate-100 hover:border-indigo-200'}`} onClick={() => openSaved(doc)}>
                   <div className="flex justify-between items-start">
                     <div>
                       <p className={`font-black text-base ${currentDocId === doc.id ? 'text-indigo-900' : 'text-slate-800'}`}>{doc.client_name || doc.serial || 'مستند'}</p>
-                      <p className="text-[10px] opacity-40 font-black mt-1 tracking-widest">{doc.serial} • {new Date(doc.created_at).toLocaleDateString()}</p>
+                      <p className="text-[10px] opacity-40 font-black mt-1 tracking-widest">
+                        <span className="uppercase">{doc.kind === 'invoice' ? 'فاتورة' : doc.kind === 'slides' ? 'سلايدات' : doc.kind === 'sheet' ? 'شيت' : 'عرض سعر'}</span>
+                        {' • '}{doc.serial} • {new Date(doc.updated_at ?? doc.created_at).toLocaleDateString()}
+                      </p>
                     </div>
-                    <button onClick={(e) => { e.stopPropagation(); void deleteSaved(doc.id); }} className="text-red-300 hover:text-red-600 transition-all p-2 rounded-full hover:bg-red-50"><TrashIcon className="h-5 w-5" /></button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={(e) => { e.stopPropagation(); void toggleArchive(doc); }}
+                        title={doc.archived_at ? 'استعادة' : 'أرشفة'}
+                        className={`transition-all p-2 rounded-full ${doc.archived_at ? 'text-emerald-400 hover:text-emerald-600 hover:bg-emerald-50' : 'text-slate-300 hover:text-amber-600 hover:bg-amber-50'}`}
+                      >
+                        <ArchiveBoxIcon className="h-5 w-5" />
+                      </button>
+                      <button onClick={(e) => { e.stopPropagation(); void deleteSaved(doc.id); }} className="text-red-300 hover:text-red-600 transition-all p-2 rounded-full hover:bg-red-50"><TrashIcon className="h-5 w-5" /></button>
+                    </div>
                   </div>
                   <div className="mt-4 flex justify-between items-center border-t border-slate-100 pt-3">
-                    <span className={`text-xs font-black px-3 py-1.5 rounded-full ${doc.status === 'ok' ? 'text-emerald-700 bg-emerald-100' : doc.status === 'blocked' ? 'text-red-700 bg-red-100' : 'text-amber-700 bg-amber-100'}`}>
-                      {doc.status === 'ok' ? 'معتمد' : doc.status === 'blocked' ? 'ممنوع الإرسال' : doc.status === 'sent' ? 'مُرسل' : 'مراجعة'}
+                    <span className={`text-xs font-black px-3 py-1.5 rounded-full ${doc.archived_at ? 'text-slate-500 bg-slate-100' : doc.status === 'ok' ? 'text-emerald-700 bg-emerald-100' : doc.status === 'blocked' ? 'text-red-700 bg-red-100' : 'text-amber-700 bg-amber-100'}`}>
+                      {doc.archived_at ? 'مؤرشف' : doc.status === 'ok' ? 'معتمد' : doc.status === 'blocked' ? 'ممنوع الإرسال' : doc.status === 'sent' ? 'مُرسل' : 'مراجعة'}
                     </span>
                     <ArrowRightIcon className={`h-4 w-4 group-hover:translate-x-[-4px] transition-transform ${currentDocId === doc.id ? 'text-indigo-500' : 'text-slate-300'}`} />
                   </div>
@@ -795,12 +955,14 @@ export default function App() {
             <span className="text-slate-400 text-xs font-black uppercase tracking-[0.2em] mb-1">المجموع الكلي</span>
             <div className="flex items-baseline gap-2"><span className="text-5xl font-black text-slate-900 leading-none tracking-tighter">{quote.totalAmount.toLocaleString()}</span><span className="text-xs font-black text-indigo-600 uppercase tracking-widest">{quote.currency}</span></div>
           </div>
-          <div className="grid grid-cols-5 gap-3">
-            <button title="Export PDF" onClick={() => void downloadRendered('pdf')} className="flex flex-col items-center justify-center bg-red-600 text-white p-4 rounded-2xl hover:bg-red-700 transition-all shadow-xl shadow-red-100 active:scale-95"><DocumentIcon className="h-7 w-7" /><span className="text-[10px] font-black mt-2 uppercase tracking-tighter">PDF</span></button>
-            <button title="Export Image" onClick={() => exportToImage('quotation-preview', quote.serialNumber, 'png')} className="flex flex-col items-center justify-center bg-emerald-600 text-white p-4 rounded-2xl hover:bg-emerald-700 transition-all shadow-xl shadow-emerald-100 active:scale-95"><PhotoIcon className="h-7 w-7" /><span className="text-[10px] font-black mt-2 uppercase tracking-tighter">IMG</span></button>
-            <button title="Export HTML" onClick={() => exportToHtml('quotation-preview', quote.serialNumber)} className="flex flex-col items-center justify-center bg-sky-500 text-white p-4 rounded-2xl hover:bg-sky-600 transition-all shadow-xl shadow-sky-100 active:scale-95"><CodeBracketIcon className="h-7 w-7" /><span className="text-[10px] font-black mt-2 uppercase tracking-tighter">HTML</span></button>
-            <button title="Export Word" onClick={() => void downloadRendered('docx')} className="flex flex-col items-center justify-center bg-indigo-700 text-white p-4 rounded-2xl hover:bg-indigo-800 transition-all shadow-xl shadow-indigo-100 active:scale-95"><DocumentTextIcon className="h-7 w-7" /><span className="text-[10px] font-black mt-2 uppercase tracking-tighter">DOC</span></button>
-            <button title="Print View" onClick={() => window.print()} className="flex flex-col items-center justify-center bg-white border-2 border-slate-200 text-slate-600 p-4 rounded-2xl hover:bg-slate-100 transition-all active:scale-95"><PrinterIcon className="h-7 w-7" /><span className="text-[10px] font-black mt-2 uppercase tracking-tighter">PRINT</span></button>
+          <div className="grid grid-cols-4 gap-2.5">
+            <button title="Export PDF" onClick={() => void downloadRendered('pdf')} className="flex flex-col items-center justify-center bg-red-600 text-white p-3.5 rounded-2xl hover:bg-red-700 transition-all shadow-xl shadow-red-100 active:scale-95"><DocumentIcon className="h-6 w-6" /><span className="text-[10px] font-black mt-1.5 uppercase tracking-tighter">PDF</span></button>
+            <button title="Export Word" onClick={() => void downloadRendered('docx')} className="flex flex-col items-center justify-center bg-indigo-700 text-white p-3.5 rounded-2xl hover:bg-indigo-800 transition-all shadow-xl shadow-indigo-100 active:scale-95"><DocumentTextIcon className="h-6 w-6" /><span className="text-[10px] font-black mt-1.5 uppercase tracking-tighter">DOC</span></button>
+            <button title="Export Slides" onClick={() => void downloadRendered('pptx')} className="flex flex-col items-center justify-center bg-orange-600 text-white p-3.5 rounded-2xl hover:bg-orange-700 transition-all shadow-xl shadow-orange-100 active:scale-95"><PresentationChartBarIcon className="h-6 w-6" /><span className="text-[10px] font-black mt-1.5 uppercase tracking-tighter">PPTX</span></button>
+            <button title="Export Sheet" onClick={() => void downloadRendered('xlsx')} className="flex flex-col items-center justify-center bg-green-700 text-white p-3.5 rounded-2xl hover:bg-green-800 transition-all shadow-xl shadow-green-100 active:scale-95"><TableCellsIcon className="h-6 w-6" /><span className="text-[10px] font-black mt-1.5 uppercase tracking-tighter">XLSX</span></button>
+            <button title="Export Image" onClick={() => exportToImage('quotation-preview', quote.serialNumber, 'png')} className="flex flex-col items-center justify-center bg-emerald-600 text-white p-3.5 rounded-2xl hover:bg-emerald-700 transition-all shadow-xl shadow-emerald-100 active:scale-95"><PhotoIcon className="h-6 w-6" /><span className="text-[10px] font-black mt-1.5 uppercase tracking-tighter">IMG</span></button>
+            <button title="Export HTML" onClick={() => exportToHtml('quotation-preview', quote.serialNumber)} className="flex flex-col items-center justify-center bg-sky-500 text-white p-3.5 rounded-2xl hover:bg-sky-600 transition-all shadow-xl shadow-sky-100 active:scale-95"><CodeBracketIcon className="h-6 w-6" /><span className="text-[10px] font-black mt-1.5 uppercase tracking-tighter">HTML</span></button>
+            <button title="Print View" onClick={() => window.print()} className="flex flex-col items-center justify-center bg-white border-2 border-slate-200 text-slate-600 p-3.5 rounded-2xl hover:bg-slate-100 transition-all active:scale-95"><PrinterIcon className="h-6 w-6" /><span className="text-[10px] font-black mt-1.5 uppercase tracking-tighter">PRINT</span></button>
           </div>
         </div>
       </div>

@@ -43,6 +43,9 @@ export const EXTRACTION_JSON_SCHEMA = {
     validityDays: { type: 'number', nullable: true },
     notes: { type: 'string' },
     date: { type: 'string' },
+    dueDate: { type: 'string' },
+    poNumber: { type: 'string' },
+    amountPaid: { type: 'number', nullable: true },
     declaredTotal: { type: 'number', nullable: true },
     requirements: { type: 'array', items: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] } },
     slides: {
@@ -75,6 +78,9 @@ export function buildPrompt(input: ExtractInput): string {
     input.kind === 'slides'
       ? 'Also produce a "slides" array: one object per slide with a short title and 3-5 bullets.'
       : 'Do not produce a "slides" array.',
+    input.kind === 'invoice'
+      ? 'This is an invoice: also extract "dueDate", "poNumber" and "amountPaid" when the text states them.'
+      : null,
     `Document kind: ${input.kind}. Language: ${input.language}. Currency: ${input.currency}.`,
     '---',
     input.text,

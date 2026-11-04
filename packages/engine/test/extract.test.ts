@@ -45,6 +45,30 @@ describe('extractDocument', () => {
     await expect(extractDocument(input, provider)).rejects.toBeInstanceOf(ExtractError);
   });
 
+  it('keeps invoice fields through the whitelist', async () => {
+    const provider: ExtractProvider = {
+      name: 'invoice',
+      async extract() {
+        return {
+          kind: 'invoice',
+          title: 'فاتورة',
+          currency: 'EGP',
+          language: 'ar',
+          client: { name: 'شركة الأمل' },
+          items: [{ description: 'صيانة', qty: 1, uom: 'وحدة', unitPrice: 1000 }],
+          dueDate: '2026-12-01',
+          poNumber: 'PO-77',
+          amountPaid: 250,
+        };
+      },
+    };
+    const spec = await extractDocument(input, provider);
+    expect(spec.kind).toBe('invoice');
+    expect(spec.dueDate).toBe('2026-12-01');
+    expect(spec.poNumber).toBe('PO-77');
+    expect(spec.amountPaid).toBe(250);
+  });
+
   it('throws ExtractError when the provider itself throws', async () => {
     const provider: ExtractProvider = {
       name: 'boom',
