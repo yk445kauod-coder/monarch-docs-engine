@@ -1,31 +1,23 @@
 import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 import { z } from 'zod';
+import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
+import { createMonarchMcpServer, liveServices, resolveMcpOrg } from './mcp.js';
 import {
   calc,
   audit,
   extractDocument,
-  renderQuoteDocx,
-  renderQuotePdf,
-  renderDeckPptx,
-  renderSheetXlsx,
-  renderDeckHtml,
   planDeckDetailed,
   composeDesign,
   defaultDesignProviders,
   chainDesignProvider,
-  ruleBasedProvider,
-  defaultProviders,
-  chainProvider,
   fetchBrandFromWebsite,
   mergeBrand,
   readTextFile,
   isAudioFile,
-  contextFor,
-  describeSkills,
   skillCatalog,
+  renderDeckHtml,
   type ExtractInput,
-  type ExtractProvider,
 } from '@monarch/engine';
 import {
   ALL_FONTS,
@@ -35,16 +27,29 @@ import {
   DocumentSpecSchema,
   DeckPlanSchema,
   googleFontsUrl,
-  type BrandKit,
   type DeckDesign,
-  type DeckPlan,
   type DocumentSpec,
-  type HistoryLine,
-  type PriceItem,
 } from '@monarch/schema';
 import { db, type Env, type Sql } from './db.js';
 import { blobStore } from './storage.js';
 import { listPlans, loadOrgPlan, loadUsage, consumeDocument, consumeRender } from './quota.js';
+import {
+  toBrandKit,
+  loadBrand,
+  auditContext,
+  computeAndAudit,
+  extractionProvider,
+  resolveClientId,
+  CONTENT_TYPES,
+  DESIGN_FORMATS,
+  renderOne,
+  resolveDesign,
+  planFingerprint,
+  persistPlan,
+  resolveDocumentDesign,
+  emptyDesign,
+  type RenderFormat,
+} from './services.js';
 import {
   listChannels,
   createChannel,
@@ -231,47 +236,6 @@ const brandInput = z.object({
   isDefault: z.boolean().default(false),
 });
 
-/** Map a DB row onto the BrandKit the engine and renderers expect. */
-function toBrandKit(row: Record<string, any> | undefined): BrandKit {
-  const colors = (row?.colors ?? {}) as { primary?: string; accent?: string };
-  return BrandKitSchema.parse({
-    name: row?.name ?? 'Monarch',
-    website: row?.website ?? undefined,
-    logoUrl: row?.logo_url ?? undefined,
-    logoDarkUrl: row?.logo_dark_url ?? undefined,
-    email: row?.email ?? undefined,
-    phone: row?.phone ?? undefined,
-    address: row?.address ?? undefined,
-    taxId: row?.tax_id ?? undefined,
-    primaryColor: colors.primary ?? '#0B1B3A',
-    accentColor: colors.accent ?? '#F59E0B',
-    inkColor: row?.ink_color ?? '#111827',
-    surfaceColor: row?.surface_color ?? '#F8FAFC',
-    arabicFont: row?.arabic_font ?? 'ibm-plex-arabic',
-    latinFont: row?.latin_font ?? 'inter',
-    fontFamily: row?.arabic_font ?? 'Reem Kufi',
-    templateId: row?.template_id ?? 'professional',
-    source: row?.source === 'website' ? 'website' : 'manual',
-    fetchedAt: row?.fetched_at ? String(row.fetched_at) : undefined,
-  });
-}
-
-async function loadBrand(env: Env, orgId: string, brandId?: string): Promise<BrandKit> {
-  const sql = db(env);
-  const picked = brandId
-    ? await sql`
-        select id, name, website, logo_url, logo_dark_url, email, phone, address, tax_id,
-               colors, ink_color, surface_color, arabic_font, latin_font, template_id, source,
-               fetched_at, is_default, created_at, updated_at
-        from brands where id = ${brandId} and org_id = ${orgId} limit 1`
-    : await sql`
-        select id, name, website, logo_url, logo_dark_url, email, phone, address, tax_id,
-               colors, ink_color, surface_color, arabic_font, latin_font, template_id, source,
-               fetched_at, is_default, created_at, updated_at
-        from brands where org_id = ${orgId} order by is_default desc, created_at desc limit 1`;
-  return toBrandKit(picked[0]);
-}
-
 app.get('/brands', async (c) => {
   const rows = await db(c.env)`
     select id, name, website, logo_url, logo_dark_url, email, phone, address, tax_id,
@@ -424,6 +388,32 @@ app.get('/fonts', (c) => {
  */
 app.get('/skills', (c) => c.json({ skills: skillCatalog() }));
 
+// ------------------------------------------------------------------- MCP
+
+/**
+ * MCP over Streamable HTTP. Stateless: a fresh server and transport per request,
+ * and the org is resolved from the key the client presents. The key may arrive
+ * as `Authorization: Bearer`, `X-Monarch-Key`, or a `?key=` query parameter, so
+ * the same endpoint works for desktop clients and simple scripts alike.
+ */
+app.all('/mcp', async (c) => {
+  const header = c.req.header('Authorization') ?? '';
+  const bearer = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : '';
+  const key = bearer || c.req.header('X-Monarch-Key') || c.req.query('key') || '';
+  if (!key) return c.json({ error: 'missing_key' }, 401);
+
+  const org = await resolveMcpOrg(c.env, key);
+  if (!org) return c.json({ error: 'invalid_key' }, 401);
+
+  const transport = new WebStandardStreamableHTTPServerTransport({
+    sessionIdGenerator: undefined,
+    enableJsonResponse: true,
+  });
+  const server = createMonarchMcpServer(liveServices(c.env), org.orgId);
+  await server.connect(transport);
+  return transport.handleRequest(c.req.raw);
+});
+
 // --------------------------------------------------------------- clients
 
 app.get('/clients', async (c) => {
@@ -494,40 +484,6 @@ app.post('/price-lists', async (c) => {
 // ------------------------------------------------------------- documents
 
 /** Loads the org's price list and prior quotes for audit comparisons. */
-async function auditContext(env: Env, orgId: string) {
-  const sql = db(env);
-  const priceRows = await sql`
-    select pi.description, pi.uom, pi.unit_price from price_items pi
-    join price_lists pl on pl.id = pi.price_list_id
-    where pl.org_id = ${orgId} and pl.is_active = true`;
-  const historyRows = await sql`
-    select d.spec, c.name as client_name from documents d
-    left join clients c on c.id = d.client_id
-    where d.org_id = ${orgId} and d.kind = 'quote'
-    order by d.created_at desc limit 50`;
-
-  const priceList: PriceItem[] = priceRows.map((r) => ({
-    description: r.description as string,
-    uom: r.uom as string,
-    unitPrice: Number(r.unit_price),
-  }));
-
-  const history: HistoryLine[] = [];
-  for (const row of historyRows) {
-    const spec = row.spec as DocumentSpec | null;
-    if (!spec?.items) continue;
-    for (const item of spec.items) {
-      if (item.unitPrice === null || item.unitPrice === undefined) continue;
-      history.push({
-        clientName: (row.client_name as string) ?? spec.client?.name ?? '',
-        description: item.description,
-        unitPrice: item.unitPrice,
-      });
-    }
-  }
-  return { priceList, history };
-}
-
 const extractSchema = z.object({
   kind: z.enum(['quote', 'invoice', 'slides', 'sheet']).default('quote'),
   language: z.enum(['ar', 'en']).default('ar'),
@@ -609,48 +565,6 @@ app.post('/documents/extract', async (c) => {
 });
 
 const createSchema = z.object({ spec: z.unknown(), clientId: z.string().uuid().optional() });
-
-/**
- * Compute the numbers and run the audit for a spec. The audit verdict is
- * derived from code rules only — the model never supplies it.
- */
-async function computeAndAudit(env: Env, orgId: string, spec: DocumentSpec) {
-  const computed = calc(spec);
-  const { priceList, history } = await auditContext(env, orgId);
-  const report = audit({
-    spec,
-    computed,
-    priceList,
-    history,
-    defaults: { taxRate: Number(env.DEFAULT_TAX_RATE || '14'), highDiscountThreshold: 20 },
-  });
-  return { computed, report };
-}
-
-/**
- * Find or create the client row for a spec's client name, so documents link to
- * the org's client memory (and the history audit can compare per client).
- */
-async function resolveClientId(
-  env: Env,
-  orgId: string,
-  spec: DocumentSpec,
-  explicit?: string,
-): Promise<string | null> {
-  if (explicit) return explicit;
-  const name = spec.client?.name?.trim();
-  if (!name || name === '—') return null;
-  const sql = db(env);
-  const existing = await sql`
-    select id from clients where org_id = ${orgId} and name = ${name} limit 1`;
-  if (existing[0]) return existing[0].id as string;
-  const [created] = await sql`
-    insert into clients (org_id, name, address, email, phone, tax_id)
-    values (${orgId}, ${name}, ${spec.client.address ?? null}, ${spec.client.email ?? null},
-            ${spec.client.phone ?? null}, ${spec.client.taxId ?? null})
-    returning id`;
-  return (created?.id as string) ?? null;
-}
 
 app.post('/documents', async (c) => {
   const body = createSchema.safeParse(await c.req.json().catch(() => ({})));
@@ -762,130 +676,6 @@ const renderSchema = z.object({
   /** A previously approved plan, reused verbatim instead of re-planning. */
   plan: z.unknown().optional(),
 });
-
-const CONTENT_TYPES = {
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  pdf: 'application/pdf',
-  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  html: 'text/html; charset=utf-8',
-} as const;
-
-type RenderFormat = keyof typeof CONTENT_TYPES;
-
-/** The plan-driven formats go through the design director and layout engine. */
-const DESIGN_FORMATS: RenderFormat[] = ['pptx', 'html'];
-
-/**
- * Resolve a design for the document. `plan` may be supplied by the caller (an
- * approved plan from a previous call); otherwise the design director plans it,
- * with the rule-based designer as the fallback.
- */
-async function resolveDesign(
-  env: Env,
-  spec: DocumentSpec & { serial?: string },
-  brand: BrandKit,
-  providedPlan?: unknown,
-) {
-  const rtl = spec.language !== 'en';
-  if (providedPlan) {
-    const parsed = DeckPlanSchema.safeParse(providedPlan);
-    if (parsed.success) {
-      return {
-        plan: parsed.data,
-        design: composeDesign(parsed.data, { rtl }),
-        source: 'ai' as const,
-        skills: describeSkills(parsed.data.skills, contextFor(spec, brand)),
-      };
-    }
-  }
-  const providers = defaultDesignProviders(env);
-  const provider = providers.length > 0 ? chainDesignProvider(providers) : undefined;
-  const { plan, source, skills } = await planDeckDetailed(spec, brand, {
-    provider,
-    onFallback: (error) => console.warn('design:fallback', String((error as Error)?.message ?? error).slice(0, 300)),
-  });
-  return { plan, design: composeDesign(plan, { rtl }), source, skills };
-}
-
-/**
- * Fingerprint of everything a plan is derived from. A stored plan is only
- * reused while this still matches, so editing the document or the brand
- * re-plans it instead of rendering a stale design.
- */
-async function planFingerprint(
-  spec: DocumentSpec & { serial?: string },
-  brand: BrandKit,
-): Promise<string> {
-  const stable = JSON.stringify({ spec, brand });
-  return sha256Hex(stable);
-}
-
-/**
- * Resolve the plan for a stored document, persisting an approved plan so that
- * re-rendering does not call the model again.
- *
- * Order of preference: an explicit plan from the caller, then the stored plan
- * if the document has not changed since it was approved, then a fresh plan.
- */
-async function resolveDocumentDesign(
-  env: Env,
-  sql: Sql,
-  docId: string,
-  spec: DocumentSpec & { serial?: string },
-  brand: BrandKit,
-  providedPlan: unknown,
-  stored: { plan?: unknown; fingerprint?: string | null },
-) {
-  if (providedPlan) {
-    const resolved = await resolveDesign(env, spec, brand, providedPlan);
-    await persistPlan(sql, docId, resolved.plan, await planFingerprint(spec, brand));
-    return resolved;
-  }
-  const fingerprint = await planFingerprint(spec, brand);
-  if (stored.plan && stored.fingerprint === fingerprint) {
-    const parsed = DeckPlanSchema.safeParse(stored.plan);
-    if (parsed.success) {
-      return {
-        plan: parsed.data,
-        design: composeDesign(parsed.data, { rtl: spec.language !== 'en' }),
-        source: 'stored' as const,
-        skills: describeSkills(parsed.data.skills, contextFor(spec, brand)),
-      };
-    }
-  }
-  const resolved = await resolveDesign(env, spec, brand);
-  await persistPlan(sql, docId, resolved.plan, fingerprint);
-  return resolved;
-}
-
-async function persistPlan(sql: Sql, docId: string, plan: DeckPlan, fingerprint: string) {
-  await sql`
-    update documents set design_plan = ${JSON.stringify(plan)}::jsonb,
-                        plan_fingerprint = ${fingerprint}
-    where id = ${docId}`;
-}
-
-function renderOne(
-  format: RenderFormat,
-  spec: DocumentSpec & { serial?: string },
-  computed: never,
-  brand: BrandKit,
-  design: DeckDesign,
-): Promise<Uint8Array> {
-  switch (format) {
-    case 'pdf':
-      return renderQuotePdf(spec, computed, brand, { direction: spec.language === 'en' ? 'ltr' : 'rtl' });
-    case 'pptx':
-      return Promise.resolve(renderDeckPptx(design, brand));
-    case 'xlsx':
-      return Promise.resolve(renderSheetXlsx(spec, computed, brand));
-    case 'html':
-      return Promise.resolve(renderDeckHtml(design, brand));
-    default:
-      return renderQuoteDocx(spec, computed, brand);
-  }
-}
 
 // ------------------------------------------------------------ design plans
 
@@ -1214,10 +1004,4 @@ app.post('/webhooks/:source', async (c) => {
  * Gemini first, Groq as fallback, rule-based as the last resort. The chain
  * skips a provider that errors, so one vendor outage degrades gracefully.
  */
-function extractionProvider(env: Env): ExtractProvider {
-  const providers = defaultProviders(env);
-  if (providers.length === 0) return ruleBasedProvider;
-  return chainProvider([...providers, ruleBasedProvider]);
-}
-
 export default app;
