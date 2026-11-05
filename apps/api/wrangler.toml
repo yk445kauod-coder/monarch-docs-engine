@@ -3,6 +3,12 @@ main = "src/index.ts"
 compatibility_date = "2024-11-01"
 compatibility_flags = ["nodejs_compat"]
 
+# The Worker is the only deployed origin; it also serves the web app, so
+# same-origin requests need no CORS. Preview URLs are turned off so a deploy
+# does not expose an unlisted, unauthenticated second origin.
+workers_dev = true
+preview_urls = false
+
 # The web app is built into apps/web/dist and served by this same Worker, so the
 # API and the app share one origin: no CORS in production, and one deploy.
 [assets]
@@ -21,8 +27,11 @@ enabled = true
 [vars]
 ENVIRONMENT = "production"
 DEFAULT_TAX_RATE = "14"
-# Set APP_ORIGIN to the deployed origin to switch CORS from "any" to an
-# allow-list. Left empty, the API accepts any origin (dev default).
+# The app is served from this same origin, so cross-origin browser calls are not
+# needed; the allow-list only matters for a separate web host or a mobile build
+# that uses the browser. Bearer-token auth (no cookies) means a wildcard would
+# not be a CSRF risk, but an explicit origin is still the tighter default.
+APP_ORIGIN = "https://monarch-api.yk445kauod.workers.dev"
 
 # Secrets (set with: wrangler secret put NAME):
 #   NEON_DATABASE_URL, SESSION_SECRET, GEMINI_API_KEY, GROQ_API_KEY
