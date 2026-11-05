@@ -1,5 +1,5 @@
 
-import React from 'react';
+import React, { useState } from 'react';
 import type { Quotation, TemplateType, QuoteItem, FontType } from '../types';
 
 interface QuotationPreviewProps {
@@ -100,6 +100,10 @@ const QuotationPreview: React.FC<QuotationPreviewProps> = ({ quote, id, onUpdate
 
   const ITEMS_FIRST_PAGE = 8;
   const ITEMS_LATER_PAGES = 14;
+  // Rendering every page as live DOM freezes the tab on large quotes (1000
+  // items ~= 70 A4 pages). Past this threshold we window the preview to a few
+  // pages and expose an explicit "render all" mode for print/capture.
+  const MAX_LIVE_PAGES = 8;
   const chunkItems = () => {
     if (quote.items.length === 0) return [[]];
     const pages = [quote.items.slice(0, ITEMS_FIRST_PAGE)];
@@ -109,7 +113,15 @@ const QuotationPreview: React.FC<QuotationPreviewProps> = ({ quote, id, onUpdate
     return pages;
   };
 
-  const itemPages = chunkItems();
+  const allPages = chunkItems();
+  const [pageIndex, setPageIndex] = useState(0);
+  const [renderAll, setRenderAll] = useState(false);
+  const windowed = allPages.length > MAX_LIVE_PAGES && !renderAll;
+  // Keep the current page valid when the document shrinks.
+  const safeIndex = Math.min(pageIndex, allPages.length - 1);
+  const pages = windowed
+    ? allPages.map((items, i) => ({ items, i })).filter(({ i }) => Math.abs(i - safeIndex) <= 1)
+    : allPages.map((items, i) => ({ items, i }));
   const LogoSection = () => quote.company.logo ? (
     <img src={quote.company.logo} alt="Logo" className="h-16 w-auto object-contain max-w-[200px]" />
   ) : null;
@@ -127,7 +139,35 @@ const QuotationPreview: React.FC<QuotationPreviewProps> = ({ quote, id, onUpdate
 
   return (
     <div id={id} className={`flex flex-col gap-10 no-print ${fontClass} ${style.bg}`} dir={isRtl ? 'rtl' : 'ltr'}>
-      {itemPages.map((items, pageIdx) => (
+      {windowed && (
+        <div className="no-print sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 bg-slate-900/95 text-white px-6 py-4 rounded-3xl shadow-xl">
+          <span className="text-xs font-black tracking-wide">
+            {isRtl
+              ? `المعاينة معطّلة جزئياً: ${allPages.length} صفحة — تُعرض الصفحة ${safeIndex + 1}`
+              : `Windowed preview: ${allPages.length} pages — showing page ${safeIndex + 1}`}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPageIndex(Math.max(0, safeIndex - 1))}
+              disabled={safeIndex === 0}
+              className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-30 text-xs font-black"
+            >{isRtl ? 'السابق' : 'Prev'}</button>
+            <button
+              type="button"
+              onClick={() => setPageIndex(Math.min(allPages.length - 1, safeIndex + 1))}
+              disabled={safeIndex >= allPages.length - 1}
+              className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-30 text-xs font-black"
+            >{isRtl ? 'التالي' : 'Next'}</button>
+            <button
+              type="button"
+              onClick={() => setRenderAll(true)}
+              className="px-4 py-2 rounded-xl bg-amber-500 text-slate-900 hover:bg-amber-400 text-xs font-black"
+            >{isRtl ? 'اعرض كل الصفحات' : 'Render all'}</button>
+          </div>
+        </div>
+      )}
+      {pages.map(({ items, i: pageIdx }) => (
         <div key={pageIdx} className={`pdf-page ${style.bg} ${style.pageBorder} p-14 shadow-2xl relative overflow-hidden`} style={{ width: '210mm', height: '297mm' }}>
           
           {/* Header */}
@@ -260,7 +300,7 @@ const QuotationPreview: React.FC<QuotationPreviewProps> = ({ quote, id, onUpdate
           </div>
 
           {/* Footer Card */}
-          {pageIdx === itemPages.length - 1 && (
+          {pageIdx === allPages.length - 1 && (
             <div className="mt-12">
               <div className="flex justify-end mb-10">
                 <div className={`w-80 space-y-3 p-8 ${style.cornerRadius} ${style.cardBg} shadow-sm border`}>
@@ -310,7 +350,7 @@ const QuotationPreview: React.FC<QuotationPreviewProps> = ({ quote, id, onUpdate
           {/* Constant Pagination Footer */}
           <div className="absolute bottom-12 left-14 right-14 flex justify-between items-center text-[10px] font-black opacity-30 border-t pt-6">
             <span className="uppercase tracking-widest">{quote.company.name} | {quote.company.phone}</span>
-            <span className="bg-slate-100 px-4 py-1.5 rounded-full text-slate-900">{(isRtl ? "صفحة " : "PAGE ") + (pageIdx + 1) + " / " + itemPages.length}</span>
+            <span className="bg-slate-100 px-4 py-1.5 rounded-full text-slate-900">{(isRtl ? "صفحة " : "PAGE ") + (pageIdx + 1) + " / " + allPages.length}</span>
           </div>
         </div>
       ))}
