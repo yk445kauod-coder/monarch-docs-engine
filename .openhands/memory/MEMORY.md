@@ -62,6 +62,27 @@ Single-origin: the Worker serves both the API and the built web app (`apps/web/d
 - **No owner is bootstrapped on prod yet.** `POST /platform/claim` works only while `users.is_platform_admin` is empty — claim the owner before opening to customers, or anyone can.
 - Verified live end-to-end after the prod repoint: register/login/`/me`, `extract` (Gemini AI, correct Decimal totals), document create + all five renders (docx/pdf/xlsx/html/pptx valid), send gate (`blocked`→409 even acked, `review`→409 unauth-ack / 200 acked), support threads, MCP (`initialize`/`tools/list`/`tools/call`, agency-gated), channel plan gating. Test orgs were deleted afterwards; prod DB is clean and `plans`/`platform_settings` are seeded.
 
+## Frontend hosting (Cloudflare Pages)
+
+**Live:** https://monarch-docs-44d.pages.dev — Pages project `monarch-docs` (account Yk445kauod@gmail.com, project id `monarch-docs`). Pages assigns the random `-44d` suffix because the bare name was taken; a custom domain would remove it.
+
+- **Build + deploy:** `VITE_API_URL="https://monarch-api.yk445kauod.workers.dev" npm run build -w @monarch/web` then, from the repo root, `set -a && . .dev.vars && set +a && npx wrangler pages deploy apps/web/dist --project-name monarch-docs --branch main --commit-dirty=true`.
+- `VITE_API_URL` is baked in at build time; without it the bundle calls the API on its own (Pages) origin and every request 404s. Verify: `grep -c monarch-api apps/web/dist/assets/*.js`.
+- **Do NOT add `apps/web/public/_redirects` with `/*  /index.html  200`.** The same `dist` is also deployed as the Worker's `[assets]`; Workers asset validation rejects that rule as an infinite loop and **fails the `wrangler deploy`** (error 100324). It is unnecessary anyway: the app uses in-memory tab state, no URL routing, no deep links.
+- `apps/web/public/_headers` is safe and used by both hosts: immutable caching for `/assets/*`, revalidate `/index.html`.
+- Cross-origin works because the API uses **Bearer tokens in localStorage**, not cookies — no `credentials`/SameSite issues. `APP_ORIGIN` in `wrangler.toml` must list the Pages origin (comma-separated) or the browser blocks the response.
+- The Worker still serves its own copy of the app at its own origin (dual hosting, kept deliberately).
+
+## ⚠️ Production DB holds REAL data — never bulk-delete orgs
+
+The production DB (`ep-dark-cloud-bbyp4fr0`, Neon project **`gentle-dust-57697240` "monarch"**) is **live and receives real sign-ups**. On 2026-11-05 a cleanup script that did `for (const o of await sql\`select id,name from orgs\`) { …delete… }` destroyed a real org, **"Egytronic"** (`egytronic.official@googlemail.com`, the user's own account), including its brand, document `QT-2026-4798`, usage counter, payment request and session.
+
+**Rules:**
+- Never iterate-and-delete all orgs in prod. Delete only explicitly named test orgs, and **print every name before deleting**; stop if any name is not one you created.
+- Test data created for smoke tests must be tracked by id/email and removed individually.
+- Neon free plan keeps **`history_retention_seconds: 21600` (6h)**. Recovery: `POST /projects/{id}/branches` with `{"branch":{"name":"recover-x","parent_id":"<main branch id>","parent_timestamp":"<ISO just before the delete>"},"endpoints":[{"type":"read_write"}]}`, read the rows from that branch, insert them into `main` with `on conflict do nothing`, then `DELETE` the branch. `parent_timestamp` is **clamped** (a too-early request silently returns an older restore point) — confirm the returned `branch.parent_timestamp` and check the org is actually present.
+- Before any destructive DB op, re-read this section.
+
 ## Verify commands
 - Tests: `npx vitest run` (259 passing, 21 files). Typecheck: `npm run typecheck` (root `tsc -b`). Web: `npm run build -w @monarch/web` (root `tsc -b` does NOT cover the web app).
 - Live API check: `wrangler dev --port 8787 --local` from `apps/api/` (needs `.dev.vars`); a stale server keeps serving old code, so kill it first.
