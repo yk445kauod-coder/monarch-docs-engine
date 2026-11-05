@@ -118,11 +118,22 @@ app.use('*', async (c, next) => {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
+  // An entry may be an exact origin or a wildcard subdomain pattern such as
+  // `*.monarchapp.pages.dev`, which covers every per-deploy preview host
+  // without re-listing each hash.
+  const matches = (origin: string): boolean =>
+    allowed.some((entry) =>
+      entry.startsWith('*.')
+        ? origin.endsWith(entry.slice(1)) &&
+          origin.length > entry.length &&
+          origin.startsWith('https://')
+        : entry === origin,
+    );
   return cors({
     // No allow-list configured means local dev: echo any origin back. With a
     // list configured, an unlisted origin gets no CORS header, so the browser
     // blocks the response.
-    origin: allowed.length === 0 ? '*' : (origin) => (allowed.includes(origin) ? origin : null),
+    origin: allowed.length === 0 ? '*' : (origin) => (matches(origin) ? origin : null),
     allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Authorization', 'Content-Type'],
     maxAge: 86400,

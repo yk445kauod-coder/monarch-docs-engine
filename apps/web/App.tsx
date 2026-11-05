@@ -25,6 +25,7 @@ import {
   type DocumentScope,
   type SessionUser,
   type PlanRecord,
+  type BrandInput,
   listPlans,
   sendDocument,
   SendBlockedError,
@@ -37,6 +38,7 @@ import AdminPanel from './components/AdminPanel';
 import NotificationsBell from './components/NotificationsBell';
 import ContactPanel from './components/ContactPanel';
 import AuthGate from './components/AuthGate';
+import OnboardingWizard from './components/OnboardingWizard';
 import { 
   PlusIcon, SparklesIcon, TrashIcon, DocumentTextIcon, CodeBracketIcon, DocumentIcon, PrinterIcon, UserIcon, 
   SwatchIcon, ArrowPathIcon, ArrowRightIcon, LinkIcon, PresentationChartBarIcon, TableCellsIcon, 
@@ -239,29 +241,36 @@ export default function App() {
     }
   }, []);
 
-  const saveCompanySetup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const payload = {
-      name: quote.company.name,
-      email: quote.company.email,
-      phone: quote.company.phone,
-      address: quote.company.address,
-      logoUrl: quote.company.logo,
-      primaryColor: quote.brand.primaryColor,
-      accentColor: quote.brand.accentColor,
-      inkColor: quote.brand.inkColor,
-      surfaceColor: quote.brand.surfaceColor,
-      arabicFont: quote.brand.arabicFont,
-      latinFont: quote.brand.latinFont,
-      isDefault: true,
-    };
-    try {
-      const result = brandId ? await updateBrand(brandId, payload) : await createBrand(payload);
-      setBrandId(result.brand.id);
-    } catch {
-      // Keep the identity locally so the user is not blocked by a failed save.
-    }
+
+  /**
+   * Onboarding finished: fold the collected identity into the working quote,
+   * mark setup done, and — if the user picked a starter — hand it to the same
+   * extraction path the console uses so the first document is real content.
+   */
+  const handleOnboardingComplete = (brand: BrandInput, starterPrompt?: string) => {
+    setQuote((q) => ({
+      ...q,
+      company: {
+        ...q.company,
+        name: brand.name || q.company.name,
+        email: brand.email ?? q.company.email,
+        phone: brand.phone ?? q.company.phone,
+        address: brand.address ?? q.company.address,
+        logo: brand.logoUrl ?? q.company.logo,
+      },
+      brand: {
+        ...q.brand,
+        name: brand.name || q.brand.name,
+        website: brand.website ?? q.brand.website,
+        logoUrl: brand.logoUrl ?? q.brand.logoUrl,
+        accentColor: brand.accentColor ?? q.brand.accentColor,
+        source: 'manual',
+      },
+    }));
     setIsSetup(true);
+    if (starterPrompt) {
+      setPrompt(starterPrompt);
+    }
   };
 
   const calculateTotals = useCallback((items: QuoteItem[], discountPct = 0, taxRate = 14) => {
@@ -559,38 +568,11 @@ export default function App() {
 
   if (!isSetup) {
     return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-6 text-right font-tajawal" dir="rtl">
-        <div className="bg-white rounded-[3rem] p-12 max-w-2xl w-full shadow-2xl animate-in zoom-in duration-500 overflow-y-auto max-h-[95vh] border-[16px] border-indigo-50">
-          <div className="text-center mb-12">
-            <h1 className="text-5xl font-black text-slate-900 mb-4 tracking-tighter">هوية شركتك</h1>
-            <p className="text-slate-400 text-base font-bold">أدخل بيانات العمل لتخصيص عروض الأسعار تلقائياً</p>
-          </div>
-          <form onSubmit={saveCompanySetup} className="space-y-8">
-            <div className="flex flex-col items-center mb-10">
-              <label className="cursor-pointer group relative w-40 h-40 rounded-[2.5rem] bg-slate-100 border-4 border-dashed border-slate-300 flex items-center justify-center overflow-hidden hover:border-indigo-500 hover:bg-white transition-all duration-300">
-                {quote.company.logo ? <img src={quote.company.logo} className="w-full h-full object-contain p-6" /> : <PhotoIcon className="h-12 w-12 text-slate-300" />}
-                <input type="file" accept="image/*" className="hidden" onChange={(e) => {
-                  const file = e.target.files?.[0]; if (file) { const reader = new FileReader(); reader.onloadend = () => setQuote(p => ({ ...p, company: { ...p.company, logo: reader.result as string } })); reader.readAsDataURL(file); }
-                }} />
-              </label>
-              <p className="text-xs text-slate-400 mt-4 font-black uppercase tracking-widest">تحميل الشعار الرسمي</p>
-            </div>
-            <input required placeholder="اسم الشركة أو المؤسسة" className="w-full p-6 bg-slate-100 rounded-3xl border-none focus:ring-8 ring-indigo-50 transition-all font-black text-lg" value={quote.company.name} onChange={e => setQuote(p => ({ ...p, company: { ...p.company, name: e.target.value }}))} />
-            <input required placeholder="العنوان التجاري" className="w-full p-6 bg-slate-100 rounded-3xl border-none focus:ring-8 ring-indigo-50 transition-all font-bold" value={quote.company.address} onChange={e => setQuote(p => ({ ...p, company: { ...p.company, address: e.target.value }}))} />
-            <div className="grid grid-cols-2 gap-6">
-              <input type="email" placeholder="البريد الإلكتروني" className="w-full p-6 bg-slate-100 rounded-3xl border-none focus:ring-8 ring-indigo-50 transition-all font-bold" value={quote.company.email} onChange={e => setQuote(p => ({ ...p, company: { ...p.company, email: e.target.value }}))} />
-              <input required placeholder="رقم الهاتف" className="w-full p-6 bg-slate-100 rounded-3xl border-none focus:ring-8 ring-indigo-50 transition-all font-bold" value={quote.company.phone} onChange={e => setQuote(p => ({ ...p, company: { ...p.company, phone: e.target.value }}))} />
-            </div>
-            <div className="space-y-3">
-              <label className="text-sm font-black text-slate-500 mr-2 uppercase tracking-widest">العملة الافتراضية</label>
-              <select className="w-full p-6 bg-slate-100 rounded-3xl border-none focus:ring-8 ring-indigo-50 transition-all font-black appearance-none cursor-pointer" value={quote.company.defaultCurrency} onChange={e => setQuote(p => ({ ...p, company: { ...p.company, defaultCurrency: e.target.value }, currency: e.target.value }))}>
-                {CURRENCIES.map(c => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </div>
-            <button type="submit" className="w-full bg-indigo-600 text-white font-black py-6 rounded-[2rem] shadow-2xl shadow-indigo-200 hover:bg-indigo-700 transition-all transform hover:-translate-y-1 text-xl">حفظ والبدء</button>
-          </form>
-        </div>
-      </div>
+      <OnboardingWizard
+        session={session}
+        onComplete={handleOnboardingComplete}
+        onSkip={() => setIsSetup(true)}
+      />
     );
   }
 

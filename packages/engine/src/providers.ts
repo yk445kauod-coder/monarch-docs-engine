@@ -7,6 +7,7 @@
  */
 import { DocumentSpecSchema, type DocumentSpec } from '@monarch/schema';
 import { ExtractError, type ExtractInput, type ExtractProvider } from './extract.js';
+import { normalizeSpec } from './normalize.js';
 
 /** Default Groq model. Overridable per provider so a key can pick its own. */
 export const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-120b';
@@ -72,6 +73,10 @@ export function buildPrompt(input: ExtractInput): string {
       ? 'An audio recording is attached. Transcribe it, then extract the document from the transcript.'
       : null,
     'Return JSON only. Never compute or include totals, subtotals, tax amounts, or files.',
+    'Use exactly these field names: title, currency, client {name, address, email, phone},',
+    'items [{description, qty, uom, unitPrice}], taxRate, discount, paymentTerms, validityDays,',
+    'notes, date, dueDate, poNumber, amountPaid, requirements [{text}], assumptions [string].',
+    'qty is the quantity and uom is the unit of measure (e.g. "وحدة"); always set both.',
     'Leave unitPrice null when the text does not state a price.',
     'List anything you inferred in "assumptions".',
     'If the text states explicit requirements (e.g. a checklist or acceptance criteria), copy them verbatim into a "requirements" array.',
@@ -98,15 +103,6 @@ export function parseJsonLoose(text: string): Record<string, unknown> {
   const end = body.lastIndexOf('}');
   const candidate = start >= 0 && end > start ? body.slice(start, end + 1) : body;
   return JSON.parse(candidate) as Record<string, unknown>;
-}
-
-function withDefaults(parsed: Record<string, unknown>, input: ExtractInput): Record<string, unknown> {
-  return {
-    ...parsed,
-    kind: input.kind,
-    language: input.language,
-    currency: (parsed.currency as string) ?? input.currency,
-  };
 }
 
 export interface ProviderOptions {
@@ -175,7 +171,7 @@ export function geminiProvider(options: ProviderOptions): ExtractProvider {
       if (!res.ok) throw new Error(`gemini ${res.status}`);
       const json = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
       const text = json.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}';
-      return withDefaults(parseJsonLoose(text), input);
+      return normalizeSpec(parseJsonLoose(text), input);
     },
   };
 }
@@ -205,7 +201,7 @@ export function groqProvider(options: ProviderOptions): ExtractProvider {
       if (!res.ok) throw new Error(`groq ${res.status}`);
       const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
       const text = json.choices?.[0]?.message?.content ?? '{}';
-      return withDefaults(parseJsonLoose(text), input);
+      return normalizeSpec(parseJsonLoose(text), input);
     },
   };
 }
@@ -228,12 +224,14 @@ export function chainProvider(providers: ExtractProvider[], onFallback?: (name: 
           const parsed = DocumentSpecSchema.safeParse(raw);
           if (!parsed.success) {
             lastError = new ExtractError(`provider "${provider.name}" returned an invalid document`, parsed.error);
+            console.warn(`extract: ${provider.name} invalid document`, parsed.error.issues.slice(0, 3));
             onFallback?.(provider.name, lastError);
             continue;
           }
           return parsed.data;
         } catch (error) {
           lastError = error;
+          console.warn(`extract: ${provider.name} failed`, String(error));
           onFallback?.(provider.name, error);
         }
       }
