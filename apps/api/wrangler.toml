@@ -31,7 +31,9 @@ DEFAULT_TAX_RATE = "14"
 # needed; the allow-list only matters for a separate web host or a mobile build
 # that uses the browser. Bearer-token auth (no cookies) means a wildcard would
 # not be a CSRF risk, but an explicit origin is still the tighter default.
-APP_ORIGIN = "https://monarch-api.yk445kauod.workers.dev"
+# The API's browser callers: the Pages site (cross-origin) and the Worker's own
+# served copy of the app (same-origin). Comma-separated allow-list.
+APP_ORIGIN = "https://monarch-docs-44d.pages.dev,https://monarch-api.yk445kauod.workers.dev"
 
 # Secrets (set with: wrangler secret put NAME):
 #   NEON_DATABASE_URL, SESSION_SECRET, GEMINI_API_KEY, GROQ_API_KEY
