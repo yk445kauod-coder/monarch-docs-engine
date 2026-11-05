@@ -36,6 +36,7 @@ import ChannelsPanel from './components/ChannelsPanel';
 import BillingPanel from './components/BillingPanel';
 import AdminPanel from './components/AdminPanel';
 import NotificationsBell from './components/NotificationsBell';
+import ContactPanel from './components/ContactPanel';
 import AuthGate from './components/AuthGate';
 import { 
   PlusIcon, SparklesIcon, TrashIcon, DocumentTextIcon, CodeBracketIcon, DocumentIcon, PrinterIcon, UserIcon, 
@@ -116,7 +117,7 @@ export default function App() {
   const [attachFile, setAttachFile] = useState<File | null>(null);
   const [audioClip, setAudioClip] = useState<File | null>(null);
   const [isRecording, setIsRecording] = useState(false);
-  const [activeTab, setActiveTab] = useState<'details' | 'items' | 'design' | 'channels' | 'billing' | 'admin' | 'saved'>('details');
+  const [activeTab, setActiveTab] = useState<'details' | 'items' | 'design' | 'channels' | 'billing' | 'contact' | 'admin' | 'saved'>('details');
   const [savedQuotes, setSavedQuotes] = useState<DocumentRecord[]>([]);
   const [docScope, setDocScope] = useState<DocumentScope>('active');
   const [currentDocId, setCurrentDocId] = useState<string | null>(null);
@@ -621,9 +622,9 @@ export default function App() {
         </div>
 
         <div className="flex bg-slate-50 shrink-0 border-b border-slate-200 p-2 gap-2">
-          {(['details', 'items', 'design', 'channels', 'billing', ...(session?.isPlatformAdmin ? (['admin'] as const) : []), 'saved'] as const).map((tab) => (
+          {(['details', 'items', 'design', 'channels', 'billing', 'contact', ...(session?.isPlatformAdmin ? (['admin'] as const) : []), 'saved'] as const).map((tab) => (
             <button key={tab} onClick={() => setActiveTab(tab)} className={`flex-1 py-4 text-[11px] font-black transition-all rounded-2xl ${activeTab === tab ? 'bg-indigo-600 text-white shadow-xl shadow-indigo-100' : 'text-slate-400 hover:bg-slate-200 hover:text-slate-600'}`}>
-              {tab === 'details' ? 'المعلومات' : tab === 'items' ? 'البنود' : tab === 'design' ? 'القوالب' : tab === 'channels' ? 'القنوات' : tab === 'billing' ? 'الباقة' : tab === 'admin' ? 'المنصة' : 'الأرشيف'}
+              {tab === 'details' ? 'المعلومات' : tab === 'items' ? 'البنود' : tab === 'design' ? 'القوالب' : tab === 'channels' ? 'القنوات' : tab === 'billing' ? 'الباقة' : tab === 'contact' ? 'تواصل معنا' : tab === 'admin' ? 'المنصة' : 'الأرشيف'}
             </button>
           ))}
         </div>
@@ -961,6 +962,7 @@ export default function App() {
           {activeTab === 'billing' && (
             <BillingPanel currentPlan={session?.plan ?? 'free'} onPlanChanged={() => void refreshUsage()} />
           )}
+          {activeTab === 'contact' && <ContactPanel />}
           {activeTab === 'admin' && session?.isPlatformAdmin && <AdminPanel />}
 
           {activeTab === 'saved' && (

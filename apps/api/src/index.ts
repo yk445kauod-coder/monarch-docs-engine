@@ -55,6 +55,13 @@ import {
   unreadCount,
 } from './notifications.js';
 import {
+  contactChannels,
+  createThread,
+  getThread,
+  listThreads,
+  replyToThread,
+} from './support.js';
+import {
   toBrandKit,
   loadBrand,
   auditContext,
@@ -198,6 +205,8 @@ app.use('/notifications/*', authMiddleware);
 app.use('/notifications', authMiddleware);
 app.use('/devices/*', authMiddleware);
 app.use('/devices', authMiddleware);
+app.use('/support/*', authMiddleware);
+app.use('/support', authMiddleware);
 
 app.get('/me', async (c) => {
   const sql = db(c.env);
@@ -243,18 +252,29 @@ app.get('/pricing', async (c) => {
  * address come from platform settings so the owner can change them live.
  */
 app.get('/billing/info', async (c) => {
-  const [instapayIpa, supportEmail, contactWhatsapp, foreignNote] = await Promise.all([
-    getSetting(c.env, 'instapay_ipa', ''),
-    getSetting(c.env, 'support_email', 'egytronic.official@googlemail.com'),
-    getSetting(c.env, 'contact_whatsapp', ''),
-    getSetting(c.env, 'foreign_note', 'لغير المقيمين في مصر: تواصل مع الفريق لتفعيل خطة Plus'),
-  ]);
+  const [instapayIpa, supportEmail, contactWhatsapp, foreignNote, contactPhone, supportHours] =
+    await Promise.all([
+      getSetting(c.env, 'instapay_ipa', ''),
+      getSetting(c.env, 'support_email', 'egytronic.official@googlemail.com'),
+      getSetting(c.env, 'contact_whatsapp', ''),
+      getSetting(c.env, 'foreign_note', 'لغير المقيمين في مصر: تواصل مع الفريق لتفعيل خطة Plus'),
+      getSetting(c.env, 'contact_phone', ''),
+      getSetting(c.env, 'support_hours', ''),
+    ]);
   const plans = await listPlans(c.env);
+  const contact = await contactChannels(c.env, {
+    contact_whatsapp: contactWhatsapp,
+    support_email: supportEmail,
+    contact_phone: contactPhone || contactWhatsapp,
+    support_hours: supportHours,
+  });
   return c.json({
     instapayIpa,
     supportEmail,
     contactWhatsapp,
     foreignNote,
+    // The full set of ways to reach the team, in display order.
+    contact,
     // Foreign customers cannot use InstaPay: they are routed to the team.
     foreignPlanName: 'Plus',
     plans: plans.map((p) => ({
@@ -357,6 +377,70 @@ app.delete('/devices', async (c) => {
   if (!token) return c.json({ error: 'missing_token' }, 400);
   const ok = await removeDevice(c.env, c.get('orgId'), token);
   return c.json({ ok });
+});
+
+// ------------------------------------------------------------------ support
+
+/**
+ * The ways to reach the team. Public on purpose: a prospect who has not signed
+ * up yet still needs to ask about the Plus plan.
+ */
+app.get('/contact', async (c) => {
+  const [whatsapp, email, phone, hours] = await Promise.all([
+    getSetting(c.env, 'contact_whatsapp', ''),
+    getSetting(c.env, 'support_email', 'egytronic.official@googlemail.com'),
+    getSetting(c.env, 'contact_phone', ''),
+    getSetting(c.env, 'support_hours', ''),
+  ]);
+  return c.json(
+    await contactChannels(c.env, {
+      contact_whatsapp: whatsapp,
+      support_email: email,
+      contact_phone: phone || whatsapp,
+      support_hours: hours,
+    }),
+  );
+});
+
+/** The org's own support threads, newest activity first. */
+app.get('/support/threads', async (c) => {
+  return c.json({ threads: await listThreads(c.env, c.get('orgId')) });
+});
+
+/** Open a thread. The first message is sent with it, so one call starts a chat. */
+app.post('/support/threads', async (c) => {
+  const body = z
+    .object({
+      subject: z.string().min(2).max(160),
+      topic: z.enum(['general', 'billing', 'plan', 'technical', 'other']).default('general'),
+      body: z.string().min(1).max(4000),
+    })
+    .safeParse(await c.req.json().catch(() => ({})));
+  if (!body.success) return c.json({ error: 'invalid_input' }, 400);
+  const created = await createThread(c.env, c.get('orgId'), c.get('userId'), body.data);
+  return c.json(created, 201);
+});
+
+app.get('/support/threads/:id', async (c) => {
+  const thread = await getThread(c.env, c.req.param('id'), c.get('orgId'));
+  if (!thread) return c.json({ error: 'not_found' }, 404);
+  return c.json(thread);
+});
+
+/** Append a customer message to one of the org's own threads. */
+app.post('/support/threads/:id/messages', async (c) => {
+  const body = z.object({ body: z.string().min(1).max(4000) }).safeParse(
+    await c.req.json().catch(() => ({})),
+  );
+  if (!body.success) return c.json({ error: 'invalid_input' }, 400);
+  const existing = await getThread(c.env, c.req.param('id'), c.get('orgId'));
+  if (!existing) return c.json({ error: 'not_found' }, 404);
+  const message = await replyToThread(c.env, c.req.param('id'), {
+    body: body.data.body,
+    authorKind: 'customer',
+    authorId: c.get('userId'),
+  });
+  return c.json({ message }, 201);
 });
 
 // ---------------------------------------------------------------- platform admin

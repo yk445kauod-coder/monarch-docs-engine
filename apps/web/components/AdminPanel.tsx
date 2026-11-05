@@ -8,11 +8,15 @@ import {
   adminOrgs,
   adminPayments,
   adminRejectPayment,
+  adminReplySupport,
   adminSaveSettings,
   adminSetOrgPlan,
   adminSetUserAdmin,
   adminSettings,
   adminStats,
+  adminSupportStatus,
+  adminSupportThread,
+  adminSupportThreads,
   adminUsers,
   ApiError,
   type AdminOrg,
@@ -20,14 +24,16 @@ import {
   type AdminUser,
   type PaymentRequest,
   type RedeemCodeRecord,
+  type SupportMessage,
+  type SupportThread,
 } from '../services/apiClient';
 import {
   BanknotesIcon, BuildingOffice2Icon, ClipboardDocumentIcon, ClipboardDocumentCheckIcon,
   MegaphoneIcon, TicketIcon, UserGroupIcon, WrenchScrewdriverIcon, CheckIcon, XMarkIcon,
-  ArrowPathIcon,
+  ArrowPathIcon, ChatBubbleLeftRightIcon,
 } from '@heroicons/react/24/outline';
 
-type Tab = 'overview' | 'orgs' | 'users' | 'payments' | 'codes' | 'settings';
+type Tab = 'overview' | 'orgs' | 'users' | 'payments' | 'codes' | 'support' | 'settings';
 
 const TABS: { id: Tab; label: string; Icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'overview', label: 'نظرة عامة', Icon: BanknotesIcon },
@@ -35,6 +41,7 @@ const TABS: { id: Tab; label: string; Icon: React.ComponentType<{ className?: st
   { id: 'users', label: 'المستخدمون', Icon: UserGroupIcon },
   { id: 'payments', label: 'المدفوعات', Icon: BanknotesIcon },
   { id: 'codes', label: 'أكواد التفعيل', Icon: TicketIcon },
+  { id: 'support', label: 'الدعم', Icon: ChatBubbleLeftRightIcon },
   { id: 'settings', label: 'الإعدادات', Icon: WrenchScrewdriverIcon },
 ];
 
@@ -100,6 +107,7 @@ export default function AdminPanel() {
       {tab === 'users' && <Users onError={setError} />}
       {tab === 'payments' && <Payments onError={setError} />}
       {tab === 'codes' && <Codes onError={setError} />}
+      {tab === 'support' && <Support onError={setError} />}
       {tab === 'settings' && <Settings onError={setError} />}
     </div>
   );
@@ -423,6 +431,152 @@ function Codes({ onError }: { onError: (e: string | null) => void }) {
   );
 }
 
+/**
+ * The support inbox from the team's side: every org's threads in one list, with
+ * a reply box. A team reply notifies the org, so the customer hears back inside
+ * the product instead of having to poll.
+ */
+function Support({ onError }: { onError: (e: string | null) => void }) {
+  const [threads, setThreads] = useState<SupportThread[]>([]);
+  const [status, setStatus] = useState<'open' | 'closed'>('open');
+  const [open, setOpen] = useState<{ thread: SupportThread; messages: SupportMessage[] } | null>(null);
+  const [reply, setReply] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(
+    (s: string) =>
+      adminSupportThreads(s)
+        .then((r) => setThreads(r.threads))
+        .catch((e) => onError(e instanceof Error ? e.message : 'فشل تحميل المحادثات')),
+    [onError],
+  );
+  useEffect(() => {
+    void load(status);
+  }, [load, status]);
+
+  const openThread = async (id: string) => {
+    try {
+      setOpen(await adminSupportThread(id));
+    } catch {
+      onError('تعذر فتح المحادثة');
+    }
+  };
+
+  const send = async () => {
+    if (!open || !reply.trim()) return;
+    setBusy(true);
+    try {
+      await adminReplySupport(open.thread.id, reply.trim());
+      setReply('');
+      await openThread(open.thread.id);
+      await load(status);
+    } catch {
+      onError('تعذر إرسال الرد');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const close = async (id: string, next: 'open' | 'closed') => {
+    await adminSupportStatus(id, next);
+    setOpen(null);
+    await load(status);
+  };
+
+  if (open) {
+    return (
+      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+          <div>
+            <div className="font-black text-slate-900 text-sm">{open.thread.subject}</div>
+            <div className="text-[10px] text-slate-500">
+              {open.thread.orgName ?? open.thread.orgId} · {open.thread.topic}
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => void close(open.thread.id, open.thread.status === 'open' ? 'closed' : 'open')}
+              className="text-[10px] font-black px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200"
+            >
+              {open.thread.status === 'open' ? 'إغلاق' : 'إعادة فتح'}
+            </button>
+            <button onClick={() => setOpen(null)} className="text-[10px] font-black px-3 py-1.5 rounded-xl bg-slate-900 text-white">
+              رجوع
+            </button>
+          </div>
+        </div>
+        <div className="p-4 space-y-3 max-h-80 overflow-y-auto">
+          {open.messages.map((m) => (
+            <div key={m.id} className={`flex ${m.authorKind === 'team' ? 'justify-end' : 'justify-start'}`}>
+              <div
+                className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm ${
+                  m.authorKind === 'team' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-800'
+                }`}
+              >
+                {m.body}
+                <div className={`text-[9px] mt-1 ${m.authorKind === 'team' ? 'text-indigo-200' : 'text-slate-400'}`}>
+                  {m.authorName ?? (m.authorKind === 'team' ? 'الفريق' : 'العميل')} ·{' '}
+                  {new Date(m.createdAt).toLocaleString('ar-EG')}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="flex gap-2 p-4 border-t border-slate-100">
+          <input
+            value={reply}
+            onChange={(e) => setReply(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && void send()}
+            placeholder="اكتب رد الفريق…"
+            className="flex-1 border border-slate-200 rounded-xl px-3 py-2.5 text-sm"
+          />
+          <button
+            onClick={() => void send()}
+            disabled={busy || !reply.trim()}
+            className="bg-indigo-600 text-white text-xs font-black px-5 rounded-xl hover:bg-indigo-700 disabled:opacity-40"
+          >
+            إرسال
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-2">
+        {(['open', 'closed'] as const).map((s) => (
+          <button
+            key={s}
+            onClick={() => setStatus(s)}
+            className={`text-[10px] font-black px-3 py-1.5 rounded-xl ${
+              status === s ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600'
+            }`}
+          >
+            {s === 'open' ? 'مفتوحة' : 'مغلقة'}
+          </button>
+        ))}
+      </div>
+      {threads.map((t) => (
+        <button
+          key={t.id}
+          onClick={() => void openThread(t.id)}
+          className="w-full text-right bg-white border border-slate-200 rounded-2xl px-4 py-3 hover:border-indigo-300 transition-all"
+        >
+          <div className="flex items-center justify-between">
+            <span className="font-black text-slate-900 text-sm">{t.subject}</span>
+            <span className="text-[10px] text-slate-500">{t.messageCount ?? 0} رسالة</span>
+          </div>
+          <div className="text-[10px] text-slate-500 mt-0.5">
+            {t.orgName ?? t.orgId} · {t.topic} · {new Date(t.lastMessageAt).toLocaleDateString('ar-EG')}
+          </div>
+        </button>
+      ))}
+      {threads.length === 0 && <div className="text-sm text-slate-400">لا توجد محادثات</div>}
+    </div>
+  );
+}
+
 function Settings({ onError }: { onError: (e: string | null) => void }) {
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [saved, setSaved] = useState(false);
@@ -447,6 +601,8 @@ function Settings({ onError }: { onError: (e: string | null) => void }) {
     { key: 'instapay_ipa', label: 'عنوان InstaPay (IPA)', dir: 'ltr' },
     { key: 'support_email', label: 'بريد الدعم', dir: 'ltr' },
     { key: 'contact_whatsapp', label: 'واتساب التواصل', dir: 'ltr' },
+    { key: 'contact_phone', label: 'هاتف التواصل', dir: 'ltr' },
+    { key: 'support_hours', label: 'ساعات الرد' },
     { key: 'foreign_note', label: 'ملاحظة العملاء خارج مصر' },
   ];
 

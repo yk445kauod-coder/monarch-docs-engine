@@ -22,6 +22,12 @@ import {
   setSetting,
 } from './billing.js';
 import { notify } from './notifications.js';
+import {
+  getThread,
+  listAllThreads,
+  replyToThread,
+  setThreadStatus,
+} from './support.js';
 import { hashPassword } from './auth.js';
 import { authMiddleware, type AppEnv } from './middleware.js';
 
@@ -284,4 +290,42 @@ adminRoutes.post('/admin/notify', async (c) => {
 adminRoutes.post('/admin/maintenance/expire', async (c) => {
   const downgraded = await expirePlans(c.env);
   return c.json({ ok: true, downgraded });
+});
+
+// ------------------------------------------------------------------ support
+
+/** Every org's support threads, so the owner can answer them in one place. */
+adminRoutes.get('/admin/support', async (c) => {
+  const status = c.req.query('status') ?? 'open';
+  return c.json({ threads: await listAllThreads(c.env, { status }) });
+});
+
+adminRoutes.get('/admin/support/:id', async (c) => {
+  const thread = await getThread(c.env, c.req.param('id'));
+  if (!thread) return c.json({ error: 'not_found' }, 404);
+  return c.json(thread);
+});
+
+/** Reply as the team. The customer gets a notification plus a push. */
+adminRoutes.post('/admin/support/:id/reply', async (c) => {
+  const body = z.object({ body: z.string().min(1).max(4000) }).safeParse(
+    await c.req.json().catch(() => ({})),
+  );
+  if (!body.success) return c.json({ error: 'invalid_input' }, 400);
+  const message = await replyToThread(c.env, c.req.param('id'), {
+    body: body.data.body,
+    authorKind: 'team',
+    authorId: c.get('userId'),
+  });
+  if (!message) return c.json({ error: 'not_found' }, 404);
+  return c.json({ message }, 201);
+});
+
+adminRoutes.post('/admin/support/:id/status', async (c) => {
+  const body = z.object({ status: z.enum(['open', 'closed']) }).safeParse(
+    await c.req.json().catch(() => ({})),
+  );
+  if (!body.success) return c.json({ error: 'invalid_input' }, 400);
+  const ok = await setThreadStatus(c.env, c.req.param('id'), body.data.status);
+  return c.json({ ok });
 });

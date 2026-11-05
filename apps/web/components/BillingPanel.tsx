@@ -275,7 +275,7 @@ export default function BillingPanel({ currentPlan, onPlanChanged }: Props) {
       </section>
 
       {/* Everyone else: not self-serve. They ask the team for the Plus plan. */}
-      <section className="bg-slate-900 text-white rounded-3xl p-5 space-y-2">
+      <section className="bg-slate-900 text-white rounded-3xl p-5 space-y-3">
         <div className="flex items-center gap-2">
           <EnvelopeIcon className="h-5 w-5 text-amber-400" />
           <span className="text-sm font-black">
@@ -285,13 +285,28 @@ export default function BillingPanel({ currentPlan, onPlanChanged }: Props) {
         <p className="text-[11px] text-slate-300">
           {info?.foreignNote ?? 'InstaPay متاح داخل مصر فقط. للدفع الدولي كلّمنا وهنفعّل خطتك يدوياً.'}
         </p>
-        <a
-          href={`mailto:${info?.supportEmail ?? ''}?subject=تفعيل خطة ${info?.foreignPlanName ?? 'Plus'}`}
-          className="inline-block text-[11px] font-black text-amber-400 underline"
-          dir="ltr"
-        >
-          {info?.supportEmail}
-        </a>
+        <div className="flex flex-wrap gap-2">
+          {(info?.contact?.links ?? [])
+            .filter((l) => l.kind !== 'inapp')
+            .map((l) => (
+              <a
+                key={l.kind}
+                href={l.href}
+                target={l.kind === 'whatsapp' ? '_blank' : undefined}
+                rel="noreferrer"
+                className="text-[11px] font-black px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 transition-all"
+                dir="ltr"
+              >
+                {l.label}
+              </a>
+            ))}
+        </div>
+        {info?.contact?.hours && (
+          <div className="text-[10px] text-slate-400">ساعات الرد: {info.contact.hours}</div>
+        )}
+        <p className="text-[10px] text-slate-400">
+          أو راسلنا من داخل المنصة من تبويب «تواصل معنا» — الرسالة بتوصل للفريق وليها متابعة.
+        </p>
       </section>
 
       {/* Payment history, so the customer can see what is pending. */}

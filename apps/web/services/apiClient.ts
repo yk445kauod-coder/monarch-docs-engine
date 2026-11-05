@@ -290,6 +290,8 @@ export interface BillingInfo {
   contactWhatsapp: string;
   foreignNote: string;
   foreignPlanName: string;
+  /** Every way to reach the team, in display order. */
+  contact: ContactChannels;
   plans: {
     id: string;
     name: string;
@@ -482,6 +484,90 @@ export async function adminSaveSettings(settings: Record<string, unknown>): Prom
 
 export async function adminBroadcast(title: string, body?: string, orgId?: string): Promise<{ ok: boolean; sent: number }> {
   return request('/admin/notify', { method: 'POST', body: JSON.stringify({ title, body, orgId }) });
+}
+
+// ------------------------------------------------------------------ support
+
+export interface ContactLink {
+  kind: 'whatsapp' | 'email' | 'phone' | 'inapp';
+  label: string;
+  href: string;
+  hint: string;
+}
+
+export interface ContactChannels {
+  links: ContactLink[];
+  email: string;
+  whatsapp: string;
+  phone: string;
+  hours: string;
+  supportEmail: string;
+}
+
+export interface SupportThread {
+  id: string;
+  subject: string;
+  topic: string;
+  status: string;
+  orgId: string;
+  orgName?: string;
+  messageCount?: number;
+  lastMessageAt: string;
+  createdAt: string;
+}
+
+export interface SupportMessage {
+  id: string;
+  threadId: string;
+  body: string;
+  authorKind: 'customer' | 'team';
+  authorName: string | null;
+  createdAt: string;
+}
+
+/** Public: the ways to reach the team. Works before signing in. */
+export async function contactChannels(): Promise<ContactChannels> {
+  return request('/contact');
+}
+
+export async function listSupportThreads(): Promise<{ threads: SupportThread[] }> {
+  return request('/support/threads');
+}
+
+export async function createSupportThread(input: {
+  subject: string;
+  topic?: string;
+  body: string;
+}): Promise<{ thread: SupportThread; message: SupportMessage }> {
+  return request('/support/threads', { method: 'POST', body: JSON.stringify(input) });
+}
+
+export async function getSupportThread(
+  id: string,
+): Promise<{ thread: SupportThread; messages: SupportMessage[] }> {
+  return request(`/support/threads/${id}`);
+}
+
+export async function replySupportThread(id: string, body: string): Promise<{ message: SupportMessage }> {
+  return request(`/support/threads/${id}/messages`, { method: 'POST', body: JSON.stringify({ body }) });
+}
+
+export async function adminSupportThreads(status = 'open'): Promise<{ threads: SupportThread[] }> {
+  return request(`/admin/support?status=${status}`);
+}
+
+export async function adminSupportThread(
+  id: string,
+): Promise<{ thread: SupportThread; messages: SupportMessage[] }> {
+  return request(`/admin/support/${id}`);
+}
+
+export async function adminReplySupport(id: string, body: string): Promise<{ message: SupportMessage }> {
+  return request(`/admin/support/${id}/reply`, { method: 'POST', body: JSON.stringify({ body }) });
+}
+
+export async function adminSupportStatus(id: string, status: 'open' | 'closed'): Promise<{ ok: boolean }> {
+  return request(`/admin/support/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) });
 }
 
 export interface ChannelRecord {
