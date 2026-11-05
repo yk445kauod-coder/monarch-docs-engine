@@ -48,6 +48,20 @@ Engine = pure TS (extract → calc → audit → render). LLM returns JSON only;
 - One-off Node scripts must live **inside the repo** (e.g. `./x.tmp.mjs` run from root) or `@neondatabase/serverless` won't resolve from `/tmp`. Delete after.
 - Raw `audit()` requires a schema-parsed spec (needs `spec.requirements`); a hand-built object throws `Cannot read properties of undefined (reading 'forEach')`. Parse with `DocumentSpecSchema` first.
 
+## Production deployment (live)
+
+**Live URL:** https://monarch-api.yk445kauod.workers.dev (Worker `monarch-api`, account Yk445kauod@gmail.com).
+Single-origin: the Worker serves both the API and the built web app (`apps/web/dist` via the `[assets]` binding, `run_worker_first`, SPA fallback).
+
+- **Worker secrets** (set with `wrangler secret put`, from `apps/api/`): `NEON_DATABASE_URL`, `SESSION_SECRET`, `GEMINI_API_KEY`, `GROQ_API_KEY`. Non-secret vars in `wrangler.toml` `[vars]`: `ENVIRONMENT=production`, `DEFAULT_TAX_RATE=14`, `APP_ORIGIN` (CORS allow-list = the deployed origin).
+- **Deploy:** `cd apps/api && set -a && . /workspace/project/qoutes/.dev.vars && set +a && npx wrangler deploy` (the root `.dev.vars` holds `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID`). Rebuild the web app first: `npm run build -w @monarch/web`.
+- **CRITICAL — the Worker's `NEON_DATABASE_URL` secret must point at the PROD DB** (`ep-dark-cloud-bbyp4fr0`), *not* the local dev/staging DB (`ep-dry-darkness-bcgh9shg`, which is full of test orgs). The first deploy was repointed from staging → prod. Verify after any secret change: register a throwaway org and confirm it lands in the intended DB.
+- **Prod DB was stuck at migration 0001** (11 tables). Brought to 0008 (22 tables) this session. Staging (`ep-dry-darkness`) already had all 22. The `sanad-staging` project (`NEON_STAGING_URL`, `ep-...`) is a third, separate DB.
+- **Migration runner:** no `psql` in this env, and `neon()`'s tagged template has **no `sql.unsafe`**. Use `new Pool({connectionString})` from `@neondatabase/serverless` (set `neonConfig.webSocketConstructor = globalThis.WebSocket`) and run each `migrations/*.sql` file with `client.query(text)` — the simple-query path runs multi-statement scripts. Migrations are additive (`if not exists`), so re-running is safe. Run the script from inside `apps/api/` so the driver resolves.
+- **Rate limiting is per-isolate**, not global: a burst on one keep-alive connection trips the 429 (`curl --config` with a single connection), but fresh connections may land on different isolates. Acceptable for auth brute-force cost-raising; not a global counter.
+- **No owner is bootstrapped on prod yet.** `POST /platform/claim` works only while `users.is_platform_admin` is empty — claim the owner before opening to customers, or anyone can.
+- Verified live end-to-end after the prod repoint: register/login/`/me`, `extract` (Gemini AI, correct Decimal totals), document create + all five renders (docx/pdf/xlsx/html/pptx valid), send gate (`blocked`→409 even acked, `review`→409 unauth-ack / 200 acked), support threads, MCP (`initialize`/`tools/list`/`tools/call`, agency-gated), channel plan gating. Test orgs were deleted afterwards; prod DB is clean and `plans`/`platform_settings` are seeded.
+
 ## Verify commands
 - Tests: `npx vitest run` (259 passing, 21 files). Typecheck: `npm run typecheck` (root `tsc -b`). Web: `npm run build -w @monarch/web` (root `tsc -b` does NOT cover the web app).
 - Live API check: `wrangler dev --port 8787 --local` from `apps/api/` (needs `.dev.vars`); a stale server keeps serving old code, so kill it first.
