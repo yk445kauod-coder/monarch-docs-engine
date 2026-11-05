@@ -48,11 +48,18 @@ function drawText(ctx: Ctx, text: string, x: number, y: number, size: number, op
   const color = opts.color ?? ctx.theme.ink;
   const direction = ctx.rtl ? 'rtl' : 'ltr';
   const visual = shapeForPdf(text, direction);
+  // Measure the *shaped* string with the actual embedded font. The old
+  // heuristic estimate was up to ~10% off, which is what pushed right-aligned
+  // cells past the margin and misaligned the money columns.
+  const measure = (s: string): number => {
+    try { return font.widthOfTextAtSize(s, size); } catch { return estimateWidth(s, size); }
+  };
+  const textW = measure(visual);
   let drawX = x;
   if (opts.align === 'right' && opts.width !== undefined) {
-    drawX = x + opts.width - estimateWidth(text, size);
+    drawX = x + opts.width - textW;
   } else if (opts.align === 'center' && opts.width !== undefined) {
-    drawX = x + (opts.width - estimateWidth(text, size)) / 2;
+    drawX = x + (opts.width - textW) / 2;
   }
   try {
     ctx.page.drawText(visual, { x: Math.max(MARGIN / 2, drawX), y, size, font, color: c(color) });
