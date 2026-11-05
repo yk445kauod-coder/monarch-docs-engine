@@ -5,91 +5,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Monarch — عرض سعر بهوية شركتك</title>
-    <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <!-- Massive font library for diverse design choices -->
+    <!-- Font library for the design skills to pick from -->
     <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@200;400;700;900&family=Cairo:wght@200;400;700;900&family=Amiri:wght@400;700&family=Almarai:wght@300;400;700;800&family=Lalezar&family=Reem+Kufi:wght@400;700&family=Changa:wght@200;400;700&family=Lateef&family=Lemonada:wght@300;400;700&family=Katibeh&family=Aref+Ruqaa:wght@400;700&family=Great+Vibes&family=Noto+Sans+Arabic:wght@100;400;700;900&family=Scheherazade+New:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@100;400;700&family=El+Messiri:wght@400;700&family=Kufam:wght@400;700&family=Harmattan:wght@400;700&family=Jomhuria&family=Miriam+Libre:wght@400;700&display=swap" rel="stylesheet">
-    <style>
-      body {
-        font-family: 'Tajawal', sans-serif;
-        background-color: #f1f5f9;
-        margin: 0;
-      }
-      .font-tajawal { font-family: 'Tajawal', sans-serif; }
-      .font-cairo { font-family: 'Cairo', sans-serif; }
-      .font-amiri { font-family: 'Amiri', serif; }
-      .font-almarai { font-family: 'Almarai', sans-serif; }
-      .font-lalezar { font-family: 'Lalezar', system-ui; }
-      .font-reem { font-family: 'Reem Kufi', sans-serif; }
-      .font-changa { font-family: 'Changa', sans-serif; }
-      .font-lateef { font-family: 'Lateef', serif; }
-      .font-lemonada { font-family: 'Lemonada', cursive; }
-      .font-katibeh { font-family: 'Katibeh', serif; }
-      .font-aref { font-family: 'Aref Ruqaa', serif; }
-      .font-vibes { font-family: 'Great Vibes', cursive; }
-      .font-noto { font-family: 'Noto Sans Arabic', sans-serif; }
-      .font-scheherazade { font-family: 'Scheherazade New', serif; }
-      .font-ibm { font-family: 'IBM Plex Sans Arabic', sans-serif; }
-      .font-messiri { font-family: 'El Messiri', sans-serif; }
-      .font-kufam { font-family: 'Kufam', sans-serif; }
-      .font-harmattan { font-family: 'Harmattan', sans-serif; }
-      .font-jomhuria { font-family: 'Jomhuria', cursive; }
-      .font-miriam { font-family: 'Miriam Libre', sans-serif; }
-      
-      * {
-        -webkit-print-color-adjust: exact !important;
-        print-color-adjust: exact !important;
-      }
-
-      @media print {
-        .no-print { display: none !important; }
-        body { background: white !important; }
-        #root { height: auto !important; }
-        .pdf-page {
-          margin: 0 !important;
-          box-shadow: none !important;
-          page-break-after: always !important;
-          width: 210mm !important;
-          height: 297mm !important;
-          overflow: hidden !important;
-        }
-      }
-      
-      [contenteditable="true"] {
-        transition: background 0.2s;
-        border-radius: 2px;
-        padding: 0 2px;
-      }
-      [contenteditable="true"]:hover {
-        background: rgba(99, 102, 241, 0.05);
-        outline: 1px dashed rgba(99, 102, 241, 0.3);
-        cursor: text;
-      }
-      [contenteditable="true"]:focus {
-        background: rgba(99, 102, 241, 0.1);
-        outline: 2px solid rgba(99, 102, 241, 0.5);
-      }
-
-      ::-webkit-scrollbar { width: 8px; height: 8px; }
-      ::-webkit-scrollbar-track { background: transparent; }
-      ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
-      ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
-    </style>
-  <script type="importmap">
-{
-  "imports": {
-    "react": "https://esm.sh/react@^19.2.3",
-    "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
-    "react/": "https://esm.sh/react@^19.2.3/",
-    "@google/genai": "https://esm.sh/@google/genai@^1.34.0",
-    "jspdf": "https://esm.sh/jspdf@^3.0.4",
-    "html2canvas": "https://esm.sh/html2canvas@^1.4.1",
-    "@heroicons/react/": "https://esm.sh/@heroicons/react@^2.2.0/"
-  }
-}
-</script>
-</head>
+  </head>
   <body>
     <div id="root"></div>
     <script type="module" src="/index.tsx"></script>

@@ -3,9 +3,26 @@ main = "src/index.ts"
 compatibility_date = "2024-11-01"
 compatibility_flags = ["nodejs_compat"]
 
+# The web app is built into apps/web/dist and served by this same Worker, so the
+# API and the app share one origin: no CORS in production, and one deploy.
+[assets]
+directory = "../web/dist"
+binding = "ASSETS"
+# Let the Worker handle unmatched paths so /health, /auth/* and friends are not
+# shadowed by the asset server.
+run_worker_first = true
+# Client-side routes (/billing, /saved, ...) have no file on disk; serve
+# index.html for them so a hard refresh or a shared link works.
+not_found_handling = "single-page-application"
+
+[observability]
+enabled = true
+
 [vars]
-ENVIRONMENT = "development"
+ENVIRONMENT = "production"
 DEFAULT_TAX_RATE = "14"
+# Set APP_ORIGIN to the deployed origin to switch CORS from "any" to an
+# allow-list. Left empty, the API accepts any origin (dev default).
 
 # Secrets (set with: wrangler secret put NAME):
 #   NEON_DATABASE_URL, SESSION_SECRET, GEMINI_API_KEY, GROQ_API_KEY

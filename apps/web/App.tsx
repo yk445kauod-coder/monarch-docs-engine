@@ -1,7 +1,6 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import type { Quotation, QuoteItem, TemplateType, FontType, DocumentLanguage, DocumentKind } from './types';
-import { generateQuotationData } from './services/geminiService';
 import {
   extractQuotation,
   planDesign,
@@ -317,20 +316,15 @@ export default function App() {
     if (!prompt && !attachFile && !audioClip) return;
     setIsGenerating(true);
     try {
-      let generated: Partial<Quotation>;
-      try {
-        // Preferred path: server-side extraction + audit gate.
-        const result = await extractQuotation(prompt, quote, {
-          file: attachFile ?? undefined,
-          audio: audioClip ?? undefined,
-        });
-        generated = result.patch;
-        setAudit(result.audit);
-      } catch {
-        // Fallback: local model call when the API is unreachable.
-        generated = await generateQuotationData(prompt, quote);
-        setAudit(null);
-      }
+      // Extraction runs on the server, behind auth and the audit gate. There is
+      // deliberately no browser-side model call: that would ship an LLM key to
+      // every visitor.
+      const result = await extractQuotation(prompt, quote, {
+        file: attachFile ?? undefined,
+        audio: audioClip ?? undefined,
+      });
+      const generated: Partial<Quotation> = result.patch;
+      setAudit(result.audit);
       setQuote(prev => {
         const newItems = generated.items || prev.items;
         const subtotal = newItems.reduce((acc, item) => acc + item.total, 0);

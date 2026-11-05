@@ -1,0 +1,70 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  font-family: 'Tajawal', sans-serif;
+  background-color: #f1f5f9;
+  margin: 0;
+}
+
+/* The design skills pick a font per document; these keep the choice in one place. */
+.font-tajawal { font-family: 'Tajawal', sans-serif; }
+.font-cairo { font-family: 'Cairo', sans-serif; }
+.font-amiri { font-family: 'Amiri', serif; }
+.font-almarai { font-family: 'Almarai', sans-serif; }
+.font-lalezar { font-family: 'Lalezar', system-ui; }
+.font-reem { font-family: 'Reem Kufi', sans-serif; }
+.font-changa { font-family: 'Changa', sans-serif; }
+.font-lateef { font-family: 'Lateef', serif; }
+.font-lemonada { font-family: 'Lemonada', cursive; }
+.font-katibeh { font-family: 'Katibeh', serif; }
+.font-aref { font-family: 'Aref Ruqaa', serif; }
+.font-vibes { font-family: 'Great Vibes', cursive; }
+.font-noto { font-family: 'Noto Sans Arabic', sans-serif; }
+.font-scheherazade { font-family: 'Scheherazade New', serif; }
+.font-ibm { font-family: 'IBM Plex Sans Arabic', sans-serif; }
+.font-messiri { font-family: 'El Messiri', sans-serif; }
+.font-kufam { font-family: 'Kufam', sans-serif; }
+.font-harmattan { font-family: 'Harmattan', sans-serif; }
+.font-jomhuria { font-family: 'Jomhuria', cursive; }
+.font-miriam { font-family: 'Miriam Libre', sans-serif; }
+
+* {
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white !important; }
+  #root { height: auto !important; }
+  .pdf-page {
+    margin: 0 !important;
+    box-shadow: none !important;
+    page-break-after: always !important;
+    width: 210mm !important;
+    height: 297mm !important;
+    overflow: hidden !important;
+  }
+}
+
+[contenteditable="true"] {
+  transition: background 0.2s;
+  border-radius: 2px;
+  padding: 0 2px;
+}
+[contenteditable="true"]:hover {
+  background: rgba(99, 102, 241, 0.05);
+  outline: 1px dashed rgba(99, 102, 241, 0.3);
+  cursor: text;
+}
+[contenteditable="true"]:focus {
+  background: rgba(99, 102, 241, 0.1);
+  outline: 2px solid rgba(99, 102, 241, 0.5);
+}
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }

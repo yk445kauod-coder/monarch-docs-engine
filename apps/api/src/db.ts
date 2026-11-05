@@ -11,6 +11,8 @@ export interface Env {
   /** Legacy FCM server key. When absent, push is skipped and only the in-app feed is written. */
   FCM_SERVER_KEY?: string;
   R2?: R2Bucket;
+  /** Static assets binding for the web app (wrangler `assets`). */
+  ASSETS?: { fetch: (request: Request) => Promise<Response> };
 }
 
 export type Row = Record<string, any>;

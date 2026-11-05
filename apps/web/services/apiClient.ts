@@ -1,6 +1,6 @@
 import type { Quotation, QuoteItem, DocumentKind } from '../types';
 
-const BASE = (import.meta as { env?: Record<string, string> }).env?.VITE_API_URL ?? 'http://localhost:8787';
+const BASE = (import.meta as { env?: Record<string, string> }).env?.VITE_API_URL ?? '';
 
 const TOKEN_KEY = 'monarch_token';
 

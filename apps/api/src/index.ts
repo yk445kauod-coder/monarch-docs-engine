@@ -36,6 +36,7 @@ import { db, type Env, type Sql } from './db.js';
 import { blobStore } from './storage.js';
 import { listPlans, loadOrgPlan, loadUsage, consumeDocument, consumeRender } from './quota.js';
 import { authMiddleware } from './middleware.js';
+import { clientIp, rateLimit } from './ratelimit.js';
 import { adminRoutes } from './admin.js';
 import {
   attachProof,
@@ -105,17 +106,77 @@ type AppEnv = { Bindings: Env; Variables: { userId: string; orgId: string } };
 type Ctx = Context<AppEnv>;
 
 const app = new Hono<AppEnv>();
-app.use('*', cors());
+
+/**
+ * CORS. In production the web app is served from the same Worker, so the only
+ * cross-origin callers are mobile builds and local dev. When APP_ORIGIN is set
+ * it is the allow-list; otherwise everything is allowed, which is what local
+ * development and the `wrangler dev` preview need.
+ */
+app.use('*', async (c, next) => {
+  const allowed = (c.env.APP_ORIGIN ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return cors({
+    // No allow-list configured means local dev: echo any origin back. With a
+    // list configured, an unlisted origin gets no CORS header, so the browser
+    // blocks the response.
+    origin: allowed.length === 0 ? '*' : (origin) => (allowed.includes(origin) ? origin : null),
+    allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowHeaders: ['Authorization', 'Content-Type'],
+    maxAge: 86400,
+  })(c, next);
+});
 
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 const nowIso = () => new Date().toISOString();
+
+/**
+ * The API's own top-level paths. Anything else is a client route, so the web
+ * app is served instead of a 404 — that is what makes a deep link such as
+ * /app/billing work on a hard refresh.
+ */
+const API_PREFIXES = [
+  '/health', '/pricing', '/contact', '/me', '/auth', '/clients', '/documents',
+  '/files', '/price-lists', '/brand', '/channels', '/mcp', '/billing',
+  '/notifications', '/devices', '/support', '/admin', '/platform',
+];
+
+/**
+ * Serve the built web app from the same Worker as the API. One origin means no
+ * CORS, no separate deploy, and links that just work. Client routes are served
+ * index.html so a hard refresh on a deep link does not 404.
+ */
+async function serveApp(c: Ctx, env: Env): Promise<Response> {
+  const asset = await env.ASSETS?.fetch(c.req.raw);
+  if (!asset || asset.status === 404) {
+    return c.json({ error: 'not_found' }, 404);
+  }
+  return asset;
+}
 
 // ---------------------------------------------------------------- health
 
 app.get('/health', (c) => c.json({ ok: true, env: c.env.ENVIRONMENT, ts: nowIso() }));
 
 // ------------------------------------------------------------------ auth
+
+/**
+ * Password guessing is the one attack an unauthenticated endpoint invites, so
+ * login and registration are counted per IP. The limit is loose enough that a
+ * person who mistypes a password twice never notices.
+ */
+function authThrottle(c: Ctx, scope: string, limit: number, windowMs: number): Response | null {
+  const result = rateLimit(`auth:${scope}:${clientIp(c.req.raw.headers)}`, limit, windowMs);
+  if (result.ok) return null;
+  return c.json(
+    { error: 'too_many_requests', retryAfterSeconds: result.retryAfterSeconds },
+    429,
+    { 'Retry-After': String(result.retryAfterSeconds) },
+  );
+}
 
 const registerSchema = z.object({
   orgName: z.string().min(1),
@@ -124,6 +185,8 @@ const registerSchema = z.object({
 });
 
 app.post('/auth/register', async (c) => {
+  const throttled = authThrottle(c, 'register', 10, 60_000);
+  if (throttled) return throttled;
   const body = registerSchema.safeParse(await c.req.json().catch(() => ({})));
   if (!body.success) return c.json({ error: 'invalid_input', details: body.error.issues }, 400);
   const { orgName, email, password } = body.data;
@@ -154,6 +217,9 @@ app.post('/auth/register', async (c) => {
 const loginSchema = z.object({ email: z.string().email(), password: z.string().min(1) });
 
 app.post('/auth/login', async (c) => {
+  // Tighter than registration: this is the endpoint worth brute-forcing.
+  const throttled = authThrottle(c, 'login', 8, 60_000);
+  if (throttled) return throttled;
   const body = loginSchema.safeParse(await c.req.json().catch(() => ({})));
   if (!body.success) return c.json({ error: 'invalid_input' }, 400);
   const sql = db(c.env);
@@ -1349,4 +1415,12 @@ app.post('/webhooks/:source', async (c) => {
  * Gemini first, Groq as fallback, rule-based as the last resort. The chain
  * skips a provider that errors, so one vendor outage degrades gracefully.
  */
+app.notFound(async (c) => {
+  const { pathname } = new URL(c.req.url);
+  if (pathname.startsWith('/api/') || API_PREFIXES.some((p) => pathname.startsWith(p))) {
+    return c.json({ error: 'not_found' }, 404);
+  }
+  return serveApp(c, c.env);
+});
+
 export default app;
