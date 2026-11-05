@@ -1,17 +1,445 @@
-
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" class="scroll-smooth">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Monarch — عرض سعر بهوية شركتك</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <!-- Font library for the design skills to pick from -->
-    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@200;400;700;900&family=Cairo:wght@200;400;700;900&family=Amiri:wght@400;700&family=Almarai:wght@300;400;700;800&family=Lalezar&family=Reem+Kufi:wght@400;700&family=Changa:wght@200;400;700&family=Lateef&family=Lemonada:wght@300;400;700&family=Katibeh&family=Aref+Ruqaa:wght@400;700&family=Great+Vibes&family=Noto+Sans+Arabic:wght@100;400;700;900&family=Scheherazade+New:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@100;400;700&family=El+Messiri:wght@400;700&family=Kufam:wght@400;700&family=Harmattan:wght@400;700&family=Jomhuria&family=Miriam+Libre:wght@400;700&display=swap" rel="stylesheet">
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/index.tsx"></script>
-  </body>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monarch — موظفك الذكي للمستندات والعروض والسلايدات</title>
+  <meta name="description" content="Monarch موظف ذكاء اصطناعي يكتب عروض الأسعار والفواتير والسلايدات والشيتات بهوية شركتك، يحسب الأرقام بنفسه، ويراجعها قبل الإرسال. مجاني بالكامل." />
+  <meta name="theme-color" content="#0B1B3A" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --navy: #0B1B3A;
+      --navy-2: #0f2547;
+      --navy-3: #142d55;
+      --amber: #F59E0B;
+      --amber-2: #fbbf24;
+      --ink: #e8edf7;
+      --muted: #93a3c0;
+      --line: rgba(255, 255, 255, .10);
+      --card: rgba(255, 255, 255, .04);
+      --radius: 22px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Tajawal', system-ui, sans-serif;
+      background: var(--navy);
+      color: var(--ink);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    a { color: inherit; text-decoration: none; }
+    .wrap { width: min(1180px, 92vw); margin-inline: auto; }
+
+    /* ---------- nav ---------- */
+    header {
+      position: sticky; top: 0; z-index: 50;
+      backdrop-filter: blur(14px);
+      background: rgba(11, 27, 58, .72);
+      border-bottom: 1px solid var(--line);
+    }
+    .nav { display: flex; align-items: center; justify-content: space-between; height: 74px; }
+    .logo { display: flex; align-items: center; gap: 12px; font-weight: 900; font-size: 22px; letter-spacing: -.02em; }
+    .logo .mark {
+      width: 40px; height: 40px; border-radius: 13px;
+      background: linear-gradient(140deg, var(--amber), #f97316);
+      display: grid; place-items: center; color: #1a1205; font-weight: 900; font-size: 20px;
+      box-shadow: 0 8px 26px rgba(245, 158, 11, .35);
+    }
+    .nav-links { display: flex; gap: 30px; font-weight: 500; color: var(--muted); font-size: 15px; }
+    .nav-links a:hover { color: var(--ink); }
+    .btn {
+      display: inline-flex; align-items: center; gap: 9px;
+      padding: 13px 24px; border-radius: 14px; font-weight: 800; font-size: 15px;
+      border: 1px solid transparent; cursor: pointer; transition: .18s; white-space: nowrap;
+    }
+    .btn-amber { background: linear-gradient(140deg, var(--amber), #f97316); color: #1a1205; box-shadow: 0 10px 30px rgba(245, 158, 11, .3); }
+    .btn-amber:hover { transform: translateY(-2px); box-shadow: 0 16px 38px rgba(245, 158, 11, .42); }
+    .btn-ghost { border-color: var(--line); color: var(--ink); background: rgba(255, 255, 255, .03); }
+    .btn-ghost:hover { background: rgba(255, 255, 255, .08); }
+    @media (max-width: 860px) { .nav-links { display: none; } }
+
+    /* ---------- hero ---------- */
+    .hero { position: relative; padding: 96px 0 80px; }
+    .hero::before {
+      content: ''; position: absolute; inset: 0; z-index: -1;
+      background:
+        radial-gradient(680px 380px at 82% -6%, rgba(245, 158, 11, .16), transparent 62%),
+        radial-gradient(760px 420px at 8% 8%, rgba(59, 130, 246, .14), transparent 60%);
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 9px; padding: 8px 16px; border-radius: 100px;
+      background: rgba(245, 158, 11, .12); border: 1px solid rgba(245, 158, 11, .3);
+      color: var(--amber-2); font-weight: 700; font-size: 13.5px; margin-bottom: 26px;
+    }
+    h1 {
+      font-size: clamp(38px, 6.4vw, 72px); font-weight: 900; line-height: 1.08;
+      letter-spacing: -.03em; margin-bottom: 24px; max-width: 15ch;
+    }
+    h1 .hl {
+      background: linear-gradient(120deg, var(--amber-2), #fb923c);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .sub { font-size: clamp(17px, 2.2vw, 21px); color: var(--muted); max-width: 60ch; margin-bottom: 38px; font-weight: 400; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+    .free-note { color: var(--muted); font-size: 14.5px; font-weight: 500; }
+    .free-note b { color: #34d399; }
+
+    /* ---------- proof strip ---------- */
+    .strip { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 52px; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 9px; padding: 10px 17px; border-radius: 100px;
+      background: var(--card); border: 1px solid var(--line); font-size: 14px; font-weight: 600; color: #cbd7ec;
+    }
+    .chip svg { color: var(--amber-2); }
+
+    /* ---------- sections ---------- */
+    section { padding: 84px 0; }
+    .eyebrow { color: var(--amber-2); font-weight: 800; font-size: 14px; letter-spacing: .14em; text-transform: uppercase; margin-bottom: 14px; }
+    h2 { font-size: clamp(28px, 4vw, 44px); font-weight: 900; letter-spacing: -.025em; line-height: 1.15; margin-bottom: 16px; }
+    .lead { color: var(--muted); font-size: 18px; max-width: 62ch; margin-bottom: 48px; }
+    .center { text-align: center; }
+    .center .lead { margin-inline: auto; }
+
+    .grid { display: grid; gap: 20px; }
+    .g3 { grid-template-columns: repeat(3, 1fr); }
+    .g2 { grid-template-columns: repeat(2, 1fr); }
+    @media (max-width: 900px) { .g3, .g2 { grid-template-columns: 1fr; } }
+
+    .card {
+      background: linear-gradient(180deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, .02));
+      border: 1px solid var(--line); border-radius: var(--radius); padding: 30px; transition: .2s;
+    }
+    .card:hover { border-color: rgba(245, 158, 11, .34); transform: translateY(-3px); }
+    .card .ico {
+      width: 52px; height: 52px; border-radius: 15px; display: grid; place-items: center;
+      background: rgba(245, 158, 11, .13); border: 1px solid rgba(245, 158, 11, .25);
+      color: var(--amber-2); margin-bottom: 20px;
+    }
+    .card h3 { font-size: 20px; font-weight: 800; margin-bottom: 10px; }
+    .card p { color: var(--muted); font-size: 15.5px; }
+
+    /* ---------- steps ---------- */
+    .step { display: flex; gap: 22px; align-items: flex-start; padding: 26px 0; border-bottom: 1px solid var(--line); }
+    .step:last-child { border-bottom: none; }
+    .step .num {
+      flex: none; width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center;
+      font-weight: 900; font-size: 19px; color: #1a1205;
+      background: linear-gradient(140deg, var(--amber), #f97316);
+    }
+    .step h3 { font-size: 19px; margin-bottom: 6px; font-weight: 800; }
+    .step p { color: var(--muted); font-size: 15.5px; }
+
+    /* ---------- audit table ---------- */
+    .rules { display: grid; gap: 10px; margin-top: 8px; }
+    .rule { display: flex; align-items: center; gap: 14px; padding: 15px 18px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+    .tag { flex: none; font-size: 12px; font-weight: 900; padding: 5px 11px; border-radius: 8px; letter-spacing: .04em; }
+    .tag.err { background: rgba(248, 113, 113, .16); color: #fca5a5; border: 1px solid rgba(248, 113, 113, .3); }
+    .tag.warn { background: rgba(251, 191, 36, .16); color: #fcd34d; border: 1px solid rgba(251, 191, 36, .3); }
+    .tag.info { background: rgba(96, 165, 250, .16); color: #93c5fd; border: 1px solid rgba(96, 165, 250, .3); }
+    .rule code { font-family: ui-monospace, monospace; font-size: 13.5px; color: #dbe4f5; direction: ltr; }
+    .rule span { color: var(--muted); font-size: 14.5px; margin-inline-start: auto; }
+
+    /* ---------- pricing ---------- */
+    .price-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; align-items: start; }
+    @media (max-width: 900px) { .price-grid { grid-template-columns: 1fr; } }
+    .plan { background: linear-gradient(180deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, .02)); border: 1px solid var(--line); border-radius: var(--radius); padding: 34px; position: relative; }
+    .plan.best { border-color: rgba(245, 158, 11, .5); box-shadow: 0 0 0 1px rgba(245, 158, 11, .25), 0 30px 70px rgba(245, 158, 11, .12); }
+    .plan .badge { position: absolute; top: -13px; inset-inline-start: 34px; background: linear-gradient(140deg, var(--amber), #f97316); color: #1a1205; font-weight: 900; font-size: 12.5px; padding: 6px 14px; border-radius: 100px; }
+    .plan h3 { font-size: 21px; font-weight: 900; }
+    .plan .tagline { color: var(--muted); font-size: 14.5px; margin: 6px 0 22px; }
+    .plan .price { font-size: 44px; font-weight: 900; letter-spacing: -.03em; line-height: 1; }
+    .plan .price small { font-size: 16px; font-weight: 600; color: var(--muted); }
+    .plan .was { color: var(--muted); text-decoration: line-through; font-size: 15px; font-weight: 600; }
+    .plan ul { list-style: none; margin: 26px 0; display: grid; gap: 13px; }
+    .plan li { display: flex; gap: 11px; font-size: 15.5px; color: #d7e0f0; }
+    .plan li svg { flex: none; color: #34d399; margin-top: 5px; }
+    .plan .btn { width: 100%; justify-content: center; }
+
+    /* ---------- channels ---------- */
+    .chan { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    @media (max-width: 900px) { .chan { grid-template-columns: repeat(2, 1fr); } }
+    .chan .card { text-align: center; padding: 26px 18px; }
+    .chan .card .ico { margin-inline: auto; }
+    .chan .card h3 { font-size: 17px; }
+    .chan .card p { font-size: 14px; }
+
+    /* ---------- faq ---------- */
+    details { border: 1px solid var(--line); border-radius: 16px; padding: 20px 24px; background: var(--card); margin-bottom: 12px; }
+    details summary { font-weight: 800; font-size: 17px; cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+    details summary::-webkit-details-marker { display: none; }
+    details summary::after { content: '+'; color: var(--amber-2); font-size: 24px; font-weight: 400; }
+    details[open] summary::after { content: '−'; }
+    details p { color: var(--muted); margin-top: 14px; font-size: 15.5px; }
+
+    /* ---------- final cta ---------- */
+    .final { background: linear-gradient(150deg, var(--navy-3), var(--navy)); border: 1px solid var(--line); border-radius: 30px; padding: 66px 40px; text-align: center; position: relative; overflow: hidden; }
+    .final::before { content: ''; position: absolute; inset: 0; background: radial-gradient(500px 300px at 50% 0%, rgba(245, 158, 11, .18), transparent 70%); }
+    .final > * { position: relative; }
+
+    footer { border-top: 1px solid var(--line); padding: 44px 0; color: var(--muted); font-size: 14.5px; }
+    .foot { display: flex; flex-wrap: wrap; gap: 18px; justify-content: space-between; align-items: center; }
+    .foot a:hover { color: var(--ink); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="logo" href="/">
+        <span class="mark">M</span>
+        <span>Monarch</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#capabilities">القدرات</a>
+        <a href="#how">كيف يعمل</a>
+        <a href="#audit">المراجعة</a>
+        <a href="#channels">القنوات</a>
+        <a href="#pricing">الأسعار</a>
+      </nav>
+      <a class="btn btn-amber" href="/app">ابدأ مجاناً</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- HERO -->
+    <section class="hero">
+      <div class="wrap">
+        <span class="pill">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6 4.4 2.3 7.2-6.3-4.6L5.7 21 8 13.8l-6-4.4h7.6z"/></svg>
+          موظف ذكاء اصطناعي كامل — وليس مجرد chatbot
+        </span>
+        <h1>موظفك الذكي يكتب مستنداتك <span class="hl">بهوية شركتك</span></h1>
+        <p class="sub">
+          Monarch يحوّل أي نص أو رسالة صوتية أو ملف متطلبات إلى عرض سعر، فاتورة، عرض تقديمي، أو شيت —
+          بالتصميم الرسمي لشركتك، بأرقام محسوبة بدقة، ومُراجعة بالكامل قبل الإرسال.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-amber" href="/app">
+            ابدأ الآن — مجاناً بالكامل
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 18l-6-6 6-6"/></svg>
+          </a>
+          <a class="btn btn-ghost" href="#how">شاهد كيف يعمل</a>
+        </div>
+        <p class="free-note" style="margin-top:20px">بدون بطاقة بنكية · <b>كل الميزات مجانية</b> · بدون حدود إجبارية</p>
+
+        <div class="strip">
+          <span class="chip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> حساب دقيق بـ Decimal</span>
+          <span class="chip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> مراجعة قبل الإرسال</span>
+          <span class="chip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> هوية الشركة مقفولة</span>
+          <span class="chip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> عربي RTL أصيل</span>
+          <span class="chip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg> حتى 1000 بند</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- CAPABILITIES -->
+    <section id="capabilities">
+      <div class="wrap">
+        <p class="eyebrow">القدرات</p>
+        <h2>موظف واحد… يقوم بعمل خمسة</h2>
+        <p class="lead">من إدخال البيانات إلى تصميم المستند النهائي — Monarch يشتغل كموظف كامل في فريقك، لا كأداة تكتب نصاً فقط.</p>
+        <div class="grid g3">
+          <div class="card">
+            <div class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h4"/></svg></div>
+            <h3>عروض أسعار وفواتير</h3>
+            <p>من رسالة صوتية أو نص عادي إلى مستند رسمي بالبنود والكميات والضريبة والإجمالي — محسوب بدقة ومطابق لهويتك.</p>
+          </div>
+          <div class="card">
+            <div class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 3h18v12H3z"/><path d="M12 15v4M8 21h8"/></svg></div>
+            <h3>عروض تقديمية (سلايدات)</h3>
+            <p>عرض PowerPoint كامل من نفس المحتوى: غلاف، أهداف، نطاق العمل، الجدول الزمني، والأسعار — بتصميم متناسق.</p>
+          </div>
+          <div class="card">
+            <div class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 3h18v18H3z"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg></div>
+            <h3>شيتات Excel</h3>
+            <p>جداول بيانات نظيفة: بند، كمية، سعر، إجمالي، وصفوف إجماليات وصيغ — جاهزة للتعديل والمشاركة.</p>
+          </div>
+          <div class="card">
+            <div class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg></div>
+            <h3>إدخال بيانات</h3>
+            <p>يلتقط التفاصيل من نص عشوائي أو فويس نوت: اسم العميل، البنود، الشروط، التاريخ — ويرتّبها في مكانها الصحيح.</p>
+          </div>
+          <div class="card">
+            <div class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="13.5" cy="6.5" r="2.5"/><circle cx="19" cy="13" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="10" cy="19" r="2.5"/></svg></div>
+            <h3>تصميم بهوية الشركة</h3>
+            <p>الشعار والألوان والخطوط والبيانات الرسمية تُطبَّق تلقائياً. كل مستند يخرج بهوية موحّدة، لا تصميم عشوائي كل مرة.</p>
+          </div>
+          <div class="card">
+            <div class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 2l8 4v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
+            <h3>مراجعة قبل الإرسال</h3>
+            <p>الكود يفحص كل مستند: أرقام، ضريبة، بنود ناقصة، اختلاف عن قائمة الأسعار أو عن عرض سابق لنفس العميل — قبل أن تخطئ أمام عميلك.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOW -->
+    <section id="how" style="background: linear-gradient(180deg, transparent, rgba(255,255,255,.025), transparent);">
+      <div class="wrap">
+        <p class="eyebrow">كيف يعمل</p>
+        <h2>الذكاء يستخرج. الكود يحسب ويراجع.</h2>
+        <p class="lead">هذا الفصل هو سرّ الدقة: نموذج اللغة يفهم ما تريده فقط، والأرقام والهوية والمراجعة يضمنها الكود — فلا توجد أرقام مخترعة أو تصميم ضائع.</p>
+        <div style="max-width:840px">
+          <div class="step">
+            <span class="num">1</span>
+            <div><h3>اكتب، أو أرسل فويس نوت، أو ارفع ملف متطلبات</h3><p>«عايز عرض سعر لشركة الأمل: 3 مكيفات سبليت بتركيب، خصم 5%، ضريبة 14%» — بالعربي أو الإنجليزي، عبر الويب أو واتساب أو تليجرام.</p></div>
+          </div>
+          <div class="step">
+            <span class="num">2</span>
+            <div><h3>الذكاء يستخرج الهيكل فقط (JSON)</h3><p>Monarch يحوّل كلامك إلى بنية منظّمة واضحة: العميل، البنود، الكميات، الأسعار، الشروط — من غير أي حسابات.</p></div>
+          </div>
+          <div class="step">
+            <span class="num">3</span>
+            <div><h3>الكود يحسب بدقة ويطبّق هويتك</h3><p>حساب Decimal دقيق للبنود والخصم والضريبة، ثم تطبيق اللوجو والألوان والخطوط من ملف هوية شركتك.</p></div>
+          </div>
+          <div class="step">
+            <span class="num">4</span>
+            <div><h3>مراجعة آلية… ثم الإرسال</h3><p>لا يمكن إرسال مستند فيه خطأ يمنع الإرسال. التنبيهات تحتاج نظرة بشرية سريعة. النتيجة النهائية: <b style="color:#34d399">مقبول</b> / <b style="color:#fcd34d">مراجعة</b> / <b style="color:#fca5a5">ممنوع</b>.</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AUDIT -->
+    <section id="audit">
+      <div class="wrap">
+        <p class="eyebrow">محرّك المراجعة</p>
+        <h2>لن تُرسل مستنداً به خطأ مرة أخرى</h2>
+        <p class="lead">قواعد مراجعة مكتوبة بالكود — لا يعتمد على مزاج النموذج. الأخطاء تمنع الإرسال، والتنبيهات تلفت نظرك.</p>
+        <div class="grid g2" style="align-items:start">
+          <div class="rules">
+            <div class="rule"><span class="tag err">error</span><code>CLIENT_MISSING</code><span>اسم العميل ناقص</span></div>
+            <div class="rule"><span class="tag err">error</span><code>TOTAL_MISMATCH</code><span>الإجمالي لا يطابق الحساب</span></div>
+            <div class="rule"><span class="tag err">error</span><code>NEG_PRICE</code><span>سعر سالب</span></div>
+            <div class="rule"><span class="tag err">error</span><code>BAD_QTY</code><span>كمية غير صحيحة</span></div>
+          </div>
+          <div class="rules">
+            <div class="rule"><span class="tag warn">warn</span><code>PRICE_MISMATCH</code><span>سعر مختلف عن قائمة الأسعار</span></div>
+            <div class="rule"><span class="tag warn">warn</span><code>DIFF_FROM_HISTORY</code><span>سعر مختلف عن عرض سابق لنفس العميل</span></div>
+            <div class="rule"><span class="tag warn">warn</span><code>REQ_NOT_COVERED</code><span>متطلب في الملف غير ظاهر في أي بند</span></div>
+            <div class="rule"><span class="tag info">info</span><code>NOT_IN_PRICELIST</code><span>بند خارج قائمة الأسعار</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHANNELS -->
+    <section id="channels">
+      <div class="wrap">
+        <p class="eyebrow">القنوات</p>
+        <h2>Monarch معك حيث تعمل</h2>
+        <p class="lead">لا تفتح لوحة تحكم لتطلب مستنداً. أرسل رسالة في المكان الذي تستخدمه أصلاً.</p>
+        <div class="chan">
+          <div class="card">
+            <div class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 00-8.6 15L2 22l5.2-1.4A10 10 0 1012 2zm0 2a8 8 0 11-4.2 14.8l-.4-.2-2.6.7.7-2.5-.2-.4A8 8 0 0112 4zm-3 4c-.3 0-.6.1-.8.4-.3.3-.9 1-.9 2.2s.9 2.4 1 2.6c.2.2 1.8 2.8 4.4 3.8 2.2.8 2.6.7 3 .6.5 0 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2l-.1-.1-1.7-.8c-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1-.3-.1-1.2-.5-2.2-1.4-.8-.7-1.3-1.6-1.5-1.9-.1-.2 0-.4.1-.5l.4-.5.3-.5v-.5l-.8-1.8c-.2-.5-.4-.4-.6-.4z"/></svg></div>
+            <h3>واتساب</h3><p>أرسل رسالة أو فويس نوت، استلم المستند جاهزاً.</p>
+          </div>
+          <div class="card">
+            <div class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M21.9 4.6l-3.3 15.6c-.2 1.1-.9 1.4-1.9.9l-5.2-3.8-2.5 2.4c-.3.3-.5.5-1 .5l.4-5.2L18 5.6c.4-.3-.1-.5-.6-.2L6.4 12.7l-5-1.6c-1.1-.3-1.1-1.1.2-1.6l19.6-7.6c.9-.3 1.7.2 1.4 1.7z"/></svg></div>
+            <h3>تليجرام</h3><p>نفس التجربة عبر بوت تليجرام مباشر.</p>
+          </div>
+          <div class="card">
+            <div class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg></div>
+            <h3>الويب</h3><p>لوحة كاملة: تحرير، معاينة، تصدير، وأرشيف.</p>
+          </div>
+          <div class="card">
+            <div class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M8 3H5a2 2 0 00-2 2v3M16 3h3a2 2 0 012 2v3M16 21h3a2 2 0 002-2v-3M8 21H5a2 2 0 01-2-2v-3"/><circle cx="12" cy="12" r="3"/></svg></div>
+            <h3>MCP</h3><p>اربط Monarch بأدواتك وأتمت سير العمل بالكامل.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRICING -->
+    <section id="pricing">
+      <div class="wrap center">
+        <p class="eyebrow">الأسعار</p>
+        <h2>كل شيء مجاني</h2>
+        <p class="lead">نؤمن أن Monarch يجب أن يكون متاحاً لكل شركة صغيرة. كل الميزات مفتوحة الآن، بلا بطاقة بنكية وبلا حدود مصطنعة.</p>
+      </div>
+      <div class="wrap price-grid">
+        <div class="plan">
+          <h3>Free</h3>
+          <p class="tagline">ابدأ فوراً — كل شيء متاح</p>
+          <div class="price">0 <small>ج.م / شهر</small></div>
+          <ul>
+            <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg> عروض أسعار وفواتير غير محدودة</li>
+            <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg> سلايدات وشيتات</li>
+            <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg> واتساب وتليجرام</li>
+            <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg> هوية شركة واحدة</li>
+          </ul>
+          <a class="btn btn-ghost" href="/app">ابدأ الآن</a>
+        </div>
+        <div class="plan best">
+          <span class="badge">الأكثر استخداماً</span>
+          <h3>Pro</h3>
+          <p class="tagline">للفرق الصغيرة — كل الميزات</p>
+          <div class="price">0 <small>ج.م / شهر</small> <span class="was">1,500</span></div>
+          <ul>
+            <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg> كل ميزات Free</li>
+            <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg> Webhooks وتكاملات</li>
+            <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg> قوائم أسعار وسجل عملاء</li>
+            <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg> حتى 5 مستخدمين</li>
+          </ul>
+          <a class="btn btn-amber" href="/app">ابدأ مجاناً</a>
+        </div>
+        <div class="plan">
+          <h3>Agency</h3>
+          <p class="tagline">للوكالات — بلا حدود + MCP</p>
+          <div class="price">0 <small>ج.م / شهر</small> <span class="was">5,000</span></div>
+          <ul>
+            <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg> كل ميزات Pro</li>
+            <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg> مستندات ومستخدمون بلا حدود</li>
+            <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg> MCP لربط أدواتك</li>
+            <li><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6L9 17l-5-5"/></svg> أولوية الدعم</li>
+          </ul>
+          <a class="btn btn-ghost" href="/app">ابدأ الآن</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section>
+      <div class="wrap" style="max-width:860px">
+        <p class="eyebrow center">أسئلة شائعة</p>
+        <h2 class="center" style="margin-bottom:40px">كل ما تريد معرفته</h2>
+        <details open><summary>هل Monarch مجاني فعلاً؟</summary><p>نعم — كل الميزات مفتوحة الآن بلا بطاقة بنكية وبلا حدود مصطنعة. الهدف أن يستخدمه أكبر عدد من الشركات الصغيرة.</p></details>
+        <details><summary>ما الفرق بينه وبين أدوات الذكاء الاصطناعي الأخرى؟</summary><p>تلك الأدوات تكتب نصاً فقط. Monarch يفصل بين الذكاء (يفهم طلبك) والكود (يحسب الأرقام ويراجعها ويطبّق هويتك) — فلا توجد أرقام مخترعة أو مستندات بلا هوية.</p></details>
+        <details><summary>هل يدعم العربية بشكل صحيح؟</summary><p>نعم — تصميم RTL أصيل وخطوط عربية، والمستندات تُبنى بالعربي أولاً لا كترجمة لاحقة.</p></details>
+        <details><summary>هل يمكنه التعامل مع عروض فيها مئات البنود؟</summary><p>نعم، حتى 1000 بند في المستند الواحد مع ترقيم صفحات تلقائي ومعاينة مدمجة.</p></details>
+        <details><summary>كيف يضمن عدم وجود أخطاء في الحسابات؟</summary><p>كل الحسابات تتم بالكود باستخدام Decimal دقيق — لا يلمسها النموذج اللغوي إطلاقاً. ثم تُفحص بمراجعة آلية قبل الإرسال.</p></details>
+      </div>
+    </section>
+
+    <!-- FINAL CTA -->
+    <section>
+      <div class="wrap">
+        <div class="final">
+          <h2 style="max-width:20ch;margin-inline:auto">ابدأ بإرسال أول عرض سعر بهوية شركتك الآن</h2>
+          <p class="lead" style="margin:18px auto 34px;text-align:center">مجاني بالكامل. بدون بطاقة. اكتب أو أرسل فويس نوت — وMonarch يتولّى الباقي.</p>
+          <a class="btn btn-amber" href="/app" style="font-size:17px;padding:16px 34px">افتح Monarch</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot">
+      <div style="display:flex;align-items:center;gap:12px">
+        <span class="mark" style="width:34px;height:34px;border-radius:11px;font-size:17px">M</span>
+        <span style="font-weight:800;color:var(--ink)">Monarch</span>
+        <span>· موظفك الذكي للمستندات</span>
+      </div>
+      <div style="display:flex;gap:22px">
+        <a href="#capabilities">القدرات</a>
+        <a href="#pricing">الأسعار</a>
+        <a href="/app">تسجيل الدخول</a>
+      </div>
+    </div>
+  </footer>
+</body>
 </html>
