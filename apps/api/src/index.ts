@@ -38,6 +38,7 @@ import { listPlans, loadOrgPlan, loadUsage, consumeDocument, consumeRender } fro
 import { authMiddleware } from './middleware.js';
 import { clientIp, rateLimit } from './ratelimit.js';
 import { adminRoutes } from './admin.js';
+import { agentRoutes } from './agent/routes.js';
 import {
   attachProof,
   createPaymentRequest,
@@ -152,7 +153,7 @@ const nowIso = () => new Date().toISOString();
 const API_PREFIXES = [
   '/health', '/pricing', '/contact', '/me', '/auth', '/clients', '/documents',
   '/files', '/price-lists', '/brand', '/channels', '/mcp', '/billing',
-  '/notifications', '/devices', '/support', '/admin', '/platform',
+  '/notifications', '/devices', '/support', '/admin', '/platform', '/agent',
 ];
 
 /**
@@ -284,6 +285,8 @@ app.use('/devices/*', authMiddleware);
 app.use('/devices', authMiddleware);
 app.use('/support/*', authMiddleware);
 app.use('/support', authMiddleware);
+app.use('/agent/*', authMiddleware);
+app.use('/agent', authMiddleware);
 
 app.get('/me', async (c) => {
   const sql = db(c.env);
@@ -1419,6 +1422,11 @@ app.post('/webhooks/:source', async (c) => {
     return c.json({ error: 'extract_failed', detail: message }, 422);
   }
 });
+
+// ------------------------------------------------------- agent
+
+/** The conversational AI employee. Mounted at /agent behind authMiddleware. */
+app.route('/agent', agentRoutes);
 
 // ------------------------------------------------------- extract provider
 
