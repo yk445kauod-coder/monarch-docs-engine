@@ -112,7 +112,7 @@ export interface ProviderOptions {
   fetchImpl?: typeof fetch;
 }
 
-const postJson = async (
+export const postJson = async (
   doFetch: typeof fetch,
   url: string,
   body: unknown,
