@@ -34,6 +34,9 @@ Engine = pure TS (extract → calc → audit → render). LLM returns JSON only;
 - Tests use the SDK's `InMemoryTransport.createLinkedPair()` for a real client↔server round-trip (`apps/api/test/mcp.test.ts`).
 
 ## Environment quirks (learned the hard way)
+- **Gemini tool calls carry a `thoughtSignature` that MUST be echoed back.** Gemini 2.x+ rejects a request (400, "Function call is missing a thought_signature") if the `functionCall` part from the previous turn is replayed without its opaque signature. Carry it across the round trip (`AgentToolCall.signature`). A dropped signature kills every multi-step agent turn at step 2 — unit tests with fake providers never catch it.
+- **Agent provider failures must not become 500s.** When every provider in the chain throws (e.g. 429), `runTurn` returns `{status:'error'}` → HTTP 409. Always put the provider's response *body* in the thrown error; a bare `gemini 400` hides the cause.
+- **Free-tier limits bite the agent loop.** Groq `openai/gpt-oss-120b` = 8000 TPM (one 8-step turn with big tool schemas can exhaust it); Gemini free = 5 req/min. Live smoke needs retries/waits.
 - **`@neondatabase/serverless` does NOT support nested `sql` fragments.** Interpolating one `sql\`\`` result into another leaks its literal template text into the query → Postgres `42601`. Build conditionals from scalar params only (e.g. `case when ${flag} then now() else null end`, `(${scope==='all'} or (col is not null) = ${want})`).
 - **Three Neon DBs.** Staging = root `.dev.vars` `NEON_STAGING_URL` (`sanad-staging`). The local API uses `apps/api/.dev.vars` `NEON_DATABASE_URL` (`ep-dry-darkness-bcgh9shg`). Prod = root `.dev.vars` `NEON_DATABASE_URL` (`sanad`), left at migration 0001. Confirm which URL you target before migrating.
 - **Gemini model aliases rot fast.** `gemini-2.0-flash` is gone (404). Probe `GET /v1beta/models?key=…` and prefer the `gemini-flash-latest` alias. Google's own error text suggesting `gemini-3.8-flash` was wrong — that model 404s. `gemini-3-flash-preview` works; `gemini-flash-latest` is occasionally 503.
@@ -64,10 +67,12 @@ Single-origin: the Worker serves both the API and the built web app (`apps/web/d
 
 ## Frontend hosting (Cloudflare Pages)
 
-**Live:** https://monarch-docs-44d.pages.dev — Pages project `monarch-docs` (account Yk445kauod@gmail.com, project id `monarch-docs`). Pages assigns the random `-44d` suffix because the bare name was taken; a custom domain would remove it.
+**Live:** https://monarchapp.pages.dev — Pages project **`monarchapp`** (bare name, no random suffix). The old `monarch-docs`/`monarch-docs-44d.pages.dev` project is gone; any memory/config still naming it is stale.
 
-- **Build + deploy:** `VITE_API_URL="https://monarch-api.yk445kauod.workers.dev" npm run build -w @monarch/web` then, from the repo root, `set -a && . .dev.vars && set +a && npx wrangler pages deploy apps/web/dist --project-name monarch-docs --branch main --commit-dirty=true`.
-- `VITE_API_URL` is baked in at build time; without it the bundle calls the API on its own (Pages) origin and every request 404s. Verify: `grep -c monarch-api apps/web/dist/assets/*.js`.
+- **Build + deploy:** `VITE_API_URL="https://monarch-api.yk445kauod.workers.dev" npm run build -w @monarch/web` then, from the repo root, `set -a && . .dev.vars && set +a && npx wrangler pages deploy apps/web/dist --project-name monarchapp --branch main --commit-dirty=true`.
+- `VITE_API_URL` is baked in at build time; without it the bundle calls the API on its own (Pages) origin and every request 404s (Pages serves the SPA, so a 200 HTML body, not JSON). Verify: `grep -c monarch-api apps/web/dist/assets/*.js`.
+- **`APP_ORIGIN` in `apps/api/wrangler.toml` is a hard allow-list and the #1 cause of "Failed to fetch" in the browser.** A stale entry pointing at a deleted Pages project silently drops the `Access-Control-Allow-Origin` header on *every* API response (the request still reaches the Worker and 200s — only the browser blocks it). After any host change, confirm: `curl -s -D - -o /dev/null -X POST https://monarch-api.yk445kauod.workers.dev/auth/login -H 'Origin: https://monarchapp.pages.dev' -H 'Content-Type: application/json' -d '{}' | grep -i access-control-allow-origin`. Wildcard entries (`*.monarchapp.pages.dev`) are supported for preview hosts.
+- **Worker secrets ≠ `.dev.vars`.** LLM keys (`GEMINI_API_KEY`, `GROQ_API_KEY`) live only as Worker secrets (`wrangler secret list --config apps/api/wrangler.toml`). Rotate with `printf '%s' "$KEY" | npx wrangler secret put NAME --config apps/api/wrangler.toml`. The root `.dev.vars` does NOT contain them.
 - **Do NOT add `apps/web/public/_redirects` with `/*  /index.html  200`.** The same `dist` is also deployed as the Worker's `[assets]`; Workers asset validation rejects that rule as an infinite loop and **fails the `wrangler deploy`** (error 100324). It is unnecessary anyway: the app uses in-memory tab state, no URL routing, no deep links.
 - `apps/web/public/_headers` is safe and used by both hosts: immutable caching for `/assets/*`, revalidate `/index.html`.
 - Cross-origin works because the API uses **Bearer tokens in localStorage**, not cookies — no `credentials`/SameSite issues. `APP_ORIGIN` in `wrangler.toml` must list the Pages origin (comma-separated) or the browser blocks the response.
@@ -83,8 +88,15 @@ The production DB (`ep-dark-cloud-bbyp4fr0`, Neon project **`gentle-dust-5769724
 - Neon free plan keeps **`history_retention_seconds: 21600` (6h)**. Recovery: `POST /projects/{id}/branches` with `{"branch":{"name":"recover-x","parent_id":"<main branch id>","parent_timestamp":"<ISO just before the delete>"},"endpoints":[{"type":"read_write"}]}`, read the rows from that branch, insert them into `main` with `on conflict do nothing`, then `DELETE` the branch. `parent_timestamp` is **clamped** (a too-early request silently returns an older restore point) — confirm the returned `branch.parent_timestamp` and check the org is actually present.
 - Before any destructive DB op, re-read this section.
 
+## Extraction quality (LLM output is used only if it validates)
+- **The chain silently degrades to the dumb regex parser when a provider's JSON fails Zod.** `chainProvider` treats a schema rejection exactly like a thrown error and moves on; the rule-based provider is always last. A capable model returning *correct but differently-named* fields therefore produced *worse* output than a regex — the item description came out mangled and the client name was mis-split.
+- **Fix (this session): `packages/engine/src/normalize.ts` — `normalizeSpec(raw, input)` runs before validation** in both `geminiProvider` and `groqProvider` (replaced the old shallow `withDefaults`). It maps variant spellings onto the canonical shape: `quantity`→`qty`, `unit`→`uom`, `price`/`rate`→`unitPrice`, `client` string→`{name}`, `subject`→`title`, line-level `taxPercent`/`discountPercent` lifted to the document, Arabic-Indic digits + thousands separators coerced, missing `title`/`uom`/`qty` defaulted, `null` price preserved (not 0). Unknown keys dropped; items with no description dropped.
+- **Diagnose extraction quality like this:** a unit test that calls `groqProvider({apiKey}).extract(input)` then `DocumentSpecSchema.safeParse` and logs `parsed.error.issues`. That immediately showed `quantity`/`client`-as-string. Do NOT trust the live API result alone — it silently shows the rule-based fallback.
+- `chainProvider` now `console.warn`s on every fallback so degradation is visible in `wrangler tail`.
+- Gemini default alias is `gemini-flash-latest` (occasionally 503 under demand — transient; the chain moves to Groq). Groq model `openai/gpt-oss-120b`.
+
 ## Verify commands
-- Tests: `npx vitest run` (259 passing, 21 files). Typecheck: `npm run typecheck` (root `tsc -b`). Web: `npm run build -w @monarch/web` (root `tsc -b` does NOT cover the web app).
+- Tests: `npx vitest run` (279 passing, 24 files). Typecheck: `npm run typecheck` (root `tsc -b`). Web: `npm run build -w @monarch/web` (root `tsc -b` does NOT cover the web app).
 - Live API check: `wrangler dev --port 8787 --local` from `apps/api/` (needs `.dev.vars`); a stale server keeps serving old code, so kill it first.
 - API dry-run bundle: `npx wrangler deploy --dry-run --outdir /tmp/out --config apps/api/wrangler.toml`.
 
