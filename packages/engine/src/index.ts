@@ -7,6 +7,7 @@ export * from './extract.js';
 export * from './files.js';
 export * from './providers.js';
 export * from './agent_provider.js';
+export * from './agent_loop.js';
 export * from './design_skills.js';
 export * from './layout.js';
 export * from './design.js';
