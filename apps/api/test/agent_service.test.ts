@@ -164,4 +164,16 @@ describe('agent turn service', () => {
     expect(out.status).toBe('error');
     expect(sends).toBe(0);
   });
+
+  it('returns a managed error, not a throw, when every provider fails', async () => {
+    const provider = { name: 'p', chat: vi.fn(async () => { throw new Error('groq 429'); }) };
+    const store = memoryStore();
+    const out = await runTurn(env, 'org-1', 'u-1', 'conv-1', 'ابعت', {
+      provider: provider as any,
+      store,
+      services: fakeServices(),
+    });
+    expect(out.status).toBe('error');
+    expect(out.reply).toBeTruthy();
+  });
 });

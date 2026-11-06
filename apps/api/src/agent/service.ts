@@ -81,19 +81,27 @@ export async function runTurn(
     await store.appendMessage(conversationId, { role: 'user', content: message });
 
     const brand = await services.getBrand(orgId).catch(() => null);
-    const result = await runAgentTurn({
-      provider,
-      system: systemPrompt('الشركة', brand?.name ?? 'Monarch', 'ar'),
-      tools: AGENT_TOOLS,
-      history: [...history, { role: 'user', content: message }],
-      isGated,
-      summarize: (tool, args) => summarizeAction(tool, args, {}),
-      execute: (tool, args) => executeTool(services, env, orgId, tool, args),
-      existingPending: openPending
-        ? ({ tool: openPending.tool, args: openPending.args, summary: openPending.summary } as GatedProposal)
-        : null,
-      onLog: (event, detail) => console.log('agent', event, detail ? JSON.stringify(detail) : ''),
-    });
+    let result;
+    try {
+      result = await runAgentTurn({
+        provider,
+        system: systemPrompt('الشركة', brand?.name ?? 'Monarch', 'ar'),
+        tools: AGENT_TOOLS,
+        history: [...history, { role: 'user', content: message }],
+        isGated,
+        summarize: (tool, args) => summarizeAction(tool, args, {}),
+        execute: (tool, args) => executeTool(services, env, orgId, tool, args),
+        existingPending: openPending
+          ? ({ tool: openPending.tool, args: openPending.args, summary: openPending.summary } as GatedProposal)
+          : null,
+        onLog: (event, detail) => console.log('agent', event, detail ? JSON.stringify(detail) : ''),
+      });
+    } catch (error) {
+      // Every provider failed. Answer with a managed error, not a 500: the
+      // conversation stays usable and the owner can simply try again.
+      console.log('agent:turn_failed', error instanceof Error ? error.message : error);
+      return { status: 'error', reply: 'مش قادر أرد دلوقتي، حاول تاني بعد شوية.', messages: [] };
+    }
 
     // Persist the messages the loop appended (skip the user message, already stored).
     for (const m of result.messages) {

@@ -59,7 +59,10 @@ function toGeminiContents(messages: AgentMessage[]) {
     if (m.content) parts.push({ text: m.content });
     if (m.toolCalls) {
       for (const call of m.toolCalls) {
-        parts.push({ functionCall: { name: call.name, args: call.args ?? {} } });
+        parts.push({
+          functionCall: { name: call.name, args: call.args ?? {} },
+          ...(call.signature ? { thoughtSignature: call.signature } : {}),
+        });
       }
     }
     if (m.role === 'tool') {
@@ -103,7 +106,7 @@ export function geminiAgentProvider(options: AgentProviderOptions): AgentProvide
         {},
         options.timeoutMs ?? 30_000,
       );
-      if (!res.ok) throw new Error(`gemini ${res.status}`);
+      if (!res.ok) throw new Error(`gemini ${res.status}: ${(await res.text().catch(() => '')).slice(0, 300)}`);
       const json = (await res.json()) as {
         candidates?: { content?: { parts?: Record<string, any>[] } }[];
       };
@@ -111,7 +114,12 @@ export function geminiAgentProvider(options: AgentProviderOptions): AgentProvide
       const text = parts.map((p) => p.text).filter((t): t is string => typeof t === 'string').join('').trim();
       const toolCalls: AgentToolCall[] = parts
         .filter((p) => p.functionCall?.name)
-        .map((p) => ({ id: nextCallId(), name: p.functionCall.name as string, args: p.functionCall.args ?? {} }));
+        .map((p) => ({
+          id: nextCallId(),
+          name: p.functionCall.name as string,
+          args: p.functionCall.args ?? {},
+          ...(typeof p.thoughtSignature === 'string' ? { signature: p.thoughtSignature } : {}),
+        }));
       return { text: text || undefined, toolCalls };
     },
   };
@@ -157,7 +165,7 @@ export function groqAgentProvider(options: AgentProviderOptions): AgentProvider 
         { Authorization: `Bearer ${options.apiKey}` },
         options.timeoutMs ?? 20_000,
       );
-      if (!res.ok) throw new Error(`groq ${res.status}`);
+      if (!res.ok) throw new Error(`groq ${res.status}: ${(await res.text().catch(() => '')).slice(0, 300)}`);
       const json = (await res.json()) as {
         choices?: { message?: { content?: string | null; tool_calls?: { id: string; function: { name: string; arguments: string } }[] } }[];
       };

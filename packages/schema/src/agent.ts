@@ -12,6 +12,12 @@ export const AgentToolCallSchema = z.object({
   id: z.string(),
   name: z.string(),
   args: z.unknown(),
+  /**
+   * Opaque provider state that must be echoed back on the next request (Gemini
+   * rejects a `functionCall` whose `thoughtSignature` is missing). We never read
+   * it; we only carry it across the round trip.
+   */
+  signature: z.string().optional(),
 });
 export type AgentToolCall = z.infer<typeof AgentToolCallSchema>;
 
