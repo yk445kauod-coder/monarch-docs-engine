@@ -70,3 +70,37 @@ describe('runAgentTurn', () => {
     expect(provider.chat).toHaveBeenCalledTimes(2);
   });
 });
+
+/**
+ * The real seam: a live model answering a listing request must call `doc.list`,
+ * the loop must run it, and the model must then produce a final reply. This is
+ * what proves the transcript the loop builds is one the provider accepts.
+ */
+describe.skipIf(!process.env.GROQ_API_KEY)('runAgentTurn (live Groq)', () => {
+  it('calls doc.list, executes it, and replies', async () => {
+    const { groqAgentProvider } = await import('../src/agent_provider.js');
+    const provider = groqAgentProvider({ apiKey: process.env.GROQ_API_KEY as string });
+    const execute = vi.fn(async () => ({
+      ok: true,
+      result: [{ id: 'd1', kind: 'quote', serial: 'QT-1', status: 'draft' }],
+    }));
+    const out = await runAgentTurn({
+      provider,
+      system: 'You are Monarch. When asked to list documents, call doc.list.',
+      tools: [
+        {
+          name: 'doc.list',
+          description: 'List recent documents.',
+          parameters: { type: 'object', properties: { limit: { type: 'number' } } },
+        },
+      ],
+      history: [{ role: 'user', content: 'اعرض آخر المستندات' }],
+      isGated: () => false,
+      summarize: () => '',
+      execute,
+    });
+    expect(out.status).toBe('ok');
+    expect(execute).toHaveBeenCalledWith('doc.list', expect.anything());
+    expect(out.messages.some((m) => m.role === 'tool')).toBe(true);
+  }, 30_000);
+});
