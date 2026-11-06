@@ -1,3 +1,4 @@
+export * from './agent.js';
 import { z } from 'zod';
 
 export * from './fonts.js';
