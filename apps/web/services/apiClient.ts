@@ -831,3 +831,74 @@ async function extractMultipart(
   }
   return (await res.json()) as ExtractResponse;
 }
+
+// ------------------------------------------------------------- agent
+
+export interface AgentFinding {
+  code: string;
+  level: 'error' | 'warn' | 'info';
+  message: string;
+}
+
+export interface AgentPendingAction {
+  id: string;
+  tool: string;
+  args: unknown;
+  summary: string;
+  document_id: string | null;
+  findings?: AgentFinding[];
+  status: 'pending' | 'approved' | 'rejected' | 'expired';
+}
+
+export interface AgentMessageRecord {
+  id?: string;
+  role: 'user' | 'assistant' | 'tool' | 'system';
+  content: string;
+  tool_name?: string | null;
+  pending_action_id?: string | null;
+  created_at?: string;
+}
+
+export interface AgentTurnResponse {
+  status: 'ok' | 'awaiting_confirmation' | 'error';
+  reply: string;
+  pendingAction?: AgentPendingAction;
+}
+
+export interface AgentConversationRecord {
+  id: string;
+  title: string | null;
+  status: string;
+  last_message_at?: string;
+  created_at?: string;
+}
+
+/** Create or fetch the caller's active web conversation. */
+export async function agentOpenConversation(): Promise<{ conversation: AgentConversationRecord }> {
+  return request('/agent/conversations', { method: 'POST', body: '{}' });
+}
+
+export async function agentConversations(): Promise<{ conversations: AgentConversationRecord[] }> {
+  return request('/agent/conversations');
+}
+
+export async function agentConversation(
+  id: string,
+): Promise<{ conversation: AgentConversationRecord; messages: AgentMessageRecord[]; pendingAction: AgentPendingAction | null }> {
+  return request(`/agent/conversations/${id}`);
+}
+
+/** Send one user message; the response may carry a pending action to confirm. */
+export async function agentSend(id: string, message: string): Promise<AgentTurnResponse> {
+  return request(`/agent/conversations/${id}/messages`, {
+    method: 'POST',
+    body: JSON.stringify({ message }),
+  });
+}
+
+export async function agentConfirm(id: string, decision: 'approve' | 'reject'): Promise<AgentTurnResponse> {
+  return request(`/agent/conversations/${id}/confirm`, {
+    method: 'POST',
+    body: JSON.stringify({ decision }),
+  });
+}

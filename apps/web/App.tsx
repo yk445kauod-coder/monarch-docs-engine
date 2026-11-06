@@ -38,6 +38,7 @@ import AdminPanel from './components/AdminPanel';
 import NotificationsBell from './components/NotificationsBell';
 import ContactPanel from './components/ContactPanel';
 import AuthGate from './components/AuthGate';
+import AgentConsole from './components/AgentConsole';
 import OnboardingWizard from './components/OnboardingWizard';
 import { 
   PlusIcon, SparklesIcon, TrashIcon, DocumentTextIcon, CodeBracketIcon, DocumentIcon, PrinterIcon, UserIcon, 
@@ -119,6 +120,8 @@ export default function App() {
   const [audioClip, setAudioClip] = useState<File | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [activeTab, setActiveTab] = useState<'details' | 'items' | 'design' | 'channels' | 'billing' | 'contact' | 'admin' | 'saved'>('details');
+  // The AI employee is the front door; the editor is the document detail view.
+  const [view, setView] = useState<'agent' | 'editor'>('agent');
   const [savedQuotes, setSavedQuotes] = useState<DocumentRecord[]>([]);
   const [docScope, setDocScope] = useState<DocumentScope>('active');
   const [currentDocId, setCurrentDocId] = useState<string | null>(null);
@@ -558,6 +561,17 @@ export default function App() {
   /** The org's current plan row, used to gate channel features in the UI. */
   const currentPlan = plans.find((p) => p.id === session?.plan) ?? session?.planDetail ?? null;
 
+  /** Open a document the agent referenced, then switch to the editor view. */
+  const openFromAgent = async (id: string) => {
+    try {
+      const { document } = await getDocument(id);
+      await openSaved({ id: document.id, serial: document.serial } as DocumentRecord);
+      setView('editor');
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'تعذر فتح المستند');
+    }
+  };
+
   if (!authChecked) {
     return <div className="min-h-screen bg-slate-900 flex items-center justify-center text-white font-black" dir="rtl">جارٍ التحميل…</div>;
   }
@@ -573,6 +587,25 @@ export default function App() {
         onComplete={handleOnboardingComplete}
         onSkip={() => setIsSetup(true)}
       />
+    );
+  }
+
+  if (view === 'agent') {
+    return (
+      <div className="min-h-screen h-screen flex flex-col bg-[#f1f5f9]" dir="rtl">
+        <div className="shrink-0 bg-slate-900 text-white px-6 py-3 flex items-center justify-between">
+          <span className="text-[11px] font-black tracking-widest text-slate-300">الموظف الذكي</span>
+          <button
+            onClick={() => setView('editor')}
+            className="text-[11px] bg-white/10 px-4 py-2 rounded-full font-black hover:bg-white/20 transition-all"
+          >
+            المحرر الكلاسيكي
+          </button>
+        </div>
+        <div className="flex-grow overflow-hidden">
+          <AgentConsole onOpenDocument={(id) => void openFromAgent(id)} />
+        </div>
+      </div>
     );
   }
 
@@ -592,6 +625,7 @@ export default function App() {
               {saveState === 'error' ? 'فشل الحفظ' : saveState === 'saving' ? 'جارٍ الحفظ…' : 'محفوظ'}
             </span>
             <NotificationsBell />
+            <button onClick={() => setView('agent')} className="text-[10px] bg-indigo-500/80 px-4 py-2 rounded-full font-black hover:bg-indigo-500 transition-all tracking-widest uppercase">الموظف الذكي</button>
             <button onClick={() => setIsSetup(false)} className="text-[10px] bg-white/10 px-4 py-2 rounded-full font-black hover:bg-white/20 transition-all tracking-widest uppercase">تعديل الهوية</button>
             <button onClick={handleLogout} className="text-[10px] bg-white/10 px-4 py-2 rounded-full font-black hover:bg-white/20 transition-all tracking-widest uppercase">خروج</button>
           </div>
