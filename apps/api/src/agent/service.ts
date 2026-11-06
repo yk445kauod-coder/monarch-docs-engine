@@ -1,0 +1,227 @@
+/**
+ * The agent turn service.
+ *
+ * One user message is one turn. This module owns the turn's state transitions:
+ * it loads the transcript and any open pending action, runs the pure loop,
+ * persists what the loop produced, and — for a gated tool — stores the pending
+ * action instead of executing it. `confirmAction` is the other half: it
+ * transitions a pending action and, only then, executes it.
+ *
+ * Confirmation is idempotent by construction: `decidePending` is a conditional
+ * update from `pending`, so a double-clicked confirm finds zero rows the second
+ * time and returns the stored outcome without sending again.
+ */
+import type { AgentMessage } from '@monarch/schema';
+import { runAgentTurn, type GatedProposal } from '@monarch/engine';
+import type { AgentProvider } from '@monarch/engine';
+import type { Env } from '../db.js';
+import { loadBrand } from '../services.js';
+import { AGENT_TOOLS, executeTool, isGated, summarizeAction, type AgentServices } from './tools.js';
+import type { AgentStore } from './store.js';
+
+export interface PendingActionRow {
+  id: string;
+  conversation_id: string;
+  org_id: string;
+  tool: string;
+  args: unknown;
+  summary: string;
+  document_id: string | null;
+  findings?: unknown;
+  status: 'pending' | 'approved' | 'rejected' | 'expired';
+  result?: unknown;
+}
+
+export interface TurnResponse {
+  status: 'ok' | 'awaiting_confirmation' | 'error';
+  reply: string;
+  messages: AgentMessage[];
+  pendingAction?: PendingActionRow;
+}
+
+export interface TurnDeps {
+  provider: AgentProvider;
+  store: AgentStore;
+  services: AgentServices;
+}
+
+const HISTORY_LIMIT = 40;
+const LOCK_SECONDS = 60;
+
+function systemPrompt(orgName: string, brandName: string, language: string): string {
+  return [
+    `You are Monarch, the AI employee for ${orgName} (brand: ${brandName}).`,
+    'You help the owner create, review and send business documents (quotes, invoices, slides, sheets).',
+    'Rules:',
+    '- Never invent prices, totals, tax or an audit verdict. Compute them only by calling the tools.',
+    '- Always run doc.audit before proposing doc.send.',
+    '- doc.send and doc.delete are gated: proposing one ends your turn and asks the owner to confirm. Never claim a document was sent before the owner approves.',
+    '- Every document must carry the company brand; you never author the brand yourself.',
+    `Answer in ${language === 'en' ? 'English' : 'Arabic'}. Be concise.`,
+  ].join('\n');
+}
+
+/** Run one turn of a conversation. */
+export async function runTurn(
+  env: Env,
+  orgId: string,
+  userId: string | null,
+  conversationId: string,
+  message: string,
+  deps: TurnDeps,
+): Promise<TurnResponse> {
+  const { provider, store, services } = deps;
+  const locked = await store.acquireLock(conversationId, LOCK_SECONDS);
+  if (!locked) return { status: 'error', reply: 'المحادثة مشغولة، حاول تاني.', messages: [] };
+
+  try {
+    const history = await store.loadMessages(conversationId, HISTORY_LIMIT);
+    const openPending = await store.getOpenPending(conversationId);
+
+    await store.appendMessage(conversationId, { role: 'user', content: message });
+
+    const brand = await services.getBrand(orgId).catch(() => null);
+    const result = await runAgentTurn({
+      provider,
+      system: systemPrompt('الشركة', brand?.name ?? 'Monarch', 'ar'),
+      tools: AGENT_TOOLS,
+      history: [...history, { role: 'user', content: message }],
+      isGated,
+      summarize: (tool, args) => summarizeAction(tool, args, {}),
+      execute: (tool, args) => executeTool(services, env, orgId, tool, args),
+      existingPending: openPending
+        ? ({ tool: openPending.tool, args: openPending.args, summary: openPending.summary } as GatedProposal)
+        : null,
+      onLog: (event, detail) => console.log('agent', event, detail ? JSON.stringify(detail) : ''),
+    });
+
+    // Persist the messages the loop appended (skip the user message, already stored).
+    for (const m of result.messages) {
+      await store.appendMessage(conversationId, m);
+    }
+
+    if (result.status === 'awaiting_confirmation' && result.pending) {
+      const ctx = await summaryContext(services, orgId, result.pending);
+      const summary = summarizeAction(result.pending.tool, result.pending.args, ctx);
+      const findings = await findingsFor(services, orgId, result.pending);
+      const row = await store.insertPending({
+        id: '',
+        conversation_id: conversationId,
+        org_id: orgId,
+        tool: result.pending.tool,
+        args: result.pending.args,
+        summary,
+        document_id: result.pending.documentId ?? null,
+        findings,
+        status: 'pending',
+      });
+      return { status: 'awaiting_confirmation', reply: result.reply, messages: result.messages, pendingAction: row };
+    }
+
+    return { status: 'ok', reply: result.reply, messages: result.messages };
+  } finally {
+    await store.releaseLock(conversationId);
+  }
+}
+
+/** Resolve the names the approval card shows, from the document, in code. */
+async function summaryContext(
+  services: AgentServices,
+  orgId: string,
+  proposal: GatedProposal,
+): Promise<{ documentSerial?: string; recipient?: string }> {
+  const id = (proposal.args as { id?: string } | null)?.id;
+  if (proposal.tool !== 'doc.send' || !id) return {};
+  const doc = await services.getDocument(orgId, id);
+  return { documentSerial: doc?.serial, recipient: (proposal.args as { to?: string } | null)?.to };
+}
+
+/** The audit findings for a send proposal, so the card can show what is waved through. */
+async function findingsFor(services: AgentServices, orgId: string, proposal: GatedProposal): Promise<unknown> {
+  if (proposal.tool !== 'doc.send') return undefined;
+  const id = (proposal.args as { id?: string } | null)?.id;
+  if (!id) return undefined;
+  const doc = await services.getDocument(orgId, id);
+  if (!doc) return undefined;
+  const { audit } = await services.audit(orgId, doc.spec);
+  return audit.findings;
+}
+
+/** Approve or reject the open pending action, then run the closing turn. */
+export async function confirmAction(
+  env: Env,
+  orgId: string,
+  userId: string,
+  conversationId: string,
+  decision: 'approve' | 'reject',
+  deps: TurnDeps,
+): Promise<TurnResponse> {
+  const { provider, store, services } = deps;
+  const pending = await store.getOpenPending(conversationId);
+  if (!pending) {
+    // Already decided earlier: return the stored outcome rather than re-running.
+    const decided = await store.getLastDecided(conversationId);
+    if (decided) return { status: 'ok', reply: replyForResult(decided.result), messages: [], pendingAction: decided };
+    return { status: 'error', reply: 'لا يوجد إجراء معلّق.', messages: [] };
+  }
+
+  if (decision === 'reject') {
+    const claimed = await store.claimPending(pending.id, userId);
+    if (!claimed) {
+      const decided = await store.getLastDecided(conversationId);
+      return { status: 'ok', reply: replyForResult(decided?.result), messages: [], pendingAction: decided ?? undefined };
+    }
+    await store.finishPending(pending.id, 'rejected', { rejected: true, reply: 'تم الإلغاء.' });
+    await store.appendMessage(conversationId, { role: 'assistant', content: 'تم الإلغاء.', pendingActionId: pending.id });
+    return { status: 'ok', reply: 'تم الإلغاء.', messages: [], pendingAction: { ...pending, status: 'rejected' } };
+  }
+
+  // Claim the action first (conditional transition). A second confirm finds no
+  // open row and returns the stored outcome — it never executes twice.
+  const claimed = await store.claimPending(pending.id, userId);
+  if (!claimed) {
+    const decided = await store.getLastDecided(conversationId);
+    return { status: 'ok', reply: replyForResult(decided?.result), messages: [], pendingAction: decided ?? undefined };
+  }
+
+  // Execute; a failure flips the claim to rejected rather than approved.
+  const outcome = await executeTool(services, env, orgId, pending.tool, pending.args);
+  if (!outcome.ok) {
+    await store.finishPending(pending.id, 'rejected', outcome);
+    const reply = `تعذّر التنفيذ: ${outcome.error ?? 'خطأ'}.`;
+    await store.appendMessage(conversationId, { role: 'assistant', content: reply });
+    return { status: 'error', reply, messages: [] };
+  }
+
+  await store.appendMessage(conversationId, {
+    role: 'tool',
+    toolName: pending.tool,
+    content: JSON.stringify(outcome.result ?? { ok: true }),
+  });
+
+  // Let the agent phrase the outcome.
+  const history = await store.loadMessages(conversationId, HISTORY_LIMIT);
+  const result = await runAgentTurn({
+    provider,
+    system: systemPrompt('الشركة', 'Monarch', 'ar'),
+    tools: AGENT_TOOLS,
+    history,
+    isGated,
+    summarize: (tool, args) => summarizeAction(tool, args, {}),
+    execute: (tool, args) => executeTool(services, env, orgId, tool, args),
+    onLog: () => {},
+  });
+  for (const m of result.messages) await store.appendMessage(conversationId, m);
+
+  const reply = result.reply || 'تم التنفيذ.';
+  await store.finishPending(pending.id, 'approved', { ok: true, reply });
+  return { status: 'ok', reply, messages: result.messages };
+}
+
+function replyForResult(result: unknown): string {
+  if (result && typeof result === 'object' && 'reply' in result) return String((result as { reply: unknown }).reply);
+  return 'تم تنفيذ الإجراء.';
+}
+
+export type { AgentStore } from './store.js';
+export { liveStore } from './store.js';

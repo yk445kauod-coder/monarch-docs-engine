@@ -21,11 +21,16 @@ create table if not exists agent_conversations (
   channel_ref     text,
   title           text,
   status          text not null default 'active' check (status in ('active','archived')),
+  -- Turn lease. Workers + neon over HTTP have no session, so a session advisory
+  -- lock is not available; a short lease on the row serialises turns instead.
+  lock_until      timestamptz,
   last_message_at timestamptz not null default now(),
   created_at      timestamptz not null default now()
 );
 create index if not exists agent_conversations_org_idx
   on agent_conversations(org_id, last_message_at desc);
+-- For a database that already ran an earlier draft of this migration.
+alter table agent_conversations add column if not exists lock_until timestamptz;
 -- A channel conversation is identified by its external thread.
 create unique index if not exists agent_conversations_channel_key
   on agent_conversations(org_id, channel, channel_ref) where channel_ref is not null;
