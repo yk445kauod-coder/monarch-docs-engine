@@ -165,6 +165,26 @@ export async function confirmAction(
   deps: TurnDeps,
 ): Promise<TurnResponse> {
   const { provider, store, services } = deps;
+  // Confirming runs a closing turn, so it takes the same per-conversation lock
+  // as `runTurn`: a confirm cannot interleave with a message on the same thread.
+  const locked = await store.acquireLock(conversationId, LOCK_SECONDS);
+  if (!locked) return { status: 'error', reply: 'المحادثة مشغولة، حاول تاني.', messages: [] };
+  try {
+    return await decidePendingAction(env, orgId, userId, conversationId, decision, deps);
+  } finally {
+    await store.releaseLock(conversationId);
+  }
+}
+
+async function decidePendingAction(
+  env: Env,
+  orgId: string,
+  userId: string,
+  conversationId: string,
+  decision: 'approve' | 'reject',
+  deps: TurnDeps,
+): Promise<TurnResponse> {
+  const { provider, store, services } = deps;
   const pending = await store.getOpenPending(conversationId);
   if (!pending) {
     // Already decided earlier: return the stored outcome rather than re-running.

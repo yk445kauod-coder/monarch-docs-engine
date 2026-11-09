@@ -176,4 +176,36 @@ describe('agent turn service', () => {
     expect(out.status).toBe('error');
     expect(out.reply).toBeTruthy();
   });
+
+  it('refuses a turn while the conversation is locked, without calling the model', async () => {
+    const provider = { name: 'p', chat: vi.fn(async () => ({ text: 'x', toolCalls: [] })) };
+    const store = memoryStore();
+    store.acquireLock = async () => false;
+    const out = await runTurn(env, 'org-1', 'u-1', 'conv-1', 'مرحبا', {
+      provider: provider as any,
+      store,
+      services: fakeServices(),
+    });
+    expect(out.status).toBe('error');
+    expect(provider.chat).not.toHaveBeenCalled();
+  });
+
+  it('refuses a confirm while the conversation is locked, without executing', async () => {
+    const store = memoryStore();
+    let sends = 0;
+    const services = fakeServices({ send: async () => { sends += 1; return { ok: true }; } });
+    await runTurn(env, 'org-1', 'u-1', 'conv-1', 'ابعت', {
+      provider: { name: 'p', chat: vi.fn(async () => ({ text: '', toolCalls: [{ id: 'c1', name: 'doc.send', args: { id: 'd1' } }] })) } as any,
+      store,
+      services,
+    });
+    store.acquireLock = async () => false;
+    const out = await confirmAction(env, 'org-1', 'u-1', 'conv-1', 'approve', {
+      provider: { name: 'p', chat: vi.fn(async () => ({ text: 'x', toolCalls: [] })) } as any,
+      store,
+      services,
+    });
+    expect(out.status).toBe('error');
+    expect(sends).toBe(0);
+  });
 });
