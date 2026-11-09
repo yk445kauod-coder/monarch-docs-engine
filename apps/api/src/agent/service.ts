@@ -227,18 +227,28 @@ async function decidePendingAction(
     content: JSON.stringify(outcome.result ?? { ok: true }),
   });
 
-  // Let the agent phrase the outcome.
+  // Let the agent phrase the outcome. The action already ran, so a provider
+  // failure here must not read as a failed send: fall back to a plain reply.
   const history = await store.loadMessages(conversationId, HISTORY_LIMIT);
-  const result = await runAgentTurn({
-    provider,
-    system: systemPrompt('الشركة', 'Monarch', 'ar'),
-    tools: AGENT_TOOLS,
-    history,
-    isGated,
-    summarize: (tool, args) => summarizeAction(tool, args, {}),
-    execute: (tool, args) => executeTool(services, env, orgId, tool, args),
-    onLog: () => {},
-  });
+  let result;
+  try {
+    result = await runAgentTurn({
+      provider,
+      system: systemPrompt('الشركة', 'Monarch', 'ar'),
+      tools: AGENT_TOOLS,
+      history,
+      isGated,
+      summarize: (tool, args) => summarizeAction(tool, args, {}),
+      execute: (tool, args) => executeTool(services, env, orgId, tool, args),
+      onLog: () => {},
+    });
+  } catch (error) {
+    console.log('agent:confirm_reply_failed', error instanceof Error ? error.message : error);
+    const reply = replyForResult(outcome.result);
+    await store.appendMessage(conversationId, { role: 'assistant', content: reply });
+    await store.finishPending(pending.id, 'approved', { ok: true, reply });
+    return { status: 'ok', reply, messages: [] };
+  }
   for (const m of result.messages) await store.appendMessage(conversationId, m);
 
   const reply = result.reply || 'تم التنفيذ.';

@@ -208,4 +208,25 @@ describe('agent turn service', () => {
     expect(out.status).toBe('error');
     expect(sends).toBe(0);
   });
+
+  it('still reports the send as done when the closing reply fails', async () => {
+    const store = memoryStore();
+    let sends = 0;
+    const services = fakeServices({ send: async () => { sends += 1; return { ok: true }; } });
+    await runTurn(env, 'org-1', 'u-1', 'conv-1', 'ابعت', {
+      provider: { name: 'p', chat: vi.fn(async () => ({ text: '', toolCalls: [{ id: 'c1', name: 'doc.send', args: { id: 'd1' } }] })) } as any,
+      store,
+      services,
+    });
+    // The closing turn's provider is down; the action already ran, so the result
+    // must still read as success — never as a failed send.
+    const out = await confirmAction(env, 'org-1', 'u-1', 'conv-1', 'approve', {
+      provider: { name: 'p', chat: vi.fn(async () => { throw new Error('groq 429'); }) } as any,
+      store,
+      services,
+    });
+    expect(sends).toBe(1);
+    expect(out.status).toBe('ok');
+    expect(out.reply).toBe('تم تنفيذ الإجراء.');
+  });
 });
