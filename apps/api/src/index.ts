@@ -141,35 +141,9 @@ app.use('*', async (c, next) => {
   })(c, next);
 });
 
-const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-
 const nowIso = () => new Date().toISOString();
 
-/**
- * The API's own top-level paths. Anything else is a client route, so the web
- * app is served instead of a 404 — that is what makes a deep link such as
- * /app/billing work on a hard refresh.
- */
-const API_PREFIXES = [
-  '/health', '/pricing', '/contact', '/me', '/auth', '/clients', '/documents',
-  '/files', '/price-lists', '/brand', '/channels', '/mcp', '/billing',
-  '/notifications', '/devices', '/support', '/admin', '/platform', '/agent',
-];
-
-/**
- * Serve the built web app from the same Worker as the API. One origin means no
- * CORS, no separate deploy, and links that just work. Client routes are served
- * index.html so a hard refresh on a deep link does not 404.
- */
-async function serveApp(c: Ctx, env: Env): Promise<Response> {
-  const asset = await env.ASSETS?.fetch(c.req.raw);
-  if (!asset || asset.status === 404) {
-    return c.json({ error: 'not_found' }, 404);
-  }
-  return asset;
-}
-
-// ---------------------------------------------------------------- health
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 app.get('/health', (c) => c.json({ ok: true, env: c.env.ENVIRONMENT, ts: nowIso() }));
 
@@ -1431,15 +1405,9 @@ app.route('/agent', agentRoutes);
 // ------------------------------------------------------- extract provider
 
 /**
- * Gemini first, Groq as fallback, rule-based as the last resort. The chain
- * skips a provider that errors, so one vendor outage degrades gracefully.
+ * The API serves JSON only. A path that is not a known API prefix is not a
+ * route here, so answer with a plain JSON 404 — the web app has its own host.
  */
-app.notFound(async (c) => {
-  const { pathname } = new URL(c.req.url);
-  if (pathname.startsWith('/api/') || API_PREFIXES.some((p) => pathname.startsWith(p))) {
-    return c.json({ error: 'not_found' }, 404);
-  }
-  return serveApp(c, c.env);
-});
+app.notFound((c) => c.json({ error: 'not_found' }, 404));
 
 export default app;

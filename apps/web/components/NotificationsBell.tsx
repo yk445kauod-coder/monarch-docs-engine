@@ -85,27 +85,27 @@ export default function NotificationsBell({ onUnreadChange }: { onUnreadChange?:
         className="relative p-2 rounded-full hover:bg-white/10 transition-all"
         title="الإشعارات"
       >
-        <Icon className={`h-5 w-5 ${unread > 0 ? 'text-amber-400' : 'text-white'}`} />
+        <Icon className={`h-5 w-5 ${unread > 0 ? 'text-clay' : 'text-white'}`} />
         {unread > 0 && (
-          <span className="absolute -top-0.5 -left-0.5 min-w-4 h-4 px-1 rounded-full bg-amber-400 text-slate-900 text-[9px] font-black flex items-center justify-center">
+          <span className="absolute -top-0.5 -left-0.5 min-w-4 h-4 px-1 rounded-full bg-clay text-ink text-[9px] font-black flex items-center justify-center">
             {unread > 9 ? '9+' : unread}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute left-0 mt-2 w-80 max-h-96 overflow-y-auto bg-white rounded-2xl shadow-2xl border border-slate-200 z-50" dir="rtl">
+        <div className="absolute left-0 mt-2 w-80 max-h-96 overflow-y-auto bg-white rounded-2xl shadow-2xl border border-[#E5E0D6] z-50" dir="rtl">
           {items.length === 0 ? (
-            <div className="p-6 text-center text-xs text-slate-400">لا توجد إشعارات بعد</div>
+            <div className="p-6 text-center text-xs text-ink-faint">لا توجد إشعارات بعد</div>
           ) : (
             items.map((n) => (
               <div
                 key={n.id}
-                className={`px-4 py-3 border-b border-slate-100 last:border-0 ${n.readAt ? '' : 'bg-indigo-50/50'}`}
+                className={`px-4 py-3 border-b border-[#E5E0D6] last:border-0 ${n.readAt ? '' : 'bg-paper-bubble/50'}`}
               >
-                <div className="text-xs font-black text-slate-900">{n.title}</div>
-                {n.body && <div className="text-[11px] text-slate-500 mt-0.5">{n.body}</div>}
-                <div className="text-[9px] text-slate-400 mt-1">
+                <div className="text-xs font-black text-ink">{n.title}</div>
+                {n.body && <div className="text-[11px] text-ink-faint mt-0.5">{n.body}</div>}
+                <div className="text-[9px] text-ink-faint mt-1">
                   {new Date(n.createdAt).toLocaleString('ar-EG')}
                 </div>
               </div>

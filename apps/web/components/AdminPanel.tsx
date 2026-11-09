@@ -56,7 +56,7 @@ function CopyButton({ value }: { value: string }) {
           setTimeout(() => setCopied(false), 1500);
         });
       }}
-      className="flex items-center gap-1 text-[10px] font-black px-2.5 py-1.5 rounded-lg bg-slate-900 text-white hover:bg-slate-700"
+      className="flex items-center gap-1 text-[10px] font-black px-2.5 py-1.5 rounded-lg bg-ink text-white hover:bg-ink-soft"
     >
       {copied ? <ClipboardDocumentCheckIcon className="h-3.5 w-3.5 text-emerald-400" /> : <ClipboardDocumentIcon className="h-3.5 w-3.5" />}
       {copied ? 'تم' : 'نسخ'}
@@ -76,7 +76,7 @@ export default function AdminPanel() {
   return (
     <div className="space-y-5" dir="rtl">
       <div className="flex items-center gap-3">
-        <span className="text-lg font-black text-slate-900">لوحة مالك المنصة</span>
+        <span className="text-lg font-black text-ink">لوحة مالك المنصة</span>
         <span className="text-[10px] font-black px-3 py-1 rounded-full bg-rose-100 text-rose-700">SUPER ADMIN</span>
       </div>
 
@@ -89,7 +89,7 @@ export default function AdminPanel() {
               setError(null);
             }}
             className={`flex items-center gap-1.5 text-xs font-black px-4 py-2 rounded-xl transition-all ${
-              tab === t.id ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+              tab === t.id ? 'bg-ink text-white' : 'bg-white text-ink-muted border border-[#E5E0D6] hover:bg-paper-rail'
             }`}
           >
             <t.Icon className="h-4 w-4" />
@@ -118,7 +118,7 @@ function Overview({ onError }: { onError: (e: string | null) => void }) {
   useEffect(() => {
     adminStats().then(setStats).catch((e) => onError(e instanceof Error ? e.message : 'فشل التحميل'));
   }, [onError]);
-  if (!stats) return <div className="text-sm text-slate-500">جارٍ التحميل…</div>;
+  if (!stats) return <div className="text-sm text-ink-faint">جارٍ التحميل…</div>;
 
   const cards = [
     { label: 'الشركات', value: stats.orgs },
@@ -131,31 +131,31 @@ function Overview({ onError }: { onError: (e: string | null) => void }) {
     <div className="space-y-4">
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         {cards.map((c) => (
-          <div key={c.label} className="bg-white border border-slate-200 rounded-2xl p-4">
-            <div className="text-2xl font-black text-slate-900">{c.value}</div>
-            <div className="text-[10px] font-bold text-slate-500 mt-1">{c.label}</div>
+          <div key={c.label} className="bg-white border border-[#E5E0D6] rounded-2xl p-4">
+            <div className="text-2xl font-black text-ink">{c.value}</div>
+            <div className="text-[10px] font-bold text-ink-faint mt-1">{c.label}</div>
           </div>
         ))}
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="bg-white border border-slate-200 rounded-2xl p-4">
-          <div className="text-xs font-black text-slate-900 mb-2">التوزيع حسب الباقة</div>
+        <div className="bg-white border border-[#E5E0D6] rounded-2xl p-4">
+          <div className="text-xs font-black text-ink mb-2">التوزيع حسب الباقة</div>
           {stats.byPlan.map((p) => (
             <div key={p.plan} className="flex justify-between text-xs py-1">
-              <span className="font-bold text-slate-600">{p.plan}</span>
-              <span className="font-black text-slate-900">{p.count}</span>
+              <span className="font-bold text-ink-muted">{p.plan}</span>
+              <span className="font-black text-ink">{p.count}</span>
             </div>
           ))}
         </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-4">
-          <div className="text-xs font-black text-slate-900 mb-2">الإيرادات المعلّقة/المؤكدة</div>
+        <div className="bg-white border border-[#E5E0D6] rounded-2xl p-4">
+          <div className="text-xs font-black text-ink mb-2">الإيرادات المعلّقة/المؤكدة</div>
           {stats.revenue.length === 0 ? (
-            <div className="text-xs text-slate-400">لا توجد مدفوعات مؤكدة بعد</div>
+            <div className="text-xs text-ink-faint">لا توجد مدفوعات مؤكدة بعد</div>
           ) : (
             stats.revenue.map((r) => (
               <div key={r.currency} className="flex justify-between text-xs py-1">
-                <span className="font-bold text-slate-600">{r.currency}</span>
-                <span className="font-black text-slate-900">{r.total.toLocaleString('ar-EG')}</span>
+                <span className="font-bold text-ink-muted">{r.currency}</span>
+                <span className="font-black text-ink">{r.total.toLocaleString('ar-EG')}</span>
               </div>
             ))
           )}
@@ -194,27 +194,27 @@ function Orgs({ onError }: { onError: (e: string | null) => void }) {
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && void load(q)}
           placeholder="ابحث باسم الشركة…"
-          className="flex-1 border border-slate-200 rounded-xl px-3 py-2.5 text-sm"
+          className="flex-1 border border-[#E5E0D6] rounded-xl px-3 py-2.5 text-sm"
         />
-        <button onClick={() => void load(q)} className="px-4 bg-slate-900 text-white text-xs font-black rounded-xl">
+        <button onClick={() => void load(q)} className="px-4 bg-ink text-white text-xs font-black rounded-xl">
           بحث
         </button>
       </div>
       {orgs.map((o) => (
-        <div key={o.id} className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center gap-3 justify-between">
+        <div key={o.id} className="bg-white border border-[#E5E0D6] rounded-2xl p-4 flex flex-wrap items-center gap-3 justify-between">
           <div>
-            <div className="font-black text-slate-900 text-sm">{o.name}</div>
-            <div className="text-[10px] text-slate-500">
+            <div className="font-black text-ink text-sm">{o.name}</div>
+            <div className="text-[10px] text-ink-faint">
               {o.users} مستخدم · {o.documents} مستند ·{' '}
               {o.plan_expires_at ? `حتى ${o.plan_expires_at.slice(0, 10)}` : 'بلا انتهاء'}
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-black px-3 py-1 rounded-full bg-indigo-50 text-indigo-700">{o.plan}</span>
+            <span className="text-[10px] font-black px-3 py-1 rounded-full bg-paper-bubble text-clay-dark">{o.plan}</span>
             <select
               value={o.plan}
               onChange={(e) => void changePlan(o, e.target.value as 'free' | 'pro' | 'agency')}
-              className="text-xs font-bold border border-slate-200 rounded-lg px-2 py-1.5"
+              className="text-xs font-bold border border-[#E5E0D6] rounded-lg px-2 py-1.5"
             >
               <option value="free">free</option>
               <option value="pro">pro</option>
@@ -223,7 +223,7 @@ function Orgs({ onError }: { onError: (e: string | null) => void }) {
           </div>
         </div>
       ))}
-      {orgs.length === 0 && <div className="text-sm text-slate-400">لا نتائج</div>}
+      {orgs.length === 0 && <div className="text-sm text-ink-faint">لا نتائج</div>}
     </div>
   );
 }
@@ -261,22 +261,22 @@ function Users({ onError }: { onError: (e: string | null) => void }) {
           onKeyDown={(e) => e.key === 'Enter' && void load(q)}
           placeholder="ابحث بالبريد…"
           dir="ltr"
-          className="flex-1 border border-slate-200 rounded-xl px-3 py-2.5 text-sm"
+          className="flex-1 border border-[#E5E0D6] rounded-xl px-3 py-2.5 text-sm"
         />
-        <button onClick={() => void load(q)} className="px-4 bg-slate-900 text-white text-xs font-black rounded-xl">
+        <button onClick={() => void load(q)} className="px-4 bg-ink text-white text-xs font-black rounded-xl">
           بحث
         </button>
       </div>
       {users.map((u) => (
-        <div key={u.id} className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center gap-3 justify-between">
+        <div key={u.id} className="bg-white border border-[#E5E0D6] rounded-2xl p-4 flex flex-wrap items-center gap-3 justify-between">
           <div>
-            <div className="font-black text-slate-900 text-sm" dir="ltr">{u.email}</div>
-            <div className="text-[10px] text-slate-500">{u.org_name} · {u.role}</div>
+            <div className="font-black text-ink text-sm" dir="ltr">{u.email}</div>
+            <div className="text-[10px] text-ink-faint">{u.org_name} · {u.role}</div>
           </div>
           <button
             onClick={() => void toggle(u)}
             className={`text-[10px] font-black px-3 py-1.5 rounded-xl transition-all ${
-              u.is_platform_admin ? 'bg-rose-100 text-rose-700 hover:bg-rose-200' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              u.is_platform_admin ? 'bg-rose-100 text-rose-700 hover:bg-rose-200' : 'bg-paper-bubble text-ink-muted hover:bg-[#E5E0D6]'
             }`}
           >
             {u.is_platform_admin ? 'إزالة صلاحية المالك' : 'ترقية لمالك المنصة'}
@@ -315,18 +315,18 @@ function Payments({ onError }: { onError: (e: string | null) => void }) {
           <button
             key={s}
             onClick={() => setStatus(s)}
-            className={`text-[10px] font-black px-3 py-1.5 rounded-xl ${status === s ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600'}`}
+            className={`text-[10px] font-black px-3 py-1.5 rounded-xl ${status === s ? 'bg-ink text-white' : 'bg-white border border-[#E5E0D6] text-ink-muted'}`}
           >
             {s}
           </button>
         ))}
       </div>
       {payments.map((p) => (
-        <div key={p.id} className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
+        <div key={p.id} className="bg-white border border-[#E5E0D6] rounded-2xl p-4 space-y-2">
           <div className="flex items-center justify-between">
             <div>
-              <div className="font-black text-slate-900 text-sm" dir="ltr">{p.reference}</div>
-              <div className="text-[10px] text-slate-500">
+              <div className="font-black text-ink text-sm" dir="ltr">{p.reference}</div>
+              <div className="text-[10px] text-ink-faint">
                 {p.org_name ?? p.orgName} · {p.amount} {p.currency} · باقة {p.planId}
               </div>
             </div>
@@ -342,7 +342,7 @@ function Payments({ onError }: { onError: (e: string | null) => void }) {
             )}
           </div>
           {(p.payerName || p.payerIpa || p.proofNote) && (
-            <div className="text-[10px] text-slate-500 bg-slate-50 rounded-xl px-3 py-2">
+            <div className="text-[10px] text-ink-faint bg-paper-rail rounded-xl px-3 py-2">
               {p.payerName && <span>المُحوِّل: {p.payerName} </span>}
               {p.payerIpa && <span dir="ltr">({p.payerIpa}) </span>}
               {p.proofNote && <div>{p.proofNote}</div>}
@@ -350,7 +350,7 @@ function Payments({ onError }: { onError: (e: string | null) => void }) {
           )}
         </div>
       ))}
-      {payments.length === 0 && <div className="text-sm text-slate-400">لا توجد مدفوعات في هذه الحالة</div>}
+      {payments.length === 0 && <div className="text-sm text-ink-faint">لا توجد مدفوعات في هذه الحالة</div>}
     </div>
   );
 }
@@ -385,18 +385,18 @@ function Codes({ onError }: { onError: (e: string | null) => void }) {
 
   return (
     <div className="space-y-4">
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
-        <div className="text-sm font-black text-slate-900">إنشاء كود تفعيل</div>
+      <div className="bg-white border border-[#E5E0D6] rounded-2xl p-4 space-y-3">
+        <div className="text-sm font-black text-ink">إنشاء كود تفعيل</div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <select value={planId} onChange={(e) => setPlanId(e.target.value as 'pro' | 'agency')} className="border border-slate-200 rounded-xl px-3 py-2 text-sm">
+          <select value={planId} onChange={(e) => setPlanId(e.target.value as 'pro' | 'agency')} className="border border-[#E5E0D6] rounded-xl px-3 py-2 text-sm">
             <option value="pro">pro</option>
             <option value="agency">agency</option>
           </select>
-          <input type="number" value={durationDays} onChange={(e) => setDurationDays(Number(e.target.value))} className="border border-slate-200 rounded-xl px-3 py-2 text-sm" placeholder="أيام" />
-          <input type="number" value={maxUses} onChange={(e) => setMaxUses(Number(e.target.value))} className="border border-slate-200 rounded-xl px-3 py-2 text-sm" placeholder="عدد الاستخدامات" />
-          <input value={note} onChange={(e) => setNote(e.target.value)} className="border border-slate-200 rounded-xl px-3 py-2 text-sm" placeholder="ملاحظة" />
+          <input type="number" value={durationDays} onChange={(e) => setDurationDays(Number(e.target.value))} className="border border-[#E5E0D6] rounded-xl px-3 py-2 text-sm" placeholder="أيام" />
+          <input type="number" value={maxUses} onChange={(e) => setMaxUses(Number(e.target.value))} className="border border-[#E5E0D6] rounded-xl px-3 py-2 text-sm" placeholder="عدد الاستخدامات" />
+          <input value={note} onChange={(e) => setNote(e.target.value)} className="border border-[#E5E0D6] rounded-xl px-3 py-2 text-sm" placeholder="ملاحظة" />
         </div>
-        <button onClick={() => void create()} className="bg-slate-900 text-white text-xs font-black px-5 py-2.5 rounded-xl hover:bg-slate-700">
+        <button onClick={() => void create()} className="bg-ink text-white text-xs font-black px-5 py-2.5 rounded-xl hover:bg-ink-soft">
           إنشاء
         </button>
         {minted && (
@@ -411,17 +411,17 @@ function Codes({ onError }: { onError: (e: string | null) => void }) {
       </div>
 
       {codes.map((c) => (
-        <div key={c.id} className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center gap-3 justify-between">
+        <div key={c.id} className="bg-white border border-[#E5E0D6] rounded-2xl p-4 flex flex-wrap items-center gap-3 justify-between">
           <div>
-            <div className="font-black text-slate-900 text-sm" dir="ltr">••••{c.codeHint}</div>
-            <div className="text-[10px] text-slate-500">
+            <div className="font-black text-ink text-sm" dir="ltr">••••{c.codeHint}</div>
+            <div className="text-[10px] text-ink-faint">
               {c.planId} · {c.durationDays} يوم · استُخدم {c.usedCount}/{c.maxUses}
               {c.note ? ` · ${c.note}` : ''}
             </div>
           </div>
           <button
             onClick={() => void adminDisableCode(c.id, !c.disabled).then(load)}
-            className={`text-[10px] font-black px-3 py-1.5 rounded-xl ${c.disabled ? 'bg-slate-100 text-slate-500' : 'bg-rose-100 text-rose-700'}`}
+            className={`text-[10px] font-black px-3 py-1.5 rounded-xl ${c.disabled ? 'bg-paper-bubble text-ink-faint' : 'bg-rose-100 text-rose-700'}`}
           >
             {c.disabled ? 'معطّل' : 'تعطيل'}
           </button>
@@ -485,22 +485,22 @@ function Support({ onError }: { onError: (e: string | null) => void }) {
 
   if (open) {
     return (
-      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+      <div className="bg-white border border-[#E5E0D6] rounded-2xl overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-[#E5E0D6]">
           <div>
-            <div className="font-black text-slate-900 text-sm">{open.thread.subject}</div>
-            <div className="text-[10px] text-slate-500">
+            <div className="font-black text-ink text-sm">{open.thread.subject}</div>
+            <div className="text-[10px] text-ink-faint">
               {open.thread.orgName ?? open.thread.orgId} · {open.thread.topic}
             </div>
           </div>
           <div className="flex gap-2">
             <button
               onClick={() => void close(open.thread.id, open.thread.status === 'open' ? 'closed' : 'open')}
-              className="text-[10px] font-black px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200"
+              className="text-[10px] font-black px-3 py-1.5 rounded-xl bg-paper-bubble text-ink-muted hover:bg-[#E5E0D6]"
             >
               {open.thread.status === 'open' ? 'إغلاق' : 'إعادة فتح'}
             </button>
-            <button onClick={() => setOpen(null)} className="text-[10px] font-black px-3 py-1.5 rounded-xl bg-slate-900 text-white">
+            <button onClick={() => setOpen(null)} className="text-[10px] font-black px-3 py-1.5 rounded-xl bg-ink text-white">
               رجوع
             </button>
           </div>
@@ -510,11 +510,11 @@ function Support({ onError }: { onError: (e: string | null) => void }) {
             <div key={m.id} className={`flex ${m.authorKind === 'team' ? 'justify-end' : 'justify-start'}`}>
               <div
                 className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm ${
-                  m.authorKind === 'team' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-800'
+                  m.authorKind === 'team' ? 'bg-clay text-white' : 'bg-paper-bubble text-ink'
                 }`}
               >
                 {m.body}
-                <div className={`text-[9px] mt-1 ${m.authorKind === 'team' ? 'text-indigo-200' : 'text-slate-400'}`}>
+                <div className={`text-[9px] mt-1 ${m.authorKind === 'team' ? 'text-[#cdc9be]' : 'text-ink-faint'}`}>
                   {m.authorName ?? (m.authorKind === 'team' ? 'الفريق' : 'العميل')} ·{' '}
                   {new Date(m.createdAt).toLocaleString('ar-EG')}
                 </div>
@@ -522,18 +522,18 @@ function Support({ onError }: { onError: (e: string | null) => void }) {
             </div>
           ))}
         </div>
-        <div className="flex gap-2 p-4 border-t border-slate-100">
+        <div className="flex gap-2 p-4 border-t border-[#E5E0D6]">
           <input
             value={reply}
             onChange={(e) => setReply(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && void send()}
             placeholder="اكتب رد الفريق…"
-            className="flex-1 border border-slate-200 rounded-xl px-3 py-2.5 text-sm"
+            className="flex-1 border border-[#E5E0D6] rounded-xl px-3 py-2.5 text-sm"
           />
           <button
             onClick={() => void send()}
             disabled={busy || !reply.trim()}
-            className="bg-indigo-600 text-white text-xs font-black px-5 rounded-xl hover:bg-indigo-700 disabled:opacity-40"
+            className="bg-clay text-white text-xs font-black px-5 rounded-xl hover:bg-clay-dark disabled:opacity-40"
           >
             إرسال
           </button>
@@ -550,7 +550,7 @@ function Support({ onError }: { onError: (e: string | null) => void }) {
             key={s}
             onClick={() => setStatus(s)}
             className={`text-[10px] font-black px-3 py-1.5 rounded-xl ${
-              status === s ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600'
+              status === s ? 'bg-ink text-white' : 'bg-white border border-[#E5E0D6] text-ink-muted'
             }`}
           >
             {s === 'open' ? 'مفتوحة' : 'مغلقة'}
@@ -561,18 +561,18 @@ function Support({ onError }: { onError: (e: string | null) => void }) {
         <button
           key={t.id}
           onClick={() => void openThread(t.id)}
-          className="w-full text-right bg-white border border-slate-200 rounded-2xl px-4 py-3 hover:border-indigo-300 transition-all"
+          className="w-full text-right bg-white border border-[#E5E0D6] rounded-2xl px-4 py-3 hover:border-clay/40 transition-all"
         >
           <div className="flex items-center justify-between">
-            <span className="font-black text-slate-900 text-sm">{t.subject}</span>
-            <span className="text-[10px] text-slate-500">{t.messageCount ?? 0} رسالة</span>
+            <span className="font-black text-ink text-sm">{t.subject}</span>
+            <span className="text-[10px] text-ink-faint">{t.messageCount ?? 0} رسالة</span>
           </div>
-          <div className="text-[10px] text-slate-500 mt-0.5">
+          <div className="text-[10px] text-ink-faint mt-0.5">
             {t.orgName ?? t.orgId} · {t.topic} · {new Date(t.lastMessageAt).toLocaleDateString('ar-EG')}
           </div>
         </button>
       ))}
-      {threads.length === 0 && <div className="text-sm text-slate-400">لا توجد محادثات</div>}
+      {threads.length === 0 && <div className="text-sm text-ink-faint">لا توجد محادثات</div>}
     </div>
   );
 }
@@ -607,21 +607,21 @@ function Settings({ onError }: { onError: (e: string | null) => void }) {
   ];
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
-      <div className="text-sm font-black text-slate-900">إعدادات المنصة</div>
+    <div className="bg-white border border-[#E5E0D6] rounded-2xl p-4 space-y-3">
+      <div className="text-sm font-black text-ink">إعدادات المنصة</div>
       {fields.map((f) => (
         <label key={f.key} className="block">
-          <span className="text-[10px] font-bold text-slate-500">{f.label}</span>
+          <span className="text-[10px] font-bold text-ink-faint">{f.label}</span>
           <input
             value={String(values[f.key] ?? '')}
             onChange={(e) => set(f.key, e.target.value)}
             dir={f.dir}
-            className="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm"
+            className="mt-1 w-full border border-[#E5E0D6] rounded-xl px-3 py-2.5 text-sm"
           />
         </label>
       ))}
       <div className="flex items-center gap-3">
-        <button onClick={() => void save()} className="bg-slate-900 text-white text-xs font-black px-5 py-2.5 rounded-xl hover:bg-slate-700">
+        <button onClick={() => void save()} className="bg-ink text-white text-xs font-black px-5 py-2.5 rounded-xl hover:bg-ink-soft">
           حفظ
         </button>
         {saved && <span className="text-[11px] font-black text-emerald-600">تم الحفظ</span>}
@@ -631,7 +631,7 @@ function Settings({ onError }: { onError: (e: string | null) => void }) {
 
       <button
         onClick={() => void fetch('/admin/maintenance/expire', { method: 'POST' })}
-        className="flex items-center gap-1.5 text-[10px] font-black px-3 py-2 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200"
+        className="flex items-center gap-1.5 text-[10px] font-black px-3 py-2 rounded-xl bg-paper-bubble text-ink-muted hover:bg-[#E5E0D6]"
       >
         <ArrowPathIcon className="h-4 w-4" /> تشغيل تنقية الاشتراكات المنتهية
       </button>
@@ -656,14 +656,14 @@ function Broadcast({ onError }: { onError: (e: string | null) => void }) {
   };
 
   return (
-    <div className="border-t border-slate-100 pt-3 space-y-2">
-      <div className="flex items-center gap-2 text-xs font-black text-slate-900">
+    <div className="border-t border-[#E5E0D6] pt-3 space-y-2">
+      <div className="flex items-center gap-2 text-xs font-black text-ink">
         <MegaphoneIcon className="h-4 w-4" /> إشعار جماعي لكل الشركات
       </div>
-      <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="العنوان" className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm" />
-      <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="النص" rows={2} className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm" />
+      <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="العنوان" className="w-full border border-[#E5E0D6] rounded-xl px-3 py-2.5 text-sm" />
+      <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="النص" rows={2} className="w-full border border-[#E5E0D6] rounded-xl px-3 py-2.5 text-sm" />
       <div className="flex items-center gap-3">
-        <button onClick={() => void send()} disabled={!title.trim()} className="bg-indigo-600 text-white text-xs font-black px-5 py-2.5 rounded-xl hover:bg-indigo-700 disabled:opacity-40">
+        <button onClick={() => void send()} disabled={!title.trim()} className="bg-clay text-white text-xs font-black px-5 py-2.5 rounded-xl hover:bg-clay-dark disabled:opacity-40">
           إرسال
         </button>
         {sent !== null && <span className="text-[11px] font-black text-emerald-600">أُرسل إلى {sent} شركة</span>}

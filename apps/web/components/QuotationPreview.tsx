@@ -42,12 +42,12 @@ const QuotationPreview: React.FC<QuotationPreviewProps> = ({ quote, id, onUpdate
     const s: Record<string, { bg: string, accent: string, text: string, tableHead: string, tableCell?: string, pageBorder?: string, badge?: string, cardBg?: string, cornerRadius?: string, tableStriped?: boolean }> = {
       professional: { 
         bg: 'bg-white', 
-        accent: 'border-indigo-900', 
-        text: 'text-slate-900', 
-        tableHead: 'bg-indigo-900 text-white font-bold',
-        pageBorder: 'border-t-[12px] border-indigo-900 shadow-2xl',
-        badge: 'bg-indigo-50 text-indigo-900 border border-indigo-100',
-        cardBg: 'bg-slate-50 border-slate-200',
+        accent: 'border-ink', 
+        text: 'text-ink', 
+        tableHead: 'bg-ink text-white font-bold',
+        pageBorder: 'border-t-[12px] border-ink shadow-2xl',
+        badge: 'bg-paper-bubble text-ink border border-[#E5E0D6]',
+        cardBg: 'bg-paper-rail border-[#E5E0D6]',
         cornerRadius: 'rounded-none'
       },
       office2010: { 
@@ -76,17 +76,17 @@ const QuotationPreview: React.FC<QuotationPreviewProps> = ({ quote, id, onUpdate
         bg: 'bg-gradient-to-br from-[#f5f3ff] to-white', 
         accent: 'border-transparent', 
         text: 'text-indigo-950', 
-        tableHead: 'bg-gradient-to-r from-indigo-500 via-purple-500 to-indigo-600 text-white rounded-2xl shadow-lg',
+        tableHead: 'bg-gradient-to-r from-paper-bubble0 via-purple-500 to-indigo-600 text-white rounded-2xl shadow-lg',
         pageBorder: 'rounded-[3rem] shadow-[0_40px_80px_-15px_rgba(79,70,229,0.1)] border border-white',
-        badge: 'bg-white/60 backdrop-blur text-indigo-900 rounded-3xl shadow-sm border border-indigo-50',
-        cardBg: 'bg-white rounded-[2.5rem] border border-indigo-50 shadow-sm',
+        badge: 'bg-white/60 backdrop-blur text-ink rounded-3xl shadow-sm border border-paper-bubble',
+        cardBg: 'bg-white rounded-[2.5rem] border border-paper-bubble shadow-sm',
         cornerRadius: 'rounded-[2rem]'
       },
       aura_gradient: { 
         bg: 'bg-gradient-to-br from-[#fff7ed] to-white', 
         accent: 'border-transparent', 
         text: 'text-orange-950', 
-        tableHead: 'bg-gradient-to-r from-orange-500 via-rose-500 to-amber-500 text-white rounded-2xl shadow-lg',
+        tableHead: 'bg-gradient-to-r from-orange-500 via-rose-500 to-clay text-white rounded-2xl shadow-lg',
         pageBorder: 'rounded-[3.5rem] shadow-[0_40px_80px_-15px_rgba(249,115,22,0.1)] border border-orange-50',
         badge: 'bg-white/60 backdrop-blur text-orange-900 rounded-3xl shadow-sm border border-orange-50',
         cardBg: 'bg-white rounded-[2.5rem] border border-orange-50 shadow-sm',
@@ -130,7 +130,7 @@ const QuotationPreview: React.FC<QuotationPreviewProps> = ({ quote, id, onUpdate
     <span
       contentEditable
       suppressContentEditableWarning
-      className={`inline-block min-w-[1ch] outline-none transition-all hover:bg-black/5 focus:bg-indigo-50 px-1 rounded ${className}`}
+      className={`inline-block min-w-[1ch] outline-none transition-all hover:bg-black/5 focus:bg-paper-bubble px-1 rounded ${className}`}
       onBlur={(e) => onSave(e.currentTarget.innerText)}
     >
       {val || placeholder}
@@ -140,7 +140,7 @@ const QuotationPreview: React.FC<QuotationPreviewProps> = ({ quote, id, onUpdate
   return (
     <div id={id} className={`flex flex-col gap-10 no-print ${fontClass} ${style.bg}`} dir={isRtl ? 'rtl' : 'ltr'}>
       {windowed && (
-        <div className="no-print sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 bg-slate-900/95 text-white px-6 py-4 rounded-3xl shadow-xl">
+        <div className="no-print sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 bg-ink/95 text-white px-6 py-4 rounded-3xl shadow-xl">
           <span className="text-xs font-black tracking-wide">
             {isRtl
               ? `المعاينة معطّلة جزئياً: ${allPages.length} صفحة — تُعرض الصفحة ${safeIndex + 1}`
@@ -162,7 +162,7 @@ const QuotationPreview: React.FC<QuotationPreviewProps> = ({ quote, id, onUpdate
             <button
               type="button"
               onClick={() => setRenderAll(true)}
-              className="px-4 py-2 rounded-xl bg-amber-500 text-slate-900 hover:bg-amber-400 text-xs font-black"
+              className="px-4 py-2 rounded-xl bg-clay text-ink hover:bg-clay text-xs font-black"
             >{isRtl ? 'اعرض كل الصفحات' : 'Render all'}</button>
           </div>
         </div>
@@ -350,7 +350,7 @@ const QuotationPreview: React.FC<QuotationPreviewProps> = ({ quote, id, onUpdate
           {/* Constant Pagination Footer */}
           <div className="absolute bottom-12 left-14 right-14 flex justify-between items-center text-[10px] font-black opacity-30 border-t pt-6">
             <span className="uppercase tracking-widest">{quote.company.name} | {quote.company.phone}</span>
-            <span className="bg-slate-100 px-4 py-1.5 rounded-full text-slate-900">{(isRtl ? "صفحة " : "PAGE ") + (pageIdx + 1) + " / " + allPages.length}</span>
+            <span className="bg-paper-bubble px-4 py-1.5 rounded-full text-ink">{(isRtl ? "صفحة " : "PAGE ") + (pageIdx + 1) + " / " + allPages.length}</span>
           </div>
         </div>
       ))}

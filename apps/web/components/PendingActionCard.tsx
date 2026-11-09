@@ -25,8 +25,8 @@ export function isBlockedAction(action: PendingActionView): boolean {
 
 const LEVEL_STYLE: Record<PendingFinding['level'], string> = {
   error: 'text-red-700 bg-red-50 border-red-200',
-  warn: 'text-amber-700 bg-amber-50 border-amber-200',
-  info: 'text-slate-600 bg-slate-50 border-slate-200',
+  warn: 'text-clay-dark bg-clay/[0.07] border-clay/30',
+  info: 'text-ink-muted bg-paper-rail border-[#E5E0D6]',
 };
 
 export function PendingActionCard({
@@ -40,16 +40,16 @@ export function PendingActionCard({
 }) {
   const blocked = isBlockedAction(action);
   return (
-    <div className="rounded-3xl border-2 border-indigo-200 bg-indigo-50/60 p-5 space-y-4" dir="rtl">
+    <div className="rounded-3xl border-2 border-clay/30 bg-paper-bubble/60 p-5 space-y-4" dir="rtl">
       <div className="flex items-start gap-3">
         {blocked ? (
           <ShieldExclamationIcon className="h-6 w-6 text-red-500 shrink-0" />
         ) : (
-          <ExclamationTriangleIcon className="h-6 w-6 text-amber-500 shrink-0" />
+          <ExclamationTriangleIcon className="h-6 w-6 text-clay shrink-0" />
         )}
         <div className="space-y-1">
-          <p className="font-black text-slate-900">{action.summary}</p>
-          <p className="text-xs text-slate-500 font-bold">
+          <p className="font-black text-ink">{action.summary}</p>
+          <p className="text-xs text-ink-faint font-bold">
             {blocked ? 'فيه أخطاء مانعة — لازم تتصلّح قبل الإرسال' : 'محتاج موافقتك قبل التنفيذ'}
           </p>
         </div>
@@ -71,7 +71,7 @@ export function PendingActionCard({
             type="button"
             disabled={busy}
             onClick={() => onDecide('approve')}
-            className="flex-1 flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-black py-3 rounded-2xl transition-all"
+            className="flex-1 flex items-center justify-center gap-2 bg-clay hover:bg-clay-dark disabled:opacity-50 text-white font-black py-3 rounded-2xl transition-all"
           >
             <CheckIcon className="h-5 w-5" /> تأكيد
           </button>
@@ -80,7 +80,7 @@ export function PendingActionCard({
           type="button"
           disabled={busy}
           onClick={() => onDecide('reject')}
-          className={`${blocked ? 'flex-1' : ''} px-5 flex items-center justify-center gap-2 bg-white border border-slate-300 hover:bg-slate-100 disabled:opacity-50 text-slate-700 font-black py-3 rounded-2xl transition-all`}
+          className={`${blocked ? 'flex-1' : ''} px-5 flex items-center justify-center gap-2 bg-white border border-ink-faint hover:bg-paper-bubble disabled:opacity-50 text-ink-soft font-black py-3 rounded-2xl transition-all`}
         >
           <XMarkIcon className="h-5 w-5" /> إلغاء
         </button>

@@ -573,7 +573,7 @@ export default function App() {
   };
 
   if (!authChecked) {
-    return <div className="min-h-screen bg-slate-900 flex items-center justify-center text-white font-black" dir="rtl">جارٍ التحميل…</div>;
+    return <div className="min-h-screen bg-ink flex items-center justify-center text-white font-black" dir="rtl">جارٍ التحميل…</div>;
   }
 
   if (!session) {
@@ -592,9 +592,9 @@ export default function App() {
 
   if (view === 'agent') {
     return (
-      <div className="min-h-screen h-screen flex flex-col bg-[#f1f5f9]" dir="rtl">
-        <div className="shrink-0 bg-slate-900 text-white px-6 py-3 flex items-center justify-between">
-          <span className="text-[11px] font-black tracking-widest text-slate-300">الموظف الذكي</span>
+      <div className="min-h-screen h-screen flex flex-col bg-paper" dir="rtl">
+        <div className="shrink-0 bg-ink text-white px-6 py-3 flex items-center justify-between">
+          <span className="text-[11px] font-black tracking-widest text-[#cdc9be]">الموظف الذكي</span>
           <button
             onClick={() => setView('editor')}
             className="text-[11px] bg-white/10 px-4 py-2 rounded-full font-black hover:bg-white/20 transition-all"
@@ -610,10 +610,10 @@ export default function App() {
   }
 
   return (
-    <div className={`min-h-screen flex flex-col lg:flex-row bg-[#f1f5f9] overflow-hidden h-screen text-right font-tajawal`} dir="rtl">
-      <div className="w-full lg:w-[500px] bg-white border-l border-slate-200 flex flex-col h-full shadow-2xl z-20 no-print">
-        <div className="p-8 border-b border-slate-100 bg-slate-900 text-white shrink-0 flex justify-between items-center">
-          <h1 className="text-3xl font-black flex items-center gap-3 tracking-tighter"><SparklesIcon className="h-9 w-9 text-indigo-400" />Monarch</h1>
+    <div className={`min-h-screen flex flex-col lg:flex-row bg-paper overflow-hidden h-screen text-right font-tajawal`} dir="rtl">
+      <div className="w-full lg:w-[500px] bg-white border-l border-[#E5E0D6] flex flex-col h-full shadow-2xl z-20 no-print">
+        <div className="p-8 border-b border-[#E5E0D6] bg-ink text-white shrink-0 flex justify-between items-center">
+          <h1 className="text-3xl font-black flex items-center gap-3 tracking-tighter"><SparklesIcon className="h-9 w-9 text-clay" />Monarch</h1>
           <div className="flex items-center gap-2">
             {session.usage && (
               <span className="text-[10px] font-black px-3 py-1.5 rounded-full tracking-widest bg-white/10" title={`باقة ${session.planDetail?.name ?? session.plan}`}>
@@ -621,19 +621,19 @@ export default function App() {
                 {session.planDetail?.documentsPerMonth != null ? `/${session.planDetail.documentsPerMonth}` : ''} مستند
               </span>
             )}
-            <span className={`text-[10px] font-black px-3 py-1.5 rounded-full tracking-widest ${saveState === 'error' ? 'bg-red-500/80' : saveState === 'saving' ? 'bg-amber-500/80' : 'bg-emerald-500/80'}`}>
+            <span className={`text-[10px] font-black px-3 py-1.5 rounded-full tracking-widest ${saveState === 'error' ? 'bg-red-500/80' : saveState === 'saving' ? 'bg-clay/80' : 'bg-emerald-500/80'}`}>
               {saveState === 'error' ? 'فشل الحفظ' : saveState === 'saving' ? 'جارٍ الحفظ…' : 'محفوظ'}
             </span>
             <NotificationsBell />
-            <button onClick={() => setView('agent')} className="text-[10px] bg-indigo-500/80 px-4 py-2 rounded-full font-black hover:bg-indigo-500 transition-all tracking-widest uppercase">الموظف الذكي</button>
+            <button onClick={() => setView('agent')} className="text-[10px] bg-white/10 px-4 py-2 rounded-full font-black hover:bg-clay-dark transition-all tracking-widest uppercase">الموظف الذكي</button>
             <button onClick={() => setIsSetup(false)} className="text-[10px] bg-white/10 px-4 py-2 rounded-full font-black hover:bg-white/20 transition-all tracking-widest uppercase">تعديل الهوية</button>
             <button onClick={handleLogout} className="text-[10px] bg-white/10 px-4 py-2 rounded-full font-black hover:bg-white/20 transition-all tracking-widest uppercase">خروج</button>
           </div>
         </div>
 
-        <div className="flex bg-slate-50 shrink-0 border-b border-slate-200 p-2 gap-2">
+        <div className="flex bg-paper-rail shrink-0 border-b border-[#E5E0D6] p-2 gap-2">
           {(['details', 'items', 'design', 'channels', 'billing', 'contact', ...(session?.isPlatformAdmin ? (['admin'] as const) : []), 'saved'] as const).map((tab) => (
-            <button key={tab} onClick={() => setActiveTab(tab)} className={`flex-1 py-4 text-[11px] font-black transition-all rounded-2xl ${activeTab === tab ? 'bg-indigo-600 text-white shadow-xl shadow-indigo-100' : 'text-slate-400 hover:bg-slate-200 hover:text-slate-600'}`}>
+            <button key={tab} onClick={() => setActiveTab(tab)} className={`flex-1 py-4 text-[11px] font-black transition-all rounded-2xl ${activeTab === tab ? 'bg-clay text-white shadow-xl shadow-[0_10px_30px_-14px_rgba(201,100,66,.4)]' : 'text-ink-faint hover:bg-[#E5E0D6] hover:text-ink-muted'}`}>
               {tab === 'details' ? 'المعلومات' : tab === 'items' ? 'البنود' : tab === 'design' ? 'القوالب' : tab === 'channels' ? 'القنوات' : tab === 'billing' ? 'الباقة' : tab === 'contact' ? 'تواصل معنا' : tab === 'admin' ? 'المنصة' : 'الأرشيف'}
             </button>
           ))}
@@ -642,7 +642,7 @@ export default function App() {
         <div className="p-8 space-y-8 flex-grow overflow-y-auto custom-scroll">
           {activeTab === 'details' && (
             <div className="space-y-8 animate-in slide-in-from-right duration-300">
-              <section className="bg-indigo-600 p-8 rounded-[2rem] text-white shadow-2xl relative overflow-hidden">
+              <section className="bg-clay p-8 rounded-[2rem] text-white shadow-2xl relative overflow-hidden">
                 <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16 blur-3xl"></div>
                 <label className="flex items-center gap-2 text-sm font-black mb-4 uppercase tracking-widest"><SparklesIcon className="h-5 w-5" />التوليد بالذكاء الاصطناعي</label>
                 <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="صف عرض السعر... مثلاً: 'صيانة مكيفات لمكتب'" className="w-full p-5 bg-white/10 border-white/20 rounded-2xl text-sm h-32 resize-none placeholder-white/40 focus:bg-white/20 transition-all outline-none font-bold" />
@@ -676,13 +676,13 @@ export default function App() {
                   </div>
                 )}
 
-                <button onClick={handleAiGenerate} disabled={isGenerating || (!prompt && !attachFile && !audioClip)} className="w-full mt-4 bg-white text-indigo-700 font-black py-4 rounded-[1.2rem] flex items-center justify-center gap-3 hover:bg-indigo-50 transition-all disabled:opacity-50 shadow-xl">
+                <button onClick={handleAiGenerate} disabled={isGenerating || (!prompt && !attachFile && !audioClip)} className="w-full mt-4 bg-white text-clay-dark font-black py-4 rounded-[1.2rem] flex items-center justify-center gap-3 hover:bg-paper-bubble transition-all disabled:opacity-50 shadow-xl">
                   {isGenerating ? <ArrowPathIcon className="h-6 w-6 animate-spin" /> : 'إنشاء بذكاء'}
                 </button>
               </section>
 
               <section className="space-y-3">
-                <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest px-2">نوع المستند</h3>
+                <h3 className="text-xs font-black text-ink-faint uppercase tracking-widest px-2">نوع المستند</h3>
                 <div className="grid grid-cols-2 gap-3">
                   {([['quote', 'عرض سعر'], ['invoice', 'فاتورة']] as const).map(([k, label]) => (
                     <button
@@ -692,7 +692,7 @@ export default function App() {
                         const q = { ...quote, kind: nextKind, title: quote.title || (nextKind === 'invoice' ? 'فاتورة' : 'عرض سعر') };
                         setQuote(q); queueSave(q);
                       }}
-                      className={`py-4 rounded-2xl text-sm font-black transition-all ${quote.kind === k ? 'bg-indigo-600 text-white shadow-xl shadow-indigo-100' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}`}
+                      className={`py-4 rounded-2xl text-sm font-black transition-all ${quote.kind === k ? 'bg-clay text-white shadow-xl shadow-[0_10px_30px_-14px_rgba(201,100,66,.4)]' : 'bg-paper-bubble text-ink-faint hover:bg-[#E5E0D6]'}`}
                     >
                       {label}
                     </button>
@@ -701,19 +701,19 @@ export default function App() {
               </section>
 
               {quote.kind === 'invoice' && (
-                <section className="space-y-4 bg-amber-50 border-4 border-amber-100 rounded-[1.5rem] p-5">
-                  <h3 className="text-xs font-black text-amber-700 uppercase tracking-widest">بيانات الفاتورة</h3>
+                <section className="space-y-4 bg-clay/[0.07] border-4 border-clay/20 rounded-[1.5rem] p-5">
+                  <h3 className="text-xs font-black text-clay-dark uppercase tracking-widest">بيانات الفاتورة</h3>
                   <div className="space-y-2">
-                    <label className="text-[10px] font-black text-amber-700/70 mr-1 uppercase">تاريخ الاستحقاق</label>
+                    <label className="text-[10px] font-black text-clay-dark/70 mr-1 uppercase">تاريخ الاستحقاق</label>
                     <input type="date" className="w-full p-4 bg-white rounded-2xl text-sm font-bold border-none" value={quote.dueDate ?? ''} onChange={e => { const q = { ...quote, dueDate: e.target.value }; setQuote(q); queueSave(q); }} />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black text-amber-700/70 mr-1 uppercase">أمر الشراء</label>
+                      <label className="text-[10px] font-black text-clay-dark/70 mr-1 uppercase">أمر الشراء</label>
                       <input className="w-full p-4 bg-white rounded-2xl text-sm font-bold border-none" value={quote.poNumber ?? ''} onChange={e => { const q = { ...quote, poNumber: e.target.value }; setQuote(q); queueSave(q); }} />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black text-amber-700/70 mr-1 uppercase">المدفوع</label>
+                      <label className="text-[10px] font-black text-clay-dark/70 mr-1 uppercase">المدفوع</label>
                       <input type="number" className="w-full p-4 bg-white rounded-2xl text-sm font-bold border-none" value={quote.amountPaid ?? 0} onChange={e => { const q = { ...quote, amountPaid: Number(e.target.value) }; setQuote(q); queueSave(q); }} />
                     </div>
                   </div>
@@ -721,46 +721,46 @@ export default function App() {
               )}
 
               <section className="space-y-4">
-                <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest px-2">الضرائب والخصم</h3>
+                <h3 className="text-xs font-black text-ink-faint uppercase tracking-widest px-2">الضرائب والخصم</h3>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
-                    <label className="text-[10px] font-black text-slate-400 mr-1 uppercase">نسبة الضريبة %</label>
-                    <input type="number" className="w-full p-4 bg-slate-100 rounded-2xl text-sm font-black border-none" value={quote.taxRate} onChange={e => { const q = { ...quote, taxRate: Number(e.target.value) }; setQuote(q); queueSave(q); }} />
+                    <label className="text-[10px] font-black text-ink-faint mr-1 uppercase">نسبة الضريبة %</label>
+                    <input type="number" className="w-full p-4 bg-paper-bubble rounded-2xl text-sm font-black border-none" value={quote.taxRate} onChange={e => { const q = { ...quote, taxRate: Number(e.target.value) }; setQuote(q); queueSave(q); }} />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-[10px] font-black text-slate-400 mr-1 uppercase">الخصم %</label>
-                    <input type="number" className="w-full p-4 bg-slate-100 rounded-2xl text-sm font-black border-none" value={quote.discount ?? 0} onChange={e => { const q = { ...quote, discount: Number(e.target.value) }; setQuote(q); queueSave(q); }} />
+                    <label className="text-[10px] font-black text-ink-faint mr-1 uppercase">الخصم %</label>
+                    <input type="number" className="w-full p-4 bg-paper-bubble rounded-2xl text-sm font-black border-none" value={quote.discount ?? 0} onChange={e => { const q = { ...quote, discount: Number(e.target.value) }; setQuote(q); queueSave(q); }} />
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black text-slate-400 mr-1 uppercase">شروط الدفع</label>
-                  <input className="w-full p-4 bg-slate-100 rounded-2xl text-sm font-bold border-none" placeholder="50% مقدم و50% عند التسليم" value={quote.paymentTerms} onChange={e => { const q = { ...quote, paymentTerms: e.target.value }; setQuote(q); queueSave(q); }} />
+                  <label className="text-[10px] font-black text-ink-faint mr-1 uppercase">شروط الدفع</label>
+                  <input className="w-full p-4 bg-paper-bubble rounded-2xl text-sm font-bold border-none" placeholder="50% مقدم و50% عند التسليم" value={quote.paymentTerms} onChange={e => { const q = { ...quote, paymentTerms: e.target.value }; setQuote(q); queueSave(q); }} />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black text-slate-400 mr-1 uppercase">ملاحظات</label>
-                  <textarea className="w-full p-4 bg-slate-100 rounded-2xl text-sm font-bold border-none h-24 resize-none" value={quote.notes} onChange={e => { const q = { ...quote, notes: e.target.value }; setQuote(q); queueSave(q); }} />
+                  <label className="text-[10px] font-black text-ink-faint mr-1 uppercase">ملاحظات</label>
+                  <textarea className="w-full p-4 bg-paper-bubble rounded-2xl text-sm font-bold border-none h-24 resize-none" value={quote.notes} onChange={e => { const q = { ...quote, notes: e.target.value }; setQuote(q); queueSave(q); }} />
                 </div>
               </section>
 
               <div className="space-y-6">
-                <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest px-2 flex items-center gap-2">
+                <h3 className="text-xs font-black text-ink-faint uppercase tracking-widest px-2 flex items-center gap-2">
                   <HashtagIcon className="h-4 w-4" /> المرجع والعنوان
                 </h3>
                 <div className="space-y-4">
                   <div className="relative group">
                     <input 
                       placeholder="عنوان عرض السعر" 
-                      className="w-full p-5 bg-slate-100 rounded-3xl border-none focus:ring-8 ring-indigo-50 transition-all font-black text-lg pr-12" 
+                      className="w-full p-5 bg-paper-bubble rounded-3xl border-none focus:ring-8 ring-paper-bubble transition-all font-black text-lg pr-12" 
                       value={quote.title} 
                       onChange={e => { const q = { ...quote, title: e.target.value }; setQuote(q); queueSave(q); }} 
                     />
-                    <PencilSquareIcon className="h-6 w-6 absolute right-5 top-1/2 -translate-y-1/2 text-slate-300" />
+                    <PencilSquareIcon className="h-6 w-6 absolute right-5 top-1/2 -translate-y-1/2 text-[#cdc9be]" />
                   </div>
                   <div className="flex gap-3">
                     <div className="relative flex-grow">
                       <input 
                         placeholder="الرقم التسلسلي" 
-                        className="w-full p-5 bg-slate-100 rounded-3xl border-none focus:ring-8 ring-indigo-50 transition-all font-bold text-sm" 
+                        className="w-full p-5 bg-paper-bubble rounded-3xl border-none focus:ring-8 ring-paper-bubble transition-all font-bold text-sm" 
                         value={quote.serialNumber} 
                         onChange={e => { const q = { ...quote, serialNumber: e.target.value }; setQuote(q); queueSave(q); }} 
                       />
@@ -768,7 +768,7 @@ export default function App() {
                     <button 
                       onClick={handleRegenerateSerial}
                       title="توليد رقم جديد"
-                      className="bg-slate-100 p-5 rounded-3xl hover:bg-indigo-100 text-indigo-600 transition-all"
+                      className="bg-paper-bubble p-5 rounded-3xl hover:bg-[#E5E0D6] text-clay transition-all"
                     >
                       <ArrowPathRoundedSquareIcon className="h-6 w-6" />
                     </button>
@@ -777,14 +777,14 @@ export default function App() {
               </div>
 
               <div className="space-y-5">
-                <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest px-2 flex items-center gap-2">
+                <h3 className="text-xs font-black text-ink-faint uppercase tracking-widest px-2 flex items-center gap-2">
                   <UserIcon className="h-4 w-4" /> بيانات العميل
                 </h3>
-                <input placeholder="اسم العميل" className="w-full p-5 bg-slate-100 rounded-3xl border-none focus:ring-8 ring-indigo-50 transition-all font-black" value={quote.client.name} onChange={e => { const q = { ...quote, client: { ...quote.client, name: e.target.value } }; setQuote(q); queueSave(q); }} />
-                <input placeholder="عنوان العميل" className="w-full p-5 bg-slate-100 rounded-3xl border-none focus:ring-8 ring-indigo-50 transition-all font-bold" value={quote.client.address} onChange={e => { const q = { ...quote, client: { ...quote.client, address: e.target.value } }; setQuote(q); queueSave(q); }} />
+                <input placeholder="اسم العميل" className="w-full p-5 bg-paper-bubble rounded-3xl border-none focus:ring-8 ring-paper-bubble transition-all font-black" value={quote.client.name} onChange={e => { const q = { ...quote, client: { ...quote.client, name: e.target.value } }; setQuote(q); queueSave(q); }} />
+                <input placeholder="عنوان العميل" className="w-full p-5 bg-paper-bubble rounded-3xl border-none focus:ring-8 ring-paper-bubble transition-all font-bold" value={quote.client.address} onChange={e => { const q = { ...quote, client: { ...quote.client, address: e.target.value } }; setQuote(q); queueSave(q); }} />
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black text-slate-400 mr-2 uppercase tracking-tighter">العملة الحالية</label>
-                  <select className="w-full p-5 bg-slate-100 rounded-3xl text-sm appearance-none cursor-pointer border-none ring-1 ring-slate-200 font-black" value={quote.currency} onChange={e => { const q = { ...quote, currency: e.target.value }; setQuote(q); queueSave(q); }}>
+                  <label className="text-[10px] font-black text-ink-faint mr-2 uppercase tracking-tighter">العملة الحالية</label>
+                  <select className="w-full p-5 bg-paper-bubble rounded-3xl text-sm appearance-none cursor-pointer border-none ring-1 ring-[#E5E0D6] font-black" value={quote.currency} onChange={e => { const q = { ...quote, currency: e.target.value }; setQuote(q); queueSave(q); }}>
                     {CURRENCIES.map(c => <option key={c} value={c}>{c}</option>)}
                   </select>
                 </div>
@@ -800,18 +800,18 @@ export default function App() {
                     audit.verdict === 'blocked'
                       ? 'bg-red-50 border-red-200'
                       : audit.verdict === 'review'
-                        ? 'bg-amber-50 border-amber-200'
+                        ? 'bg-clay/[0.07] border-clay/30'
                         : 'bg-emerald-50 border-emerald-200'
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-black uppercase tracking-widest text-slate-500">مراجعة Monarch</span>
+                    <span className="text-xs font-black uppercase tracking-widest text-ink-faint">مراجعة Monarch</span>
                     <span
                       className={`text-xs font-black px-3 py-1 rounded-full text-white ${
                         audit.verdict === 'blocked'
                           ? 'bg-red-500'
                           : audit.verdict === 'review'
-                            ? 'bg-amber-500'
+                            ? 'bg-clay'
                             : 'bg-emerald-500'
                       }`}
                     >
@@ -821,8 +821,8 @@ export default function App() {
                   {audit.findings.length > 0 ? (
                     <ul className="space-y-1">
                       {audit.findings.map((f, i) => (
-                        <li key={i} className="text-xs font-bold text-slate-600 flex gap-2">
-                          <span className="font-mono text-[10px] text-slate-400">{f.code}</span>
+                        <li key={i} className="text-xs font-bold text-ink-muted flex gap-2">
+                          <span className="font-mono text-[10px] text-ink-faint">{f.code}</span>
                           <span>{f.message}</span>
                         </li>
                       ))}
@@ -836,9 +836,9 @@ export default function App() {
                       disabled={sending || audit.verdict === 'blocked' || !currentDocId}
                       className={`flex-1 py-3 rounded-2xl text-sm font-black transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${
                         audit.verdict === 'blocked'
-                          ? 'bg-slate-200 text-slate-500'
+                          ? 'bg-[#E5E0D6] text-ink-faint'
                           : audit.verdict === 'review'
-                            ? 'bg-amber-500 text-white hover:bg-amber-600'
+                            ? 'bg-clay text-white hover:bg-clay-dark'
                             : 'bg-emerald-600 text-white hover:bg-emerald-700'
                       }`}
                     >
@@ -855,18 +855,18 @@ export default function App() {
                 </div>
               )}
               <div className="flex justify-between items-center px-2">
-                <h3 className="font-black text-slate-900 text-xl tracking-tight">بنود العرض</h3>
-                <button onClick={() => { const q = { ...quote, items: [...quote.items, { id: Math.random().toString(36).substr(2, 9), description: 'بند جديد', quantity: 1, unitPrice: 0, total: 0, uom: 'وحدة' }] }; setQuote(q); queueSave(q); }} className="bg-indigo-600 text-white p-3 rounded-2xl hover:bg-indigo-700 transition-all shadow-lg"><PlusIcon className="h-6 w-6" /></button>
+                <h3 className="font-black text-ink text-xl tracking-tight">بنود العرض</h3>
+                <button onClick={() => { const q = { ...quote, items: [...quote.items, { id: Math.random().toString(36).substr(2, 9), description: 'بند جديد', quantity: 1, unitPrice: 0, total: 0, uom: 'وحدة' }] }; setQuote(q); queueSave(q); }} className="bg-clay text-white p-3 rounded-2xl hover:bg-clay-dark transition-all shadow-lg"><PlusIcon className="h-6 w-6" /></button>
               </div>
-              {quote.items.length === 0 && <div className="text-center py-24 bg-slate-50 border-4 border-dashed border-slate-200 rounded-[2.5rem] text-slate-400 text-sm font-black">أضف بنوداً لعرض السعر</div>}
+              {quote.items.length === 0 && <div className="text-center py-24 bg-paper-rail border-4 border-dashed border-[#E5E0D6] rounded-[2.5rem] text-ink-faint text-sm font-black">أضف بنوداً لعرض السعر</div>}
               {quote.items.map(item => (
-                <div key={item.id} className="p-6 bg-white rounded-3xl border-2 border-slate-100 space-y-4 shadow-sm group relative hover:border-indigo-100 transition-all">
+                <div key={item.id} className="p-6 bg-white rounded-3xl border-2 border-[#E5E0D6] space-y-4 shadow-sm group relative hover:border-[#E5E0D6] transition-all">
                    <button onClick={() => { const q = { ...quote, items: quote.items.filter(i => i.id !== item.id) }; setQuote(q); queueSave(q); }} className="absolute -left-2 -top-2 bg-red-100 text-red-600 p-2 rounded-full opacity-0 group-hover:opacity-100 transition-all hover:bg-red-200"><TrashIcon className="h-4 w-4" /></button>
-                  <input className="w-full bg-slate-50 p-4 rounded-xl text-sm font-black border-none ring-1 ring-slate-100" value={item.description} onChange={e => updateItem(item.id, { description: e.target.value })} />
+                  <input className="w-full bg-paper-rail p-4 rounded-xl text-sm font-black border-none ring-1 ring-[#E5E0D6]" value={item.description} onChange={e => updateItem(item.id, { description: e.target.value })} />
                   <div className="grid grid-cols-3 gap-3">
-                    <div className="space-y-1"><label className="text-[10px] font-black opacity-30 mr-1 uppercase">الكمية</label><input type="number" className="w-full p-3 bg-slate-50 rounded-xl text-sm font-bold border-none" value={item.quantity} onChange={e => updateItem(item.id, { quantity: Number(e.target.value) })} /></div>
-                    <div className="space-y-1"><label className="text-[10px] font-black opacity-30 mr-1 uppercase">الوحدة</label><input className="w-full p-3 bg-slate-50 rounded-xl text-sm font-bold border-none" value={item.uom} onChange={e => updateItem(item.id, { uom: e.target.value })} /></div>
-                    <div className="space-y-1"><label className="text-[10px] font-black opacity-30 mr-1 uppercase">السعر</label><input type="number" className="w-full p-3 bg-slate-50 rounded-xl text-sm font-black border-none" value={item.unitPrice} onChange={e => updateItem(item.id, { unitPrice: Number(e.target.value) })} /></div>
+                    <div className="space-y-1"><label className="text-[10px] font-black opacity-30 mr-1 uppercase">الكمية</label><input type="number" className="w-full p-3 bg-paper-rail rounded-xl text-sm font-bold border-none" value={item.quantity} onChange={e => updateItem(item.id, { quantity: Number(e.target.value) })} /></div>
+                    <div className="space-y-1"><label className="text-[10px] font-black opacity-30 mr-1 uppercase">الوحدة</label><input className="w-full p-3 bg-paper-rail rounded-xl text-sm font-bold border-none" value={item.uom} onChange={e => updateItem(item.id, { uom: e.target.value })} /></div>
+                    <div className="space-y-1"><label className="text-[10px] font-black opacity-30 mr-1 uppercase">السعر</label><input type="number" className="w-full p-3 bg-paper-rail rounded-xl text-sm font-black border-none" value={item.unitPrice} onChange={e => updateItem(item.id, { unitPrice: Number(e.target.value) })} /></div>
                   </div>
                 </div>
               ))}
@@ -875,21 +875,21 @@ export default function App() {
 
           {activeTab === 'design' && (
             <div className="space-y-8 animate-in slide-in-from-right duration-300">
-              <section className="bg-slate-900 p-8 rounded-[2rem] text-white shadow-2xl space-y-4 relative overflow-hidden">
-                <div className="absolute -top-16 -left-16 w-40 h-40 bg-indigo-500/20 rounded-full blur-3xl"></div>
+              <section className="bg-ink p-8 rounded-[2rem] text-white shadow-2xl space-y-4 relative overflow-hidden">
+                <div className="absolute -top-16 -left-16 w-40 h-40 bg-clay/20 rounded-full blur-3xl"></div>
                 <label className="flex items-center gap-2 text-sm font-black uppercase tracking-widest"><SwatchIcon className="h-5 w-5" />مدير التصميم بالذكاء الاصطناعي</label>
                 <p className="text-xs font-bold text-white/50 leading-relaxed">يختار الاتجاه البصري ويوزّع الشرائح بنفسه — بدون قالب ثابت. النتيجة قابلة للمراجعة قبل الإرسال.</p>
-                <button onClick={handlePlanDesign} disabled={isDesigning || quote.items.length === 0} className="w-full bg-white text-slate-900 font-black py-4 rounded-[1.2rem] flex items-center justify-center gap-3 hover:bg-indigo-50 transition-all disabled:opacity-40 shadow-xl">
+                <button onClick={handlePlanDesign} disabled={isDesigning || quote.items.length === 0} className="w-full bg-white text-ink font-black py-4 rounded-[1.2rem] flex items-center justify-center gap-3 hover:bg-paper-bubble transition-all disabled:opacity-40 shadow-xl">
                   {isDesigning ? <ArrowPathIcon className="h-6 w-6 animate-spin" /> : <SparklesIcon className="h-6 w-6" />}
                   {design ? 'إعادة توليد التصميم' : 'توليد التصميم'}
                 </button>
-                {quote.items.length === 0 && <p className="text-[10px] font-black text-amber-300/80 text-center">أضف بنوداً أولاً</p>}
+                {quote.items.length === 0 && <p className="text-[10px] font-black text-clay/80 text-center">أضف بنوداً أولاً</p>}
 
                 {design && (
                   <div className="pt-4 border-t border-white/10 space-y-4">
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] font-black uppercase tracking-widest text-white/40">الاتجاه البصري</span>
-                      <span className={`text-[10px] font-black px-3 py-1 rounded-full ${design.source === 'ai' ? 'bg-emerald-500' : 'bg-slate-500'}`}>
+                      <span className={`text-[10px] font-black px-3 py-1 rounded-full ${design.source === 'ai' ? 'bg-emerald-500' : 'bg-ink-faint'}`}>
                         {design.source === 'ai' ? 'توليد بالذكاء' : 'قواعد احتياطية'}
                       </span>
                     </div>
@@ -915,7 +915,7 @@ export default function App() {
                       <span className="text-[10px] font-black uppercase tracking-widest text-white/40">{design.archetypes.length} شرائح</span>
                       <div className="flex flex-wrap gap-1.5">
                         {design.archetypes.map((a, i) => (
-                          <span key={i} className="text-[10px] font-mono bg-indigo-500/20 text-indigo-200 px-2 py-1 rounded-lg">{i + 1}. {a}</span>
+                          <span key={i} className="text-[10px] font-mono bg-clay/20 text-[#cdc9be] px-2 py-1 rounded-lg">{i + 1}. {a}</span>
                         ))}
                       </div>
                     </div>
@@ -935,32 +935,32 @@ export default function App() {
 
               {design?.html && (
                 <section className="space-y-3">
-                  <h3 className="font-black text-slate-900 text-sm uppercase tracking-widest px-2">معاينة التصميم</h3>
+                  <h3 className="font-black text-ink text-sm uppercase tracking-widest px-2">معاينة التصميم</h3>
                   <iframe
                     title="deck-preview"
                     srcDoc={design.html}
-                    className="w-full h-[420px] rounded-[2rem] border-4 border-slate-100 bg-slate-900"
+                    className="w-full h-[420px] rounded-[2rem] border-4 border-[#E5E0D6] bg-ink"
                   />
                 </section>
               )}
 
               <section className="space-y-4">
-                <h3 className="font-black text-slate-900 text-sm uppercase tracking-widest px-2">اللغة والخطوط</h3>
+                <h3 className="font-black text-ink text-sm uppercase tracking-widest px-2">اللغة والخطوط</h3>
                 <div className="flex gap-2">
-                  <button onClick={() => setQuote(q => ({ ...q, documentLanguage: 'ar' }))} className={`flex-1 py-4 rounded-2xl text-xs font-black transition-all ${quote.documentLanguage === 'ar' ? 'bg-indigo-600 text-white shadow-xl shadow-indigo-100' : 'bg-slate-100 text-slate-500'}`}>العربية</button>
-                  <button onClick={() => setQuote(q => ({ ...q, documentLanguage: 'en' }))} className={`flex-1 py-4 rounded-2xl text-xs font-black transition-all ${quote.documentLanguage === 'en' ? 'bg-indigo-600 text-white shadow-xl shadow-indigo-100' : 'bg-slate-100 text-slate-500'}`}>English</button>
+                  <button onClick={() => setQuote(q => ({ ...q, documentLanguage: 'ar' }))} className={`flex-1 py-4 rounded-2xl text-xs font-black transition-all ${quote.documentLanguage === 'ar' ? 'bg-clay text-white shadow-xl shadow-[0_10px_30px_-14px_rgba(201,100,66,.4)]' : 'bg-paper-bubble text-ink-faint'}`}>العربية</button>
+                  <button onClick={() => setQuote(q => ({ ...q, documentLanguage: 'en' }))} className={`flex-1 py-4 rounded-2xl text-xs font-black transition-all ${quote.documentLanguage === 'en' ? 'bg-clay text-white shadow-xl shadow-[0_10px_30px_-14px_rgba(201,100,66,.4)]' : 'bg-paper-bubble text-ink-faint'}`}>English</button>
                 </div>
-                <select className="w-full p-5 bg-slate-100 rounded-3xl text-sm appearance-none font-black border-none cursor-pointer" value={quote.fontFamily} onChange={e => setQuote(q => ({ ...q, fontFamily: e.target.value as FontType }))}>
+                <select className="w-full p-5 bg-paper-bubble rounded-3xl text-sm appearance-none font-black border-none cursor-pointer" value={quote.fontFamily} onChange={e => setQuote(q => ({ ...q, fontFamily: e.target.value as FontType }))}>
                   {FONTS.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
                 </select>
               </section>
               <section className="space-y-4">
-                <h3 className="font-black text-slate-900 text-sm uppercase tracking-widest px-2">القوالب المختارة</h3>
+                <h3 className="font-black text-ink text-sm uppercase tracking-widest px-2">القوالب المختارة</h3>
                 <div className="grid grid-cols-1 gap-4">
                   {TEMPLATES.map(t => (
-                    <button key={t.id} onClick={() => setQuote(q => ({ ...q, templateId: t.id }))} className={`p-6 rounded-[2rem] border-4 transition-all text-right flex flex-col gap-2 ${quote.templateId === t.id ? 'border-indigo-600 bg-indigo-50 shadow-xl' : 'border-slate-100 hover:border-indigo-100 bg-white'}`}>
-                      <div className="flex justify-between items-center"><span className="font-black text-slate-900 text-lg">{t.name}</span>{quote.templateId === t.id && <CheckBadgeIcon className="h-6 w-6 text-indigo-600" />}</div>
-                      <div className="text-[10px] text-slate-500 font-bold leading-relaxed opacity-60">{t.description}</div>
+                    <button key={t.id} onClick={() => setQuote(q => ({ ...q, templateId: t.id }))} className={`p-6 rounded-[2rem] border-4 transition-all text-right flex flex-col gap-2 ${quote.templateId === t.id ? 'border-clay bg-paper-bubble shadow-xl' : 'border-[#E5E0D6] hover:border-[#E5E0D6] bg-white'}`}>
+                      <div className="flex justify-between items-center"><span className="font-black text-ink text-lg">{t.name}</span>{quote.templateId === t.id && <CheckBadgeIcon className="h-6 w-6 text-clay" />}</div>
+                      <div className="text-[10px] text-ink-faint font-bold leading-relaxed opacity-60">{t.description}</div>
                     </button>
                   ))}
                 </div>
@@ -978,26 +978,26 @@ export default function App() {
           {activeTab === 'saved' && (
             <div className="space-y-4 animate-in slide-in-from-right duration-300">
               <div className="flex justify-between items-center mb-2">
-                <h3 className="font-black text-slate-900 text-lg">الأرشيف والمحفوظات</h3>
-                <button onClick={newQuote} className="bg-indigo-100 text-indigo-700 text-[10px] px-5 py-2 rounded-full font-black shadow-sm">+ عرض جديد</button>
+                <h3 className="font-black text-ink text-lg">الأرشيف والمحفوظات</h3>
+                <button onClick={newQuote} className="bg-[#E5E0D6] text-clay-dark text-[10px] px-5 py-2 rounded-full font-black shadow-sm">+ عرض جديد</button>
               </div>
-              <div className="flex gap-2 bg-slate-100 p-1.5 rounded-2xl">
+              <div className="flex gap-2 bg-paper-bubble p-1.5 rounded-2xl">
                 {([['active', 'النشطة'], ['archived', 'المؤرشفة'], ['all', 'الكل']] as const).map(([scope, label]) => (
                   <button
                     key={scope}
                     onClick={() => setDocScope(scope)}
-                    className={`flex-1 py-2.5 rounded-xl text-[11px] font-black transition-all ${docScope === scope ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                    className={`flex-1 py-2.5 rounded-xl text-[11px] font-black transition-all ${docScope === scope ? 'bg-white text-clay-dark shadow-sm' : 'text-ink-faint hover:text-ink-soft'}`}
                   >
                     {label}
                   </button>
                 ))}
               </div>
-              {savedQuotes.length === 0 && <div className="text-center py-24 text-slate-300 text-sm font-black italic bg-slate-50 rounded-[2rem] border-4 border-dashed border-slate-200">{docScope === 'archived' ? 'لا توجد مستندات مؤرشفة' : 'الأرشيف فارغ'}</div>}
+              {savedQuotes.length === 0 && <div className="text-center py-24 text-[#cdc9be] text-sm font-black italic bg-paper-rail rounded-[2rem] border-4 border-dashed border-[#E5E0D6]">{docScope === 'archived' ? 'لا توجد مستندات مؤرشفة' : 'الأرشيف فارغ'}</div>}
               {savedQuotes.map((doc) => (
-                <div key={doc.id} className={`p-6 rounded-[1.5rem] border-4 transition-all cursor-pointer group flex flex-col gap-3 ${currentDocId === doc.id ? 'bg-indigo-50 border-indigo-400 shadow-md' : doc.archived_at ? 'bg-slate-50 border-slate-100 opacity-80' : 'bg-white border-slate-100 hover:border-indigo-200'}`} onClick={() => openSaved(doc)}>
+                <div key={doc.id} className={`p-6 rounded-[1.5rem] border-4 transition-all cursor-pointer group flex flex-col gap-3 ${currentDocId === doc.id ? 'bg-paper-bubble border-clay shadow-md' : doc.archived_at ? 'bg-paper-rail border-[#E5E0D6] opacity-80' : 'bg-white border-[#E5E0D6] hover:border-clay/30'}`} onClick={() => openSaved(doc)}>
                   <div className="flex justify-between items-start">
                     <div>
-                      <p className={`font-black text-base ${currentDocId === doc.id ? 'text-indigo-900' : 'text-slate-800'}`}>{doc.client_name || doc.serial || 'مستند'}</p>
+                      <p className={`font-black text-base ${currentDocId === doc.id ? 'text-ink' : 'text-ink'}`}>{doc.client_name || doc.serial || 'مستند'}</p>
                       <p className="text-[10px] opacity-40 font-black mt-1 tracking-widest">
                         <span className="uppercase">{doc.kind === 'invoice' ? 'فاتورة' : doc.kind === 'slides' ? 'سلايدات' : doc.kind === 'sheet' ? 'شيت' : 'عرض سعر'}</span>
                         {' • '}{doc.serial} • {new Date(doc.updated_at ?? doc.created_at).toLocaleDateString()}
@@ -1007,18 +1007,18 @@ export default function App() {
                       <button
                         onClick={(e) => { e.stopPropagation(); void toggleArchive(doc); }}
                         title={doc.archived_at ? 'استعادة' : 'أرشفة'}
-                        className={`transition-all p-2 rounded-full ${doc.archived_at ? 'text-emerald-400 hover:text-emerald-600 hover:bg-emerald-50' : 'text-slate-300 hover:text-amber-600 hover:bg-amber-50'}`}
+                        className={`transition-all p-2 rounded-full ${doc.archived_at ? 'text-emerald-400 hover:text-emerald-600 hover:bg-emerald-50' : 'text-[#cdc9be] hover:text-clay-dark hover:bg-clay/[0.07]'}`}
                       >
                         <ArchiveBoxIcon className="h-5 w-5" />
                       </button>
                       <button onClick={(e) => { e.stopPropagation(); void deleteSaved(doc.id); }} className="text-red-300 hover:text-red-600 transition-all p-2 rounded-full hover:bg-red-50"><TrashIcon className="h-5 w-5" /></button>
                     </div>
                   </div>
-                  <div className="mt-4 flex justify-between items-center border-t border-slate-100 pt-3">
-                    <span className={`text-xs font-black px-3 py-1.5 rounded-full ${doc.archived_at ? 'text-slate-500 bg-slate-100' : doc.status === 'ok' ? 'text-emerald-700 bg-emerald-100' : doc.status === 'blocked' ? 'text-red-700 bg-red-100' : 'text-amber-700 bg-amber-100'}`}>
+                  <div className="mt-4 flex justify-between items-center border-t border-[#E5E0D6] pt-3">
+                    <span className={`text-xs font-black px-3 py-1.5 rounded-full ${doc.archived_at ? 'text-ink-faint bg-paper-bubble' : doc.status === 'ok' ? 'text-emerald-700 bg-emerald-100' : doc.status === 'blocked' ? 'text-red-700 bg-red-100' : 'text-clay-dark bg-clay/10'}`}>
                       {doc.archived_at ? 'مؤرشف' : doc.status === 'ok' ? 'معتمد' : doc.status === 'blocked' ? 'ممنوع الإرسال' : doc.status === 'sent' ? 'مُرسل' : 'مراجعة'}
                     </span>
-                    <ArrowRightIcon className={`h-4 w-4 group-hover:translate-x-[-4px] transition-transform ${currentDocId === doc.id ? 'text-indigo-500' : 'text-slate-300'}`} />
+                    <ArrowRightIcon className={`h-4 w-4 group-hover:translate-x-[-4px] transition-transform ${currentDocId === doc.id ? 'text-ink' : 'text-[#cdc9be]'}`} />
                   </div>
                 </div>
               ))}
@@ -1027,19 +1027,19 @@ export default function App() {
         </div>
 
         {/* Global Control Bar */}
-        <div className="p-10 border-t border-slate-200 bg-slate-50 shrink-0">
+        <div className="p-10 border-t border-[#E5E0D6] bg-paper-rail shrink-0">
           <div className="flex justify-between items-end mb-8">
-            <span className="text-slate-400 text-xs font-black uppercase tracking-[0.2em] mb-1">المجموع الكلي</span>
-            <div className="flex items-baseline gap-2"><span className="text-5xl font-black text-slate-900 leading-none tracking-tighter">{quote.totalAmount.toLocaleString()}</span><span className="text-xs font-black text-indigo-600 uppercase tracking-widest">{quote.currency}</span></div>
+            <span className="text-ink-faint text-xs font-black uppercase tracking-[0.2em] mb-1">المجموع الكلي</span>
+            <div className="flex items-baseline gap-2"><span className="text-5xl font-black text-ink leading-none tracking-tighter">{quote.totalAmount.toLocaleString()}</span><span className="text-xs font-black text-clay uppercase tracking-widest">{quote.currency}</span></div>
           </div>
           <div className="grid grid-cols-4 gap-2.5">
             <button title="Export PDF" onClick={() => void downloadRendered('pdf')} className="flex flex-col items-center justify-center bg-red-600 text-white p-3.5 rounded-2xl hover:bg-red-700 transition-all shadow-xl shadow-red-100 active:scale-95"><DocumentIcon className="h-6 w-6" /><span className="text-[10px] font-black mt-1.5 uppercase tracking-tighter">PDF</span></button>
-            <button title="Export Word" onClick={() => void downloadRendered('docx')} className="flex flex-col items-center justify-center bg-indigo-700 text-white p-3.5 rounded-2xl hover:bg-indigo-800 transition-all shadow-xl shadow-indigo-100 active:scale-95"><DocumentTextIcon className="h-6 w-6" /><span className="text-[10px] font-black mt-1.5 uppercase tracking-tighter">DOC</span></button>
+            <button title="Export Word" onClick={() => void downloadRendered('docx')} className="flex flex-col items-center justify-center bg-clay text-white p-3.5 rounded-2xl hover:bg-clay-dark transition-all shadow-xl shadow-[0_10px_30px_-14px_rgba(201,100,66,.4)] active:scale-95"><DocumentTextIcon className="h-6 w-6" /><span className="text-[10px] font-black mt-1.5 uppercase tracking-tighter">DOC</span></button>
             <button title="Export Slides" onClick={() => void downloadRendered('pptx')} className="flex flex-col items-center justify-center bg-orange-600 text-white p-3.5 rounded-2xl hover:bg-orange-700 transition-all shadow-xl shadow-orange-100 active:scale-95"><PresentationChartBarIcon className="h-6 w-6" /><span className="text-[10px] font-black mt-1.5 uppercase tracking-tighter">PPTX</span></button>
             <button title="Export Sheet" onClick={() => void downloadRendered('xlsx')} className="flex flex-col items-center justify-center bg-green-700 text-white p-3.5 rounded-2xl hover:bg-green-800 transition-all shadow-xl shadow-green-100 active:scale-95"><TableCellsIcon className="h-6 w-6" /><span className="text-[10px] font-black mt-1.5 uppercase tracking-tighter">XLSX</span></button>
             <button title="Export Image" onClick={() => exportToImage('quotation-preview', quote.serialNumber, 'png')} className="flex flex-col items-center justify-center bg-emerald-600 text-white p-3.5 rounded-2xl hover:bg-emerald-700 transition-all shadow-xl shadow-emerald-100 active:scale-95"><PhotoIcon className="h-6 w-6" /><span className="text-[10px] font-black mt-1.5 uppercase tracking-tighter">IMG</span></button>
             <button title="Export HTML" onClick={() => exportToHtml('quotation-preview', quote.serialNumber)} className="flex flex-col items-center justify-center bg-sky-500 text-white p-3.5 rounded-2xl hover:bg-sky-600 transition-all shadow-xl shadow-sky-100 active:scale-95"><CodeBracketIcon className="h-6 w-6" /><span className="text-[10px] font-black mt-1.5 uppercase tracking-tighter">HTML</span></button>
-            <button title="Print View" onClick={() => window.print()} className="flex flex-col items-center justify-center bg-white border-2 border-slate-200 text-slate-600 p-3.5 rounded-2xl hover:bg-slate-100 transition-all active:scale-95"><PrinterIcon className="h-6 w-6" /><span className="text-[10px] font-black mt-1.5 uppercase tracking-tighter">PRINT</span></button>
+            <button title="Print View" onClick={() => window.print()} className="flex flex-col items-center justify-center bg-white border-2 border-[#E5E0D6] text-ink-muted p-3.5 rounded-2xl hover:bg-paper-bubble transition-all active:scale-95"><PrinterIcon className="h-6 w-6" /><span className="text-[10px] font-black mt-1.5 uppercase tracking-tighter">PRINT</span></button>
           </div>
         </div>
       </div>

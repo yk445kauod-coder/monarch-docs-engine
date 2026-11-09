@@ -116,8 +116,8 @@ export default function ContactPanel({ defaultTopic = 'plan' }: { defaultTopic?:
   return (
     <div className="space-y-5" dir="rtl">
       <div className="flex items-center gap-3">
-        <ChatBubbleLeftRightIcon className="h-6 w-6 text-indigo-600" />
-        <h2 className="text-lg font-black text-slate-900">تواصل مع الفريق</h2>
+        <ChatBubbleLeftRightIcon className="h-6 w-6 text-clay" />
+        <h2 className="text-lg font-black text-ink">تواصل مع الفريق</h2>
       </div>
 
       {error && (
@@ -126,7 +126,7 @@ export default function ContactPanel({ defaultTopic = 'plan' }: { defaultTopic?:
 
       {/* The contact methods, straight from platform settings. */}
       {loading ? (
-        <div className="text-sm text-slate-500">جارٍ التحميل…</div>
+        <div className="text-sm text-ink-faint">جارٍ التحميل…</div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {(channels?.links ?? []).map((link) => {
@@ -140,11 +140,11 @@ export default function ContactPanel({ defaultTopic = 'plan' }: { defaultTopic?:
                   if (inapp) setComposing(true);
                   else window.open(link.href, link.kind === 'whatsapp' ? '_blank' : '_self');
                 }}
-                className="text-right bg-white border border-slate-200 rounded-2xl p-4 hover:border-indigo-300 hover:shadow-lg transition-all"
+                className="text-right bg-white border border-[#E5E0D6] rounded-2xl p-4 hover:border-clay/40 hover:shadow-lg transition-all"
               >
-                <Icon className="h-6 w-6 text-indigo-600" />
-                <div className="font-black text-slate-900 text-sm mt-2">{link.label}</div>
-                <div className="text-[11px] text-slate-500 mt-1">{link.hint}</div>
+                <Icon className="h-6 w-6 text-clay" />
+                <div className="font-black text-ink text-sm mt-2">{link.label}</div>
+                <div className="text-[11px] text-ink-faint mt-1">{link.hint}</div>
               </button>
             );
           })}
@@ -152,41 +152,41 @@ export default function ContactPanel({ defaultTopic = 'plan' }: { defaultTopic?:
       )}
 
       {channels?.hours && (
-        <div className="flex items-center gap-2 text-[11px] font-bold text-slate-500">
+        <div className="flex items-center gap-2 text-[11px] font-bold text-ink-faint">
           <ClockIcon className="h-4 w-4" /> ساعات الرد: {channels.hours}
         </div>
       )}
 
       {/* In-platform inbox. */}
-      <section className="bg-white border border-slate-200 rounded-3xl overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+      <section className="bg-white border border-[#E5E0D6] rounded-3xl overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[#E5E0D6]">
           <div className="flex items-center gap-2">
-            <InboxIcon className="h-5 w-5 text-indigo-600" />
-            <span className="text-sm font-black text-slate-900">محادثاتي مع الفريق</span>
+            <InboxIcon className="h-5 w-5 text-clay" />
+            <span className="text-sm font-black text-ink">محادثاتي مع الفريق</span>
           </div>
           <button
             onClick={() => {
               setComposing(true);
               setOpenThread(null);
             }}
-            className="flex items-center gap-1 text-[10px] font-black px-3 py-2 rounded-xl bg-slate-900 text-white hover:bg-slate-700"
+            className="flex items-center gap-1 text-[10px] font-black px-3 py-2 rounded-xl bg-ink text-white hover:bg-ink-soft"
           >
             <PlusIcon className="h-3.5 w-3.5" /> محادثة جديدة
           </button>
         </div>
 
         {composing && (
-          <div className="p-5 space-y-3 border-b border-slate-100 bg-slate-50">
+          <div className="p-5 space-y-3 border-b border-[#E5E0D6] bg-paper-rail">
             <input
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
               placeholder="الموضوع (مثال: عايز أفعّل خطة Plus)"
-              className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm"
+              className="w-full border border-[#E5E0D6] rounded-xl px-3 py-2.5 text-sm"
             />
             <select
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
-              className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm"
+              className="w-full border border-[#E5E0D6] rounded-xl px-3 py-2.5 text-sm"
             >
               {Object.entries(TOPIC_LABEL).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -199,17 +199,17 @@ export default function ContactPanel({ defaultTopic = 'plan' }: { defaultTopic?:
               onChange={(e) => setBody(e.target.value)}
               placeholder="اكتب رسالتك…"
               rows={3}
-              className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm"
+              className="w-full border border-[#E5E0D6] rounded-xl px-3 py-2.5 text-sm"
             />
             <div className="flex gap-2">
               <button
                 onClick={() => void submitThread()}
                 disabled={busy || !subject.trim() || !body.trim()}
-                className="bg-indigo-600 text-white text-xs font-black px-5 py-2.5 rounded-xl hover:bg-indigo-700 disabled:opacity-40"
+                className="bg-clay text-white text-xs font-black px-5 py-2.5 rounded-xl hover:bg-clay-dark disabled:opacity-40"
               >
                 إرسال
               </button>
-              <button onClick={() => setComposing(false)} className="text-xs font-black px-4 py-2.5 rounded-xl bg-slate-100 text-slate-600">
+              <button onClick={() => setComposing(false)} className="text-xs font-black px-4 py-2.5 rounded-xl bg-paper-bubble text-ink-muted">
                 إلغاء
               </button>
             </div>
@@ -220,13 +220,13 @@ export default function ContactPanel({ defaultTopic = 'plan' }: { defaultTopic?:
           <div className="flex flex-col" style={{ maxHeight: '26rem' }}>
             <button
               onClick={() => setOpenThread(null)}
-              className="flex items-center gap-1.5 text-[11px] font-black text-slate-500 px-5 py-3 hover:text-slate-900"
+              className="flex items-center gap-1.5 text-[11px] font-black text-ink-faint px-5 py-3 hover:text-ink"
             >
               <ArrowRightIcon className="h-4 w-4" /> كل المحادثات
             </button>
             <div className="px-5 pb-2">
-              <div className="font-black text-slate-900 text-sm">{openThread.thread.subject}</div>
-              <div className="text-[10px] text-slate-500">
+              <div className="font-black text-ink text-sm">{openThread.thread.subject}</div>
+              <div className="text-[10px] text-ink-faint">
                 {TOPIC_LABEL[openThread.thread.topic] ?? openThread.thread.topic} ·{' '}
                 {openThread.thread.status === 'open' ? 'مفتوحة' : 'مغلقة'}
               </div>
@@ -236,11 +236,11 @@ export default function ContactPanel({ defaultTopic = 'plan' }: { defaultTopic?:
                 <div key={m.id} className={`flex ${m.authorKind === 'team' ? 'justify-start' : 'justify-end'}`}>
                   <div
                     className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm ${
-                      m.authorKind === 'team' ? 'bg-slate-100 text-slate-800' : 'bg-indigo-600 text-white'
+                      m.authorKind === 'team' ? 'bg-paper-bubble text-ink' : 'bg-clay text-white'
                     }`}
                   >
                     {m.body}
-                    <div className={`text-[9px] mt-1 ${m.authorKind === 'team' ? 'text-slate-400' : 'text-indigo-200'}`}>
+                    <div className={`text-[9px] mt-1 ${m.authorKind === 'team' ? 'text-ink-faint' : 'text-[#cdc9be]'}`}>
                       {new Date(m.createdAt).toLocaleString('ar-EG')}
                     </div>
                   </div>
@@ -248,18 +248,18 @@ export default function ContactPanel({ defaultTopic = 'plan' }: { defaultTopic?:
               ))}
               <div ref={endRef} />
             </div>
-            <div className="flex gap-2 p-4 border-t border-slate-100">
+            <div className="flex gap-2 p-4 border-t border-[#E5E0D6]">
               <input
                 value={reply}
                 onChange={(e) => setReply(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && void sendReply()}
                 placeholder="اكتب ردك…"
-                className="flex-1 border border-slate-200 rounded-xl px-3 py-2.5 text-sm"
+                className="flex-1 border border-[#E5E0D6] rounded-xl px-3 py-2.5 text-sm"
               />
               <button
                 onClick={() => void sendReply()}
                 disabled={busy || !reply.trim()}
-                className="bg-indigo-600 text-white px-4 rounded-xl hover:bg-indigo-700 disabled:opacity-40"
+                className="bg-clay text-white px-4 rounded-xl hover:bg-clay-dark disabled:opacity-40"
               >
                 <PaperAirplaneIcon className="h-4 w-4" />
               </button>
@@ -268,25 +268,25 @@ export default function ContactPanel({ defaultTopic = 'plan' }: { defaultTopic?:
         ) : (
           <div>
             {threads.length === 0 ? (
-              <div className="p-6 text-center text-xs text-slate-400">لا توجد محادثات بعد — ابدأ واحدة وفريقنا هيرد عليك.</div>
+              <div className="p-6 text-center text-xs text-ink-faint">لا توجد محادثات بعد — ابدأ واحدة وفريقنا هيرد عليك.</div>
             ) : (
               threads.map((t) => (
                 <button
                   key={t.id}
                   onClick={() => void open(t.id)}
-                  className="w-full text-right px-5 py-3 border-b border-slate-100 last:border-0 hover:bg-slate-50 transition-all"
+                  className="w-full text-right px-5 py-3 border-b border-[#E5E0D6] last:border-0 hover:bg-paper-rail transition-all"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-black text-slate-900 text-sm">{t.subject}</span>
+                    <span className="font-black text-ink text-sm">{t.subject}</span>
                     <span
                       className={`text-[9px] font-black px-2 py-0.5 rounded-full ${
-                        t.status === 'open' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'
+                        t.status === 'open' ? 'bg-emerald-100 text-emerald-700' : 'bg-paper-bubble text-ink-faint'
                       }`}
                     >
                       {t.status === 'open' ? 'مفتوحة' : 'مغلقة'}
                     </span>
                   </div>
-                  <div className="text-[10px] text-slate-500 mt-0.5">
+                  <div className="text-[10px] text-ink-faint mt-0.5">
                     {TOPIC_LABEL[t.topic] ?? t.topic} · {t.messageCount ?? 0} رسالة ·{' '}
                     {new Date(t.lastMessageAt).toLocaleDateString('ar-EG')}
                   </div>

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { PaperAirplaneIcon, SparklesIcon, ArrowDownTrayIcon } from '@heroicons/react/24/outline';
+import { SparklesIcon, ArrowDownTrayIcon, ArrowUpIcon } from '@heroicons/react/24/outline';
 import {
   agentOpenConversation,
   agentConversation,
@@ -116,76 +116,114 @@ export function AgentConsole({
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#f8fafc]" dir="rtl">
-      <header className="shrink-0 bg-slate-900 text-white px-6 py-5 flex items-center gap-3">
-        <SparklesIcon className="h-8 w-8 text-indigo-400" />
-        <div>
-          <h1 className="text-2xl font-black tracking-tight">Monarch</h1>
-          <p className="text-[11px] text-slate-300 font-bold">موظفك الذكي — قول اللي عايزه وهو يجهّز المستند</p>
+    <div className="flex flex-col h-full bg-paper font-sans text-ink" dir="rtl">
+      <header className="shrink-0 border-b border-[#DCD4C2] bg-paper-rail/70 backdrop-blur px-5 py-3.5 flex items-center gap-3">
+        <span className="grid size-8 place-items-center rounded-lg bg-clay text-white">
+          <SparklesIcon className="h-4 w-4" />
+        </span>
+        <div className="leading-tight">
+          <h1 className="font-serif text-lg text-ink">Monarch</h1>
+          <p className="text-[11px] text-ink-faint">موظفك الذكي — قول اللي عايزه وهو يجهّز المستند</p>
         </div>
       </header>
 
-      <div className="flex-grow overflow-y-auto custom-scroll p-6 space-y-4">
-        {messages
-          .filter((m) => m.role === 'user' || m.role === 'assistant')
-          .map((m, i) => (
-            <div
-              key={m.id ?? i}
-              className={`max-w-[80%] rounded-3xl px-5 py-3 font-bold text-sm whitespace-pre-wrap ${
-                m.role === 'user'
-                  ? 'bg-indigo-600 text-white ms-auto'
-                  : 'bg-white border border-slate-200 text-slate-800'
-              }`}
-            >
-              {m.content}
+      <div className="flex-grow overflow-y-auto custom-scroll px-4 pt-10 pb-4">
+        <div className="mx-auto w-full max-w-thread space-y-5">
+          {messages
+            .filter((m) => m.role === 'user' || m.role === 'assistant')
+            .map((m, i) => (
+              <div
+                key={m.id ?? i}
+                className={
+                  m.role === 'user'
+                    ? 'flex flex-col items-end gap-1'
+                    : 'flex flex-col items-start gap-1'
+                }
+              >
+                <div
+                  className={
+                    m.role === 'user'
+                      ? 'max-w-[80%] rounded-2xl bg-paper-bubble px-4 py-2.5 text-[15px] whitespace-pre-wrap text-ink'
+                      : 'max-w-full font-serif text-[17px] leading-[1.9] whitespace-pre-wrap text-ink'
+                  }
+                >
+                  {m.content}
+                </div>
+              </div>
+            ))}
+
+          {busy && !pending && (
+            <div className="flex flex-col items-start gap-2" role="status" aria-live="polite">
+              <div className="flex items-center gap-2 rounded-2xl bg-paper-card border border-[#E5E0D6] px-4 py-3">
+                <span className="typing-dot" />
+                <span className="typing-dot" />
+                <span className="typing-dot" />
+              </div>
+              <p className="text-[11px] text-ink-faint">Monarch بيجهّز…</p>
             </div>
-          ))}
+          )}
 
-        {pending && (
-          <PendingActionCard
-            action={toView(pending)}
-            onDecide={decide}
-            busy={busy}
-          />
-        )}
+          {pending && (
+            <PendingActionCard
+              action={toView(pending)}
+              onDecide={decide}
+              busy={busy}
+            />
+          )}
 
-        {pending && pending.tool === 'doc.send' && pending.document_id && (
-          <button
-            type="button"
-            onClick={() => onOpenDocument(pending.document_id as string)}
-            className="flex items-center gap-2 text-xs font-black text-indigo-600 hover:text-indigo-800"
-          >
-            <ArrowDownTrayIcon className="h-4 w-4" /> افتح المستند
-          </button>
-        )}
+          {pending && pending.tool === 'doc.send' && pending.document_id && (
+            <button
+              type="button"
+              onClick={() => onOpenDocument(pending.document_id as string)}
+              className="flex items-center gap-2 text-xs font-semibold text-clay hover:text-clay-dark"
+            >
+              <ArrowDownTrayIcon className="h-4 w-4" /> افتح المستند
+            </button>
+          )}
 
-        {error && <p className="text-xs font-black text-red-600">{error}</p>}
-        <div ref={endRef} />
+          {error && (
+            <p className="rounded-lg border border-[#e7c9c2] bg-[#fbf0ed] px-3 py-2 text-xs text-[#a2402a]">
+              {error}
+            </p>
+          )}
+          <div ref={endRef} />
+        </div>
       </div>
 
-      <div className="shrink-0 border-t border-slate-200 bg-white p-4 flex items-end gap-3">
-        <textarea
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              void submit();
-            }
-          }}
-          rows={2}
-          placeholder="اكتب هدفك… مثلاً: اعمل عرض سعر لصيانة مكيفات لشركة النور"
-          className="flex-grow resize-none rounded-2xl border border-slate-300 p-3 text-sm font-bold focus:border-indigo-500 focus:outline-none"
-        />
-        <button
-          type="button"
-          onClick={() => void submit()}
-          disabled={busy || !draft.trim()}
-          className="bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white rounded-2xl p-3 transition-all"
-          aria-label="إرسال"
-        >
-          <PaperAirplaneIcon className="h-6 w-6" />
-        </button>
+      <div className="shrink-0 px-4 pb-3 pt-4">
+        <div className="mx-auto w-full max-w-thread">
+          <div className="flex items-end gap-2 rounded-2xl border border-[#E5E0D6] bg-white px-3.5 py-3 shadow-[0_1px_2px_rgba(26,26,24,.04)]">
+            <textarea
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  void submit();
+                }
+              }}
+              rows={1}
+              placeholder="اكتب هدفك… مثلاً: اعمل عرض سعر لصيانة مكيفات لشركة النور"
+              className="block max-h-72 min-h-6 w-full flex-grow resize-none bg-transparent text-[15px] text-ink outline-none placeholder:text-[#9a9893]"
+            />
+            <button
+              type="button"
+              onClick={() => void submit()}
+              disabled={busy || !draft.trim()}
+              className="flex size-8 shrink-0 items-center justify-center rounded-md bg-clay text-white transition-colors hover:bg-clay-dark disabled:opacity-40"
+              aria-label="إرسال"
+            >
+              {busy ? (
+                <span className="size-2.5 rounded-[2px] bg-current" />
+              ) : (
+                <ArrowUpIcon className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+          <p className="pt-2 text-center text-[11px] text-ink-faint">
+            Monarch بيساعدك، بس راجع المستند قبل ما تبعته.
+          </p>
+        </div>
       </div>
     </div>
   );

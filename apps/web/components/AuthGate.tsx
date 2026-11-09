@@ -45,20 +45,20 @@ export default function AuthGate({ onAuthenticated }: Props) {
   };
 
   return (
-    <div className="min-h-screen bg-slate-900 flex items-center justify-center p-6 font-tajawal" dir="rtl">
-      <div className="bg-white rounded-[3rem] p-12 max-w-lg w-full shadow-2xl border-[16px] border-indigo-50">
+    <div className="min-h-screen bg-ink flex items-center justify-center p-6 font-tajawal" dir="rtl">
+      <div className="bg-white rounded-[3rem] p-12 max-w-lg w-full shadow-2xl border-[16px] border-paper-bubble">
         <div className="text-center mb-10">
-          <h1 className="text-5xl font-black text-slate-900 mb-3 tracking-tighter">Monarch</h1>
-          <p className="text-slate-400 text-sm font-bold">هويتك… أرقامك… مضمونة قبل الإرسال</p>
+          <h1 className="text-5xl font-black text-ink mb-3 tracking-tighter">Monarch</h1>
+          <p className="text-ink-faint text-sm font-bold">هويتك… أرقامك… مضمونة قبل الإرسال</p>
         </div>
 
-        <div className="flex bg-slate-100 rounded-2xl p-2 mb-8">
+        <div className="flex bg-paper-bubble rounded-2xl p-2 mb-8">
           {(['login', 'register'] as const).map((m) => (
             <button
               key={m}
               type="button"
               onClick={() => { setMode(m); setError(null); }}
-              className={`flex-1 py-3 text-sm font-black rounded-xl transition-all ${mode === m ? 'bg-white text-indigo-700 shadow' : 'text-slate-400'}`}
+              className={`flex-1 py-3 text-sm font-black rounded-xl transition-all ${mode === m ? 'bg-white text-clay-dark shadow' : 'text-ink-faint'}`}
             >
               {m === 'login' ? 'تسجيل الدخول' : 'حساب جديد'}
             </button>
@@ -70,7 +70,7 @@ export default function AuthGate({ onAuthenticated }: Props) {
             <input
               required
               placeholder="اسم الشركة"
-              className="w-full p-5 bg-slate-100 rounded-3xl border-none focus:ring-8 ring-indigo-50 transition-all font-black"
+              className="w-full p-5 bg-paper-bubble rounded-3xl border-none focus:ring-8 ring-paper-bubble transition-all font-black"
               value={orgName}
               onChange={(e) => setOrgName(e.target.value)}
             />
@@ -79,7 +79,7 @@ export default function AuthGate({ onAuthenticated }: Props) {
             required
             type="email"
             placeholder="البريد الإلكتروني"
-            className="w-full p-5 bg-slate-100 rounded-3xl border-none focus:ring-8 ring-indigo-50 transition-all font-bold"
+            className="w-full p-5 bg-paper-bubble rounded-3xl border-none focus:ring-8 ring-paper-bubble transition-all font-bold"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
@@ -88,7 +88,7 @@ export default function AuthGate({ onAuthenticated }: Props) {
             type="password"
             placeholder={mode === 'register' ? 'كلمة المرور (8 أحرف على الأقل)' : 'كلمة المرور'}
             minLength={mode === 'register' ? 8 : undefined}
-            className="w-full p-5 bg-slate-100 rounded-3xl border-none focus:ring-8 ring-indigo-50 transition-all font-bold"
+            className="w-full p-5 bg-paper-bubble rounded-3xl border-none focus:ring-8 ring-paper-bubble transition-all font-bold"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
@@ -98,7 +98,7 @@ export default function AuthGate({ onAuthenticated }: Props) {
           <button
             type="submit"
             disabled={busy}
-            className="w-full bg-indigo-600 text-white font-black py-6 rounded-[2rem] shadow-2xl shadow-indigo-200 hover:bg-indigo-700 transition-all disabled:opacity-50 text-lg"
+            className="w-full bg-clay text-white font-black py-6 rounded-[2rem] shadow-2xl shadow-clay/30 hover:bg-clay-dark transition-all disabled:opacity-50 text-lg"
           >
             {busy ? 'جارٍ…' : mode === 'login' ? 'دخول' : 'إنشاء الحساب'}
           </button>

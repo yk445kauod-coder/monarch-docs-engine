@@ -51,7 +51,7 @@ function CopyButton({ value, label = 'نسخ' }: { value: string; label?: string
           setTimeout(() => setCopied(false), 1500);
         });
       }}
-      className="shrink-0 flex items-center gap-1.5 text-[10px] font-black px-3 py-2 rounded-xl bg-slate-900 text-white hover:bg-slate-700 transition-all active:scale-95"
+      className="shrink-0 flex items-center gap-1.5 text-[10px] font-black px-3 py-2 rounded-xl bg-ink text-white hover:bg-ink-soft transition-all active:scale-95"
     >
       {copied ? <ClipboardDocumentCheckIcon className="h-4 w-4 text-emerald-400" /> : <ClipboardDocumentIcon className="h-4 w-4" />}
       {copied ? 'تم النسخ' : label}
@@ -61,7 +61,7 @@ function CopyButton({ value, label = 'نسخ' }: { value: string; label?: string
 
 function CodeLine({ children }: { children: React.ReactNode }) {
   return (
-    <pre className="text-[10px] font-mono bg-slate-900 text-slate-100 p-3 rounded-xl overflow-x-auto whitespace-pre leading-relaxed" dir="ltr">
+    <pre className="text-[10px] font-mono bg-ink text-[#E5E0D6] p-3 rounded-xl overflow-x-auto whitespace-pre leading-relaxed" dir="ltr">
       {children}
     </pre>
   );
@@ -151,8 +151,8 @@ export default function ChannelsPanel({ plan }: Props) {
 
   return (
     <div className="space-y-6 animate-in slide-in-from-right duration-300">
-      <section className="bg-slate-900 p-8 rounded-[2rem] text-white shadow-2xl relative overflow-hidden">
-        <div className="absolute -top-16 -left-16 w-40 h-40 bg-indigo-500/20 rounded-full blur-3xl" />
+      <section className="bg-ink p-8 rounded-[2rem] text-white shadow-2xl relative overflow-hidden">
+        <div className="absolute -top-16 -left-16 w-40 h-40 bg-clay/20 rounded-full blur-3xl" />
         <label className="flex items-center gap-2 text-sm font-black uppercase tracking-widest">
           <LinkIcon className="h-5 w-5" />قنوات الدخول
         </label>
@@ -175,7 +175,7 @@ export default function ChannelsPanel({ plan }: Props) {
               >
                 {busy === type ? <ArrowPathIcon className="h-6 w-6 animate-spin" /> : <Icon className="h-6 w-6" />}
                 {TYPE_LABEL[type]}
-                {!enabled && <span className="text-[8px] text-amber-300/80">ترقية مطلوبة</span>}
+                {!enabled && <span className="text-[8px] text-clay/80">ترقية مطلوبة</span>}
               </button>
             );
           })}
@@ -183,7 +183,7 @@ export default function ChannelsPanel({ plan }: Props) {
       </section>
 
       {error === 'plan_feature_unavailable' && (
-        <div className="bg-amber-50 border-4 border-amber-200 rounded-[1.5rem] p-5 text-xs font-black text-amber-800">
+        <div className="bg-clay/[0.07] border-4 border-clay/30 rounded-[1.5rem] p-5 text-xs font-black text-clay-dark">
           القناة دي مش متاحة في باقتك الحالية. رقّي الباقة من صفحة الأسعار.
         </div>
       )}
@@ -275,17 +275,17 @@ curl -X POST ${apiBaseUrl}/webhooks/${created.source} \\
 
       <section className="space-y-4">
         <div className="flex justify-between items-center px-2">
-          <h3 className="font-black text-slate-900 text-sm uppercase tracking-widest">القنوات النشطة</h3>
-          <button onClick={() => void refresh()} className="text-[10px] font-black text-indigo-600 hover:underline flex items-center gap-1">
+          <h3 className="font-black text-ink text-sm uppercase tracking-widest">القنوات النشطة</h3>
+          <button onClick={() => void refresh()} className="text-[10px] font-black text-clay hover:underline flex items-center gap-1">
             <ArrowPathIcon className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> تحديث
           </button>
         </div>
 
         {loading && channels.length === 0 && (
-          <div className="text-center py-16 text-slate-300 text-sm font-black bg-slate-50 rounded-[2rem] border-4 border-dashed border-slate-200">جارٍ التحميل…</div>
+          <div className="text-center py-16 text-[#cdc9be] text-sm font-black bg-paper-rail rounded-[2rem] border-4 border-dashed border-[#E5E0D6]">جارٍ التحميل…</div>
         )}
         {!loading && channels.length === 0 && (
-          <div className="text-center py-16 text-slate-300 text-sm font-black bg-slate-50 rounded-[2rem] border-4 border-dashed border-slate-200">
+          <div className="text-center py-16 text-[#cdc9be] text-sm font-black bg-paper-rail rounded-[2rem] border-4 border-dashed border-[#E5E0D6]">
             مفيش قنوات بعد — ابدأ من فوق
           </div>
         )}
@@ -293,24 +293,24 @@ curl -X POST ${apiBaseUrl}/webhooks/${created.source} \\
         {channels.map((ch) => {
           const Icon = TYPE_ICON[ch.type];
           return (
-            <div key={ch.id} className="p-5 rounded-[1.5rem] border-4 border-slate-100 bg-white flex flex-col gap-3">
+            <div key={ch.id} className="p-5 rounded-[1.5rem] border-4 border-[#E5E0D6] bg-white flex flex-col gap-3">
               <div className="flex justify-between items-start">
                 <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-2xl bg-slate-900 text-white flex items-center justify-center"><Icon className="h-6 w-6" /></div>
+                  <div className="w-11 h-11 rounded-2xl bg-ink text-white flex items-center justify-center"><Icon className="h-6 w-6" /></div>
                   <div>
-                    <p className="font-black text-slate-800 text-sm">{ch.label || TYPE_LABEL[ch.type]}</p>
-                    <p className="text-[10px] font-mono text-slate-400 mt-0.5" dir="ltr">{ch.source}</p>
+                    <p className="font-black text-ink text-sm">{ch.label || TYPE_LABEL[ch.type]}</p>
+                    <p className="text-[10px] font-mono text-ink-faint mt-0.5" dir="ltr">{ch.source}</p>
                   </div>
                 </div>
                 <button onClick={() => void remove(ch.id)} className="text-red-300 hover:text-red-600 p-2 rounded-full hover:bg-red-50 transition-all">
                   <TrashIcon className="h-5 w-5" />
                 </button>
               </div>
-              <div className="flex justify-between items-center border-t border-slate-100 pt-3">
-                <span className={`text-[10px] font-black px-3 py-1 rounded-full ${ch.enabled ? 'text-emerald-700 bg-emerald-100' : 'text-slate-500 bg-slate-100'}`}>
+              <div className="flex justify-between items-center border-t border-[#E5E0D6] pt-3">
+                <span className={`text-[10px] font-black px-3 py-1 rounded-full ${ch.enabled ? 'text-emerald-700 bg-emerald-100' : 'text-ink-faint bg-paper-bubble'}`}>
                   {ch.enabled ? 'نشطة' : 'متوقفة'}
                 </span>
-                <span className="text-[10px] font-black text-slate-400">
+                <span className="text-[10px] font-black text-ink-faint">
                   {ch.lastUsedAt ? `آخر استخدام ${new Date(ch.lastUsedAt).toLocaleDateString()}` : 'لم تُستخدم بعد'}
                 </span>
               </div>
@@ -319,11 +319,11 @@ curl -X POST ${apiBaseUrl}/webhooks/${created.source} \\
         })}
       </section>
 
-      <section className="bg-slate-50 rounded-[1.5rem] p-5 space-y-2">
-        <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
+      <section className="bg-paper-rail rounded-[1.5rem] p-5 space-y-2">
+        <h4 className="text-[10px] font-black uppercase tracking-widest text-ink-faint flex items-center gap-2">
           <PlusIcon className="h-4 w-4" />إزاي بتشتغل؟
         </h4>
-        <p className="text-[11px] font-bold text-slate-500 leading-relaxed">
+        <p className="text-[11px] font-bold text-ink-faint leading-relaxed">
           أي طلب داخل من قناة بيمر بنفس المسار: استخراج ← حساب ← مراجعة ← مستند بهوية شركتك.
           مفيش مستند بيخرج من غير verdict، ومفيش رقم بيتحسب بالـ AI.
         </p>
