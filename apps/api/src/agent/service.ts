@@ -127,6 +127,11 @@ export async function runTurn(
     }
 
     return { status: 'ok', reply: result.reply, messages: result.messages };
+  } catch (error) {
+    // A failure outside the provider loop (a DB blip, a bad tool result) must
+    // still read as a managed error, not a 500 — same discipline as runTurn.
+    console.log('agent:turn_unexpected', error instanceof Error ? error.message : error);
+    return { status: 'error', reply: 'مش قادر أرد دلوقتي، حاول تاني بعد شوية.', messages: [] };
   } finally {
     await store.releaseLock(conversationId);
   }
@@ -171,6 +176,9 @@ export async function confirmAction(
   if (!locked) return { status: 'error', reply: 'المحادثة مشغولة، حاول تاني.', messages: [] };
   try {
     return await decidePendingAction(env, orgId, userId, conversationId, decision, deps);
+  } catch (error) {
+    console.log('agent:confirm_unexpected', error instanceof Error ? error.message : error);
+    return { status: 'error', reply: 'مش قادر أنفّذ الإجراء دلوقتي، حاول تاني بعد شوية.', messages: [] };
   } finally {
     await store.releaseLock(conversationId);
   }

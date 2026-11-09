@@ -229,4 +229,16 @@ describe('agent turn service', () => {
     expect(out.status).toBe('ok');
     expect(out.reply).toBe('تم تنفيذ الإجراء.');
   });
+
+  it('turns an unexpected store failure into a managed error, not a throw', async () => {
+    const store = memoryStore();
+    store.loadMessages = vi.fn(async () => { throw new Error('neon: connection reset'); });
+    const out = await runTurn(env, 'org-1', 'u-1', 'conv-1', 'أهلا', {
+      provider: { name: 'p', chat: vi.fn(async () => ({ text: 'hi', toolCalls: [] })) } as any,
+      store,
+      services: fakeServices(),
+    });
+    expect(out.status).toBe('error');
+    expect(out.reply).toBeTruthy();
+  });
 });
