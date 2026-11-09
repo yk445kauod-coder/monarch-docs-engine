@@ -68,6 +68,26 @@ describe('runAgentTurn', () => {
     const out = await runAgentTurn({ ...base, provider, maxSteps: 2 } as any);
     expect(out.status).toBe('ok');
     expect(provider.chat).toHaveBeenCalledTimes(2);
+    // The turn never truncates silently: the reply and the transcript both carry
+    // a note that it stopped early.
+    expect(out.reply).toContain('t1');
+    expect(out.reply).toMatch(/توقفت|وقفت|الحد/);
+    expect(out.messages.at(-1)).toMatchObject({ role: 'assistant' });
+    expect(out.messages.at(-1)?.content).toMatch(/توقفت|وقفت|الحد/);
+  });
+
+  it('notes the early stop when the wall-clock deadline is hit', async () => {
+    const provider = {
+      name: 'p',
+      chat: vi.fn(async () => ({ text: 'x', toolCalls: [{ id: 'c1', name: 'doc.list', args: {} }] })),
+    };
+    // A clock that jumps past the deadline on the second read.
+    let ticks = 0;
+    const now = () => (ticks++ === 0 ? 0 : 100_000);
+    const out = await runAgentTurn({ ...base, provider, now } as any);
+    expect(out.status).toBe('ok');
+    expect(out.reply).toBeTruthy();
+    expect(out.reply).toMatch(/توقفت|وقفت|الحد/);
   });
 });
 

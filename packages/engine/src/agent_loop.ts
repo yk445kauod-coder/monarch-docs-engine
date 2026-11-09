@@ -51,6 +51,8 @@ export interface AgentTurnResult {
 
 const DEFAULT_MAX_STEPS = 8;
 const DEFAULT_DEADLINE_MS = 45_000;
+/** Appended when a turn is cut short, so a truncated turn is never silent. */
+const STOPPED_EARLY_NOTE = ' (وقفت بدري عشان الدور طال؛ اكتبلي "كمّل" وأنا أكمل.)';
 
 export async function runAgentTurn(deps: AgentTurnDeps): Promise<AgentTurnResult> {
   const maxSteps = deps.maxSteps ?? DEFAULT_MAX_STEPS;
@@ -66,7 +68,7 @@ export async function runAgentTurn(deps: AgentTurnDeps): Promise<AgentTurnResult
   for (let step = 0; step < maxSteps; step++) {
     if (now() - started > deadlineMs) {
       log('deadline');
-      return { status: 'ok', messages: appended, reply };
+      return stoppedEarly(appended, reply);
     }
 
     let assistant: AgentReply;
@@ -125,6 +127,16 @@ export async function runAgentTurn(deps: AgentTurnDeps): Promise<AgentTurnResult
   }
 
   log('max_steps');
-  if (!reply) reply = '';
-  return { status: 'ok', messages: appended, reply };
+  return stoppedEarly(appended, reply);
+}
+
+/**
+ * Ends a turn that hit its step or time bound. The spec forbids a silent
+ * truncation, so the last thing the model said is kept and a short note is
+ * appended — to the reply and to the transcript — telling the owner it stopped.
+ */
+function stoppedEarly(appended: AgentMessage[], reply: string): AgentTurnResult {
+  const note = reply.trim() ? reply + STOPPED_EARLY_NOTE : STOPPED_EARLY_NOTE.trim();
+  appended.push({ role: 'assistant', content: note });
+  return { status: 'ok', messages: appended, reply: note };
 }
