@@ -113,6 +113,11 @@ The production DB (`ep-dark-cloud-bbyp4fr0`, Neon project **`gentle-dust-5769724
 - Extraction dominates crawl time (~35s for 1 page, `BATCH=2`). Live proof: egytronic.pages.dev → 9 entities / 11 relations.
 - Habit: "implemented + unit-tested" ≠ "wired". Grep the entry point's call site from the runtime path before calling a subsystem done.
 
+## Scout → brand ("apply") rules
+- `profileFromModel` (pure, in engine) folds entities → `{brandName, location, services, products, categories, cited}`; only cited entities count.
+- `POST /scout/apply` fills **gaps only** (`coalesce(col, incoming)`) and never overwrites hand-set values. Placeholder names (`Monarch`, `شركتي`, `''`) ARE replaced. `source` → `'website'` only when the call changed something.
+- UI button "طبّق على هوية الشركة" in ScoutPanel; entities are grouped by type with citations as tooltips.
+
 ## zod-strip / unvalidated cast gotcha
 - `importInput.safeParse(body)` **drops keys absent from the schema**. A cast like `String((body.data as {jobId?: string}).jobId ?? '')` therefore reads `undefined`, not the sent value — it passed `''` into a `uuid` column and 500'd. Always put the field in the zod schema and read `body.data.field`. Export the schema so a test can assert it without a DB.
 - Scout UI lives in `apps/web/components/ScoutPanel.tsx`, nav section id `scout` ("فحص الموقع"). Scout is fully deployed (migrations applied, Worker live).

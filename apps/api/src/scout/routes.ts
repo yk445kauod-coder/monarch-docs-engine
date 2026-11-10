@@ -8,7 +8,15 @@
  */
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { DEFAULT_BUDGET, assembleSite, canonicalizeUrl, isPrivateAddress, type Entity, type Relation } from '@monarch/engine';
+import {
+  DEFAULT_BUDGET,
+  assembleSite,
+  canonicalizeUrl,
+  isPrivateAddress,
+  profileFromModel,
+  type Entity,
+  type Relation,
+} from '@monarch/engine';
 import { db, type Env } from '../db.js';
 import { authMiddleware, type AppEnv } from '../middleware.js';
 import { consumeScoutPages, loadOrgPlan } from '../quota.js';
@@ -104,6 +112,69 @@ scoutRoutes.get('/scout/model/:id', async (c) => {
   const model = await loadModel(sql, c.req.param('id'));
   if (!model) return c.json({ error: 'not_found' }, 404);
   return c.json({ model: assembleSite(model.seedUrls, model.pages, model.entities, model.relations, model.notes) });
+});
+
+/** The brand/setup hints derived from a finished crawl, for preview. */
+scoutRoutes.get('/scout/profile/:id', async (c) => {
+  const orgId = c.get('orgId');
+  const model = await loadModel(db(c.env, orgId), c.req.param('id'));
+  if (!model) return c.json({ error: 'not_found' }, 404);
+  return c.json({ profile: profileFromModel({ entities: model.entities }) });
+});
+
+/** Brand names that are a placeholder rather than a real choice. */
+const PLACEHOLDER_BRAND_NAMES = new Set(['', 'Monarch', 'شركتي']);
+
+/**
+ * Apply a crawl's profile to the org's default brand. Fills gaps only: a name,
+ * website, or address a human set is never overwritten, and a placeholder name
+ * is replaced rather than kept.
+ */
+scoutRoutes.post('/scout/apply', async (c) => {
+  const body = z.object({ jobId: z.string().uuid() }).safeParse(await c.req.json().catch(() => ({})));
+  if (!body.success) return c.json({ error: 'invalid_input' }, 400);
+  const orgId = c.get('orgId');
+  const sql = db(c.env, orgId);
+  const model = await loadModel(sql, body.data.jobId);
+  if (!model) return c.json({ error: 'job_not_found' }, 404);
+
+  const profile = profileFromModel({ entities: model.entities });
+  const [existing] = await sql`
+    select id, name, website, address from brands
+    where org_id = ${orgId} order by is_default desc, created_at desc limit 1`;
+
+  const website = model.seedUrls[0] ?? null;
+  const name = PLACEHOLDER_BRAND_NAMES.has((existing?.name as string) ?? '')
+    ? (profile.brandName ?? null)
+    : null;
+
+  if (!existing) {
+    const [created] = await sql`
+      insert into brands (org_id, name, website, address, source, fetched_at, is_default)
+      values (${orgId}, ${profile.brandName ?? 'Monarch'}, ${website}, ${profile.location ?? null},
+              'website', now(), true)
+      returning id, name, website, address, source`;
+    return c.json({ applied: created, profile }, 201);
+  }
+
+  // Mark the kit as website-sourced only when this call actually filled a gap;
+  // otherwise a hand-typed kit would be relabelled without being touched.
+  const changed =
+    (name !== null && name !== existing.name) ||
+    (!existing.website && Boolean(website)) ||
+    (!existing.address && Boolean(profile.location));
+
+  const [updated] = await sql`
+    update brands set
+      name = coalesce(${name}, name),
+      website = coalesce(website, ${website}),
+      address = coalesce(address, ${profile.location ?? null}),
+      source = case when ${changed} then 'website' else source end,
+      fetched_at = case when ${changed} then now() else fetched_at end,
+      updated_at = now()
+    where id = ${existing.id} and org_id = ${orgId}
+    returning id, name, website, address, source`;
+  return c.json({ applied: updated, profile });
 });
 
 export const importInput = z.object({

@@ -37,6 +37,11 @@ describe('scout routes', () => {
   it('registers the routes (401, not 404)', async () => {
     expect((await get('/scout/model/abc')).status).not.toBe(404);
   });
+
+  it('guards the profile and apply routes too', async () => {
+    expect((await get('/scout/profile/abc')).status).toBe(401);
+    expect((await post('/scout/apply', { jobId: '00000000-0000-0000-0000-000000000000' })).status).toBe(401);
+  });
 });
 
 describe('parseSeedUrls', () => {

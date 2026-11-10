@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
-import ScoutPanel from '../components/ScoutPanel';
+import ScoutPanel, { groupEntities } from '../components/ScoutPanel';
 
 const render = () => renderToStaticMarkup(createElement(ScoutPanel));
 
@@ -17,5 +17,18 @@ describe('ScoutPanel', () => {
     const html = render();
     expect(html).toContain('غير مفعّلة');
     expect(html).toContain('robots.txt');
+  });
+});
+
+describe('groupEntities', () => {
+  it('groups by type in profile order and drops empty types', () => {
+    const groups = groupEntities([
+      { type: 'location', name: 'Alexandria', attributes: {}, sourceUrl: 'u', confidence: 1 },
+      { type: 'brand', name: 'Egytronic', attributes: {}, sourceUrl: 'u', confidence: 1 },
+      { type: 'service', name: 'تركيب', attributes: {}, sourceUrl: 'u', confidence: 1 },
+      { type: 'service', name: 'صيانة', attributes: {}, sourceUrl: 'u', confidence: 1 },
+    ]);
+    expect(groups.map((g) => g.type)).toEqual(['brand', 'service', 'location']);
+    expect(groups.find((g) => g.type === 'service')!.items).toHaveLength(2);
   });
 });

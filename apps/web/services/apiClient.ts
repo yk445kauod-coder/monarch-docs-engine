@@ -764,6 +764,25 @@ export async function importScoutPrices(input: {
   return request('/scout/import', { method: 'POST', body: JSON.stringify(input) });
 }
 
+export interface ScoutProfile {
+  brandName?: string;
+  location?: string;
+  services: string[];
+  products: string[];
+  categories: string[];
+  cited: number;
+}
+
+export async function getScoutProfile(jobId: string): Promise<{ profile: ScoutProfile }> {
+  return request<{ profile: ScoutProfile }>(`/scout/profile/${jobId}`);
+}
+
+export async function applyScoutProfile(
+  jobId: string,
+): Promise<{ applied: Record<string, unknown>; profile: ScoutProfile }> {
+  return request('/scout/apply', { method: 'POST', body: JSON.stringify({ jobId }) });
+}
+
 export interface ClientRecord {
   id: string;
   name: string;

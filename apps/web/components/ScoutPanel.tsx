@@ -14,6 +14,7 @@ import {
   getScoutJob,
   getScoutModel,
   importScoutPrices,
+  applyScoutProfile,
   ApiError,
   type ScoutJobRecord,
   type ScoutModel,
@@ -45,6 +46,30 @@ const STATUS_LABEL: Record<string, string> = {
   error: 'خطأ',
 };
 
+const ENTITY_LABEL: Record<string, string> = {
+  service: 'خدمة',
+  product: 'منتج',
+  category: 'تصنيف',
+  price: 'سعر',
+  location: 'مكان',
+  person: 'شخص',
+  contact: 'تواصل',
+  brand: 'علامة',
+};
+
+/** Entities grouped by type, in a stable order, so the list reads like a profile. */
+const ENTITY_ORDER = ['brand', 'service', 'product', 'category', 'price', 'location', 'person', 'contact'];
+
+export function groupEntities(entities: ScoutEntity[]): { type: string; items: ScoutEntity[] }[] {
+  const byType = new Map<string, ScoutEntity[]>();
+  for (const entity of entities) {
+    const bucket = byType.get(entity.type) ?? [];
+    bucket.push(entity);
+    byType.set(entity.type, bucket);
+  }
+  return ENTITY_ORDER.filter((t) => byType.has(t)).map((type) => ({ type, items: byType.get(type)! }));
+}
+
 /** A price entity carries its amount and currency in `attributes`. */
 function priceOf(entity: ScoutEntity): { amount: number; currency: string } | null {
   if (entity.type !== 'price') return null;
@@ -71,6 +96,8 @@ export default function ScoutPanel() {
   const [model, setModel] = useState<ScoutModel | null>(null);
   const [importing, setImporting] = useState(false);
   const [imported, setImported] = useState<{ inserted: number } | null>(null);
+  const [applying, setApplying] = useState(false);
+  const [appliedBrand, setAppliedBrand] = useState<string | null>(null);
   const nextId = useRef(2);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -179,6 +206,20 @@ export default function ScoutPanel() {
     }
   };
 
+  const applyToBrand = async () => {
+    if (!job) return;
+    setApplying(true);
+    setError(null);
+    try {
+      const out = await applyScoutProfile(job.id);
+      setAppliedBrand(String(out.applied.name ?? ''));
+    } catch {
+      setError('failed');
+    } finally {
+      setApplying(false);
+    }
+  };
+
   const prices = model?.entities.filter((e) => priceOf(e)) ?? [];
   const running = job && (job.status === 'queued' || job.status === 'running');
 
@@ -282,6 +323,51 @@ export default function ScoutPanel() {
       )}
 
       {job?.error && <Banner tone="error">{job.error}</Banner>}
+
+      {model && model.entities.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between px-2 gap-3">
+            <h3 className="font-black text-ink text-sm uppercase tracking-widest flex items-center gap-2">
+              <TagIcon className="h-4 w-4" />اللي لقيناه عن شركتك ({model.entities.length})
+            </h3>
+            <button
+              type="button"
+              onClick={applyToBrand}
+              disabled={applying || appliedBrand !== null}
+              className="text-[11px] font-black bg-ink text-white px-4 py-2 rounded-full disabled:opacity-60 shrink-0"
+            >
+              {appliedBrand !== null ? 'اتحدّثت العلامة ✓' : applying ? 'جارٍ التحديث…' : 'طبّق على هوية الشركة'}
+            </button>
+          </div>
+          {appliedBrand !== null && (
+            <p className="text-[11px] font-bold text-clay-dark px-2">
+              الاسم والموقع والعنوان الناقص اتملّوا في الهوية. ما لم نلمس أي قيمة كتبتها بنفسك.
+            </p>
+          )}
+          {groupEntities(model.entities).map((group) => (
+            <div key={group.type} className="p-4 rounded-[1.25rem] border-4 border-[#E5E0D6] bg-white">
+              <p className="text-[10px] font-black uppercase tracking-widest text-clay mb-2">
+                {ENTITY_LABEL[group.type] ?? group.type}
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {group.items.map((entity, i) => {
+                  const p = priceOf(entity);
+                  return (
+                    <span
+                      key={`${entity.name}-${i}`}
+                      title={entity.sourceUrl}
+                      className="text-[11px] font-black bg-paper-bubble text-ink px-3 py-1.5 rounded-full"
+                    >
+                      {entity.name}
+                      {p && <span className="text-clay-dark" dir="ltr"> · {p.amount.toLocaleString('en-US')} {p.currency}</span>}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
 
       {model && model.pages.length > 0 && (
         <section className="space-y-3">
