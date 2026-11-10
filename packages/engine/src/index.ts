@@ -19,3 +19,4 @@ export * from './render_xlsx.js';
 export * from './render_html.js';
 export * from './arabic.js';
 export * from './brand.js';
+export * from './scout/index.js';
