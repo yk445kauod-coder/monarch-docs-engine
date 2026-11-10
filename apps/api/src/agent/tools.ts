@@ -11,34 +11,41 @@
  * text: the owner approves the words they read, so those words must describe
  * exactly the args that will run.
  */
-import type { AgentToolDef } from '@monarch/schema';
-import { decideSend, type ToolOutcome } from '@monarch/engine';
-import type {
-  AuditReport,
-  BrandKit,
-  ComputedDoc,
-  DocumentSpec,
-  PriceItem,
-} from '@monarch/schema';
-import type { ExtractInput } from '@monarch/engine';
+import type { AgentToolDef, AuditReport, BrandKit, ComputedDoc, DocumentSpec, PriceItem } from '@monarch/schema';
+import { DocumentSpecSchema } from '@monarch/schema';
+import { decideSend, type ExtractInput, type ToolOutcome } from '@monarch/engine';
 import { db, type Env } from '../db.js';
 import { consumeDocument, loadOrgPlan } from '../quota.js';
+import { blobStore } from '../storage.js';
 import {
+  CONTENT_TYPES,
   loadBrand,
   auditContext,
   extractSpec,
   computeAndAudit,
   insertDocument,
+  resolveClientId,
   resolveDesign,
   emptyDesign,
   renderOne,
   type RenderFormat,
 } from '../services.js';
 
+/** The document shape the agent sees. */
+export interface AgentDocument {
+  id: string;
+  kind: string;
+  spec: DocumentSpec;
+  status: string;
+  serial: string | null;
+  archived: boolean;
+}
+
 /** The tool-facing service layer. Kept narrow so tests can supply a fake. */
 export interface AgentServices {
   getBrand(orgId: string, brandId?: string): Promise<BrandKit>;
   searchPriceList(orgId: string, query?: string): Promise<PriceItem[]>;
+  listClients(orgId: string, query?: string, limit?: number): Promise<{ id: string; name: string }[]>;
   findClient(orgId: string, name: string): Promise<{ id: string; name: string } | null>;
   createClient(
     orgId: string,
@@ -47,31 +54,58 @@ export interface AgentServices {
   extract(orgId: string, input: ExtractInput): Promise<DocumentSpec>;
   audit(orgId: string, spec: DocumentSpec): Promise<{ computed: ComputedDoc; audit: AuditReport }>;
   createDocument(orgId: string, spec: DocumentSpec, createdBy: string): Promise<{ id: string; serial: string }>;
-  getDocument(orgId: string, id: string): Promise<{ id: string; spec: DocumentSpec; status: string; serial: string } | null>;
-  updateDocument(orgId: string, id: string, spec: DocumentSpec): Promise<{ id: string } | null>;
-  render(orgId: string, spec: DocumentSpec, format: RenderFormat): Promise<Uint8Array>;
+  getDocument(orgId: string, id: string): Promise<AgentDocument | null>;
+  updateDocument(
+    orgId: string,
+    id: string,
+    spec: DocumentSpec,
+  ): Promise<{ ok: true; document: AgentDocument } | { ok: false; error: 'not_found' | 'already_sent' }>;
+  render(
+    orgId: string,
+    id: string,
+    format: RenderFormat,
+    persist: boolean,
+  ): Promise<{ ok: true; bytes: number; key: string | null } | { ok: false; error: string }>;
   listDocuments(
     orgId: string,
-    limit: number,
-  ): Promise<{ id: string; kind: string; serial: string | null; status: string; created_at: string }[]>;
-  send(orgId: string, id: string, opts: { acknowledge: boolean }): Promise<{ ok: true } | { ok: false; error: string }>;
+    opts: { limit: number; query?: string; kind?: string; status?: string },
+  ): Promise<AgentDocument[]>;
+  send(
+    orgId: string,
+    id: string,
+    opts: { acknowledge: boolean; to?: string },
+  ): Promise<{ ok: true } | { ok: false; error: string }>;
+  setArchived(orgId: string, id: string, archived: boolean): Promise<boolean>;
   deleteDocument(orgId: string, id: string): Promise<boolean>;
+}
+
+const RENDER_FORMATS = ['docx', 'pdf', 'pptx', 'xlsx', 'html'] as const;
+const DOC_KINDS = ['quote', 'invoice', 'slides', 'sheet'] as const;
+
+/** Cap a model-supplied limit so it can neither go negative nor scan the table. */
+function clampLimit(value: unknown, fallback: number, max = 100): number {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(1, Math.min(max, Math.floor(n)));
 }
 
 export const AGENT_TOOLS: AgentToolDef[] = [
   { name: 'brand.get', description: 'Get the organisation brand kit (colours, fonts, logo, company details).', parameters: { type: 'object', properties: { brandId: { type: 'string' } } } },
   { name: 'pricelist.search', description: 'Search the active price list by description; returns matching items with unit prices.', parameters: { type: 'object', properties: { query: { type: 'string' } } } },
-  { name: 'client.find', description: 'Find an existing client by name.', parameters: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] } },
-  { name: 'client.create', description: 'Create a client record.', parameters: { type: 'object', properties: { name: { type: 'string' }, address: { type: 'string' }, email: { type: 'string' }, phone: { type: 'string' } }, required: ['name'] } },
-  { name: 'doc.extract', description: 'Extract a document spec from text and return the spec, computed totals and audit report. Never returns a file.', parameters: { type: 'object', properties: { text: { type: 'string' }, kind: { type: 'string', enum: ['quote', 'invoice', 'slides', 'sheet'] }, language: { type: 'string', enum: ['ar', 'en'] }, currency: { type: 'string' } }, required: ['text'] } },
+  { name: 'client.list', description: 'List the organisation clients, optionally filtered by a name fragment. Use it to disambiguate a client before creating a new one.', parameters: { type: 'object', properties: { query: { type: 'string' }, limit: { type: 'number' } } } },
+  { name: 'client.find', description: 'Find one existing client by exact name.', parameters: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] } },
+  { name: 'client.create', description: 'Create a client record. Check client.list first to avoid a duplicate.', parameters: { type: 'object', properties: { name: { type: 'string' }, address: { type: 'string' }, email: { type: 'string' }, phone: { type: 'string' } }, required: ['name'] } },
+  { name: 'doc.extract', description: 'Extract a document spec from text and return the spec, computed totals and audit report. Never returns a file.', parameters: { type: 'object', properties: { text: { type: 'string' }, kind: { type: 'string', enum: [...DOC_KINDS] }, language: { type: 'string', enum: ['ar', 'en'] }, currency: { type: 'string' } }, required: ['text'] } },
   { name: 'doc.create', description: 'Create a draft document from a spec (counts against the plan quota). Returns the new id and serial.', parameters: { type: 'object', properties: { spec: { type: 'object' } }, required: ['spec'] } },
   { name: 'doc.get', description: 'Get a document by id, including its spec.', parameters: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
-  { name: 'doc.update', description: 'Replace a document spec. Sent documents are immutable.', parameters: { type: 'object', properties: { id: { type: 'string' }, spec: { type: 'object' } }, required: ['id', 'spec'] } },
+  { name: 'doc.list', description: 'List documents, newest first. Optionally filter by a text fragment (serial or client), kind, or status.', parameters: { type: 'object', properties: { limit: { type: 'number' }, query: { type: 'string' }, kind: { type: 'string', enum: [...DOC_KINDS] }, status: { type: 'string' } } } },
+  { name: 'doc.update', description: 'Replace a document spec. Recomputes totals and re-audits. A sent document is immutable — duplicate it instead.', parameters: { type: 'object', properties: { id: { type: 'string' }, spec: { type: 'object' } }, required: ['id', 'spec'] } },
+  { name: 'doc.duplicate', description: 'Copy a document into a new draft — the way to re-issue a sent document or reuse an old one. Returns the new id and serial.', parameters: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
   { name: 'doc.audit', description: 'Compute totals and run the audit rules for a spec. The verdict is derived by code, never by a model.', parameters: { type: 'object', properties: { spec: { type: 'object' } }, required: ['spec'] } },
-  { name: 'doc.render', description: 'Render a spec to a file, returned base64-encoded. Formats: docx, pdf, pptx, xlsx, html.', parameters: { type: 'object', properties: { spec: { type: 'object' }, format: { type: 'string', enum: ['docx', 'pdf', 'pptx', 'xlsx', 'html'] } }, required: ['spec', 'format'] } },
-  { name: 'doc.list', description: 'List recent documents for the organisation.', parameters: { type: 'object', properties: { limit: { type: 'number' } } } },
-  { name: 'doc.send', description: 'Send a document to a client. Requires human confirmation.', parameters: { type: 'object', properties: { id: { type: 'string' }, to: { type: 'string' }, acknowledge: { type: 'boolean' } }, required: ['id'] } },
-  { name: 'doc.delete', description: 'Delete a document. Requires human confirmation.', parameters: { type: 'object', properties: { id: { type: 'string' }, serial: { type: 'string' } }, required: ['id'] } },
+  { name: 'doc.render', description: 'Render a stored document to a file and save it against the document. Formats: docx, pdf, pptx, xlsx, html. Returns the format and byte size, not the file body.', parameters: { type: 'object', properties: { id: { type: 'string' }, format: { type: 'string', enum: [...RENDER_FORMATS] } }, required: ['id', 'format'] } },
+  { name: 'doc.archive', description: 'Archive or restore a document (soft delete). Archived documents are hidden from the active list and cannot be sent.', parameters: { type: 'object', properties: { id: { type: 'string' }, archived: { type: 'boolean' } }, required: ['id'] } },
+  { name: 'doc.send', description: 'Send a document to a client. Requires human confirmation. Run doc.audit first.', parameters: { type: 'object', properties: { id: { type: 'string' }, to: { type: 'string' }, acknowledge: { type: 'boolean' } }, required: ['id'] } },
+  { name: 'doc.delete', description: 'Permanently delete a document. Requires human confirmation. Prefer doc.archive.', parameters: { type: 'object', properties: { id: { type: 'string' }, serial: { type: 'string' } }, required: ['id'] } },
   {
     name: 'ask_user',
     description:
@@ -127,6 +161,16 @@ export function summarizeAction(
   }
 }
 
+/**
+ * Validate a model-supplied spec before it reaches the database. The REST
+ * routes do this; the agent must not be the one door that skips it.
+ */
+function parseSpec(raw: unknown): { ok: true; spec: DocumentSpec } | { ok: false; error: string } {
+  const parsed = DocumentSpecSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: 'invalid_spec' };
+  return { ok: true, spec: parsed.data };
+}
+
 /** Dispatch one tool call, tenant-scoped. Gated tools still route through here
  * once approved — but only after the caller re-checks the gate. */
 export async function executeTool(
@@ -143,11 +187,14 @@ export async function executeTool(
         return { ok: true, result: await services.getBrand(orgId, a.brandId as string | undefined) };
       case 'pricelist.search':
         return { ok: true, result: await services.searchPriceList(orgId, a.query as string | undefined) };
+      case 'client.list':
+        return { ok: true, result: await services.listClients(orgId, a.query as string | undefined, clampLimit(a.limit, 20)) };
       case 'client.find': {
         const found = await services.findClient(orgId, String(a.name ?? ''));
         return found ? { ok: true, result: found } : { ok: false, error: 'client_not_found' };
       }
       case 'client.create':
+        if (!String(a.name ?? '').trim()) return { ok: false, error: 'invalid_spec' };
         return { ok: true, result: await services.createClient(orgId, a as { name: string }) };
       case 'doc.extract': {
         const input = {
@@ -161,31 +208,63 @@ export async function executeTool(
         return { ok: true, result: { spec, computed, audit } };
       }
       case 'doc.create': {
-        const created = await services.createDocument(orgId, a.spec as DocumentSpec, String(a.createdBy ?? ''));
+        const parsed = parseSpec(a.spec);
+        if (!parsed.ok) return { ok: false, error: parsed.error };
+        const created = await services.createDocument(orgId, parsed.spec, String(a.createdBy ?? ''));
         return { ok: true, result: created };
       }
       case 'doc.get': {
         const doc = await services.getDocument(orgId, String(a.id ?? ''));
         return doc ? { ok: true, result: doc } : { ok: false, error: 'not_found' };
       }
+      case 'doc.list':
+        return {
+          ok: true,
+          result: await services.listDocuments(orgId, {
+            limit: clampLimit(a.limit, 20),
+            query: a.query ? String(a.query) : undefined,
+            kind: a.kind ? String(a.kind) : undefined,
+            status: a.status ? String(a.status) : undefined,
+          }),
+        };
       case 'doc.update': {
-        const updated = await services.updateDocument(orgId, String(a.id ?? ''), a.spec as DocumentSpec);
-        return updated ? { ok: true, result: updated } : { ok: false, error: 'not_found' };
+        const parsed = parseSpec(a.spec);
+        if (!parsed.ok) return { ok: false, error: parsed.error };
+        const updated = await services.updateDocument(orgId, String(a.id ?? ''), parsed.spec);
+        return updated.ok ? { ok: true, result: updated.document } : { ok: false, error: updated.error };
+      }
+      case 'doc.duplicate': {
+        const source = await services.getDocument(orgId, String(a.id ?? ''));
+        if (!source) return { ok: false, error: 'not_found' };
+        // The copy is a fresh draft: drop the serial so a new one is minted.
+        const { serial: _serial, ...spec } = source.spec as DocumentSpec & { serial?: string };
+        const created = await services.createDocument(orgId, spec as DocumentSpec, '');
+        return { ok: true, result: created };
       }
       case 'doc.audit': {
-        const { computed, audit } = await services.audit(orgId, a.spec as DocumentSpec);
+        const parsed = parseSpec(a.spec);
+        if (!parsed.ok) return { ok: false, error: parsed.error };
+        const { computed, audit } = await services.audit(orgId, parsed.spec);
         return { ok: true, result: { computed, audit } };
       }
       case 'doc.render': {
-        const bytes = await services.render(orgId, a.spec as DocumentSpec, a.format as RenderFormat);
-        return { ok: true, result: { format: a.format, bytes: bytes.length } };
+        const format = a.format as RenderFormat;
+        if (!RENDER_FORMATS.includes(format)) return { ok: false, error: 'invalid_format' };
+        const rendered = await services.render(orgId, String(a.id ?? ''), format, true);
+        return rendered.ok
+          ? { ok: true, result: { format, bytes: rendered.bytes, key: rendered.key } }
+          : { ok: false, error: rendered.error };
       }
-      case 'doc.list':
-        return { ok: true, result: await services.listDocuments(orgId, Number(a.limit ?? 20) || 20) };
+      case 'doc.archive': {
+        const archived = a.archived !== false;
+        const ok = await services.setArchived(orgId, String(a.id ?? ''), archived);
+        return ok ? { ok: true, result: { id: a.id, archived } } : { ok: false, error: 'not_found' };
+      }
       case 'doc.send': {
         // Re-check the gate here: the document may have changed since the proposal.
         const doc = await services.getDocument(orgId, String(a.id ?? ''));
         if (!doc) return { ok: false, error: 'not_found' };
+        if (doc.archived) return { ok: false, error: 'document_archived' };
         const { audit } = await services.audit(orgId, doc.spec);
         const decision = decideSend({
           verdict: audit.verdict,
@@ -193,7 +272,10 @@ export async function executeTool(
           acknowledge: a.acknowledge === true,
         });
         if (!decision.allowed) return { ok: false, error: decision.reason ?? 'blocked' };
-        return await services.send(orgId, doc.id, { acknowledge: a.acknowledge === true });
+        return await services.send(orgId, doc.id, {
+          acknowledge: a.acknowledge === true,
+          to: a.to as string | undefined,
+        });
       }
       case 'doc.delete': {
         const ok = await services.deleteDocument(orgId, String(a.id ?? ''));
@@ -210,6 +292,24 @@ export async function executeTool(
 /** The live services: the same pipeline the REST routes and MCP server use. */
 export function agentServices(env: Env, orgId: string): AgentServices {
   const sql = db(env, orgId);
+
+  const loadDoc = async (id: string): Promise<AgentDocument | null> => {
+    const rows = await sql`
+      select id, kind, spec, status, serial, archived_at
+      from documents where id = ${id} and org_id = ${orgId} limit 1`;
+    const row = rows[0];
+    return row
+      ? {
+          id: row.id as string,
+          kind: row.kind as string,
+          spec: row.spec as DocumentSpec,
+          status: row.status as string,
+          serial: (row.serial as string) ?? null,
+          archived: row.archived_at !== null && row.archived_at !== undefined,
+        }
+      : null;
+  };
+
   return {
     getBrand: (orgId, brandId) => loadBrand(env, orgId, brandId),
     async searchPriceList(orgId, query) {
@@ -217,6 +317,15 @@ export function agentServices(env: Env, orgId: string): AgentServices {
       if (!query) return priceList;
       const needle = query.toLowerCase();
       return priceList.filter((p) => p.description.toLowerCase().includes(needle));
+    },
+    async listClients(orgId, query, limit = 20) {
+      const needle = query ? `%${query.toLowerCase()}%` : null;
+      const rows = await sql`
+        select id, name from clients
+        where org_id = ${orgId}
+          and (${needle}::text is null or lower(name) like ${needle})
+        order by name limit ${clampLimit(limit, 20)}`;
+      return rows.map((r) => ({ id: r.id as string, name: r.name as string }));
     },
     async findClient(orgId, name) {
       const rows = await sql`select id, name from clients where org_id = ${orgId} and name = ${name} limit 1`;
@@ -242,42 +351,98 @@ export function agentServices(env: Env, orgId: string): AgentServices {
       const { document } = await insertDocument(env, orgId, spec, { createdBy: createdBy || null });
       return { id: document!.id as string, serial: document!.serial as string };
     },
-    async getDocument(orgId, id) {
-      const rows = await sql`select id, spec, status, serial from documents where id = ${id} and org_id = ${orgId} limit 1`;
-      const row = rows[0];
-      return row
-        ? { id: row.id as string, spec: row.spec as DocumentSpec, status: row.status as string, serial: row.serial as string }
-        : null;
-    },
+    getDocument: (_orgId, id) => loadDoc(id),
     async updateDocument(orgId, id, spec) {
+      // Mirror PUT /documents/:id: recompute, re-audit, relink the client, and
+      // clear the stored design plan so the deck is re-planned. Leaving the old
+      // `computed`/`audit` columns in place would make the viewer lie.
+      const existing = await sql`select id, status from documents where id = ${id} and org_id = ${orgId} limit 1`;
+      if (!existing[0]) return { ok: false as const, error: 'not_found' as const };
+      if (existing[0].status === 'sent') return { ok: false as const, error: 'already_sent' as const };
+      const { computed, report } = await computeAndAudit(env, orgId, spec);
+      const clientId = await resolveClientId(env, orgId, spec);
       const rows = await sql`
-        update documents set spec = ${JSON.stringify(spec)}::jsonb, updated_at = now()
-        where id = ${id} and org_id = ${orgId} and status <> 'sent' returning id`;
-      return rows[0] ? { id: rows[0].id as string } : null;
+        update documents set
+          kind = ${spec.kind},
+          client_id = ${clientId},
+          status = ${report.verdict},
+          spec = ${JSON.stringify(spec)}::jsonb,
+          computed = ${JSON.stringify(computed)}::jsonb,
+          audit = ${JSON.stringify(report)}::jsonb,
+          design_plan = null,
+          plan_fingerprint = null,
+          updated_at = now()
+        where id = ${id} and org_id = ${orgId}
+        returning id`;
+      if (!rows[0]) return { ok: false as const, error: 'not_found' as const };
+      const document = await loadDoc(id);
+      return { ok: true as const, document: document! };
     },
-    async render(orgId, spec, format) {
+    async render(orgId, id, format, persist) {
+      const doc = await loadDoc(id);
+      if (!doc) return { ok: false, error: 'not_found' };
       const brand = await loadBrand(env, orgId);
-      const computed = (await computeAndAudit(env, orgId, spec)).computed;
+      const { computed } = await computeAndAudit(env, orgId, doc.spec);
+      const spec: DocumentSpec & { serial?: string } = { ...doc.spec, serial: doc.serial ?? undefined };
       const needsDesign = format === 'pptx' || format === 'html';
       const design = needsDesign ? (await resolveDesign(env, spec, brand)).design : emptyDesign();
-      return renderOne(format, spec, computed, brand, design);
+      const bytes = await renderOne(format, spec, computed, brand, design);
+      if (!persist) return { ok: true, bytes: bytes.length, key: null };
+
+      // Persist like POST /documents/:id/render does: a blob plus a
+      // document_files row, so the render shows up in the library and the file
+      // is downloadable. Otherwise the agent's render is invisible.
+      const baseName = doc.serial ?? 'document';
+      const key = `orgs/${orgId}/documents/${id}/${baseName}.${format}`;
+      const store = blobStore(env, orgId);
+      await store.put(key, bytes, CONTENT_TYPES[format]);
+      await sql`
+        insert into document_files (document_id, r2_key, storage_kind, format, bytes)
+        values (${id}, ${key}, ${store.kind}, ${format}, ${bytes.length})`;
+      return { ok: true, bytes: bytes.length, key };
     },
-    async listDocuments(orgId, limit) {
-      const rows = await sql`select id, kind, serial, status, created_at from documents where org_id = ${orgId} order by created_at desc limit ${limit}`;
+    async listDocuments(orgId, opts) {
+      const query = opts.query ? `%${opts.query.toLowerCase()}%` : null;
+      const rows = await sql`
+        select d.id, d.kind, d.spec, d.status, d.serial, d.archived_at
+        from documents d left join clients c on c.id = d.client_id
+        where d.org_id = ${orgId}
+          and (${query}::text is null or lower(coalesce(d.serial, '') || ' ' || coalesce(c.name, '')) like ${query})
+          and (${opts.kind ?? null}::text is null or d.kind = ${opts.kind ?? null})
+          and (${opts.status ?? null}::text is null or d.status = ${opts.status ?? null})
+        order by d.created_at desc limit ${clampLimit(opts.limit, 20)}`;
       return rows.map((r) => ({
         id: r.id as string,
         kind: r.kind as string,
-        serial: (r.serial as string) ?? null,
+        spec: r.spec as DocumentSpec,
         status: r.status as string,
-        created_at: String(r.created_at),
+        serial: (r.serial as string) ?? null,
+        archived: r.archived_at !== null && r.archived_at !== undefined,
       }));
     },
-    async send(orgId, id) {
-      const rows = await sql`
-        update documents set status = 'sent', sent_at = now(), updated_at = now()
-        where id = ${id} and org_id = ${orgId} returning id`;
-      if (!rows[0]) return { ok: false, error: 'not_found' };
+    async send(orgId, id, opts) {
+      // Record the acknowledgement, exactly as POST /documents/:id/send does, so
+      // "sent with acknowledged warnings" survives in the audit trail instead of
+      // the status column flipping silently.
+      const doc = await loadDoc(id);
+      if (!doc) return { ok: false, error: 'not_found' };
+      if (doc.archived) return { ok: false, error: 'document_archived' };
+      const { report } = await computeAndAudit(env, orgId, doc.spec);
+      const acknowledged = opts.acknowledge && report.verdict === 'review';
+      await sql`
+        update documents
+        set status = 'sent', sent_at = now(), updated_at = now(),
+            send_note = ${acknowledged ? 'sent with acknowledged warnings' : 'sent'}
+        where id = ${id} and org_id = ${orgId}`;
       return { ok: true };
+    },
+    async setArchived(orgId, id, archived) {
+      const rows = await sql`
+        update documents
+        set archived_at = case when ${archived} then now() else null end, updated_at = now()
+        where id = ${id} and org_id = ${orgId}
+        returning id`;
+      return Boolean(rows[0]);
     },
     async deleteDocument(orgId, id) {
       const rows = await sql`delete from documents where id = ${id} and org_id = ${orgId} returning id`;

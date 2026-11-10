@@ -42,6 +42,68 @@ describe('runAgentTurn', () => {
     expect(execute).not.toHaveBeenCalledWith('doc.send', expect.anything());
   });
 
+  it('carries the provider call id into the proposal', async () => {
+    const provider = {
+      name: 'p',
+      chat: vi.fn(async () => ({ text: '', toolCalls: [{ id: 'call_abc', name: 'doc.send', args: { id: 'd1' } }] })),
+    };
+    const out = await runAgentTurn({ ...base, provider } as any);
+    expect(out.pending?.toolCallId).toBe('call_abc');
+  });
+
+  it('answers every tool call in a message that also proposes a gated action', async () => {
+    // A provider that pairs calls to results by id rejects an unanswered call.
+    const execute = vi.fn(async () => ({ ok: true, result: { done: true } }));
+    const provider = {
+      name: 'p',
+      chat: vi.fn(async () => ({
+        text: '',
+        toolCalls: [
+          { id: 'safe_1', name: 'doc.list', args: {} },
+          { id: 'gate_1', name: 'doc.send', args: { id: 'd1' } },
+        ],
+      })),
+    };
+    const out = await runAgentTurn({ ...base, provider, execute } as any);
+    expect(out.status).toBe('awaiting_confirmation');
+    const toolIds = out.messages.filter((m) => m.role === 'tool').map((m) => m.toolCallId);
+    expect(toolIds).toContain('safe_1');
+    expect(toolIds).toContain('gate_1');
+  });
+
+  it('answers every tool call when the model asks a question mid-message', async () => {
+    const provider = {
+      name: 'p',
+      chat: vi.fn(async () => ({
+        text: '',
+        toolCalls: [
+          { id: 'safe_1', name: 'doc.list', args: {} },
+          { id: 'q_1', name: 'ask_user', args: { question: 'العميل مين؟' } },
+        ],
+      })),
+    };
+    const out = await runAgentTurn({ ...base, provider } as any);
+    expect(out.status).toBe('awaiting_answer');
+    const toolIds = out.messages.filter((m) => m.role === 'tool').map((m) => m.toolCallId);
+    expect(toolIds).toContain('safe_1');
+    expect(toolIds).toContain('q_1');
+  });
+
+  it('truncates an oversized tool result before it re-enters the transcript', async () => {
+    const execute = vi.fn(async () => ({ ok: true, result: { blob: 'x'.repeat(50_000) } }));
+    const provider = {
+      name: 'p',
+      chat: vi
+        .fn()
+        .mockResolvedValueOnce({ text: '', toolCalls: [{ id: 'c1', name: 'doc.list', args: {} }] })
+        .mockResolvedValueOnce({ text: 'تم', toolCalls: [] }),
+    };
+    const out = await runAgentTurn({ ...base, provider, execute } as any);
+    const toolMessage = out.messages.find((m) => m.role === 'tool');
+    expect(toolMessage!.content.length).toBeLessThan(13_000);
+    expect(toolMessage!.content).toContain('truncated');
+  });
+
   it('refuses a second gated proposal while one is open', async () => {
     const provider = {
       name: 'p',

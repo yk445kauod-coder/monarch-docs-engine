@@ -31,16 +31,21 @@ function fakeAgentServices(overrides: Partial<AgentServices> = {}): AgentService
   return {
     getBrand: async () => brand,
     searchPriceList: async () => [{ description: 'صيانة', uom: 'وحدة', unitPrice: 1000 }],
+    listClients: async () => [{ id: 'c1', name: 'شركة النور' }],
     findClient: async () => null,
     createClient: async () => ({ id: 'c-new' }),
     extract: async () => spec,
     audit: async () => ({ computed: {} as any, audit: { verdict: 'ok', findings: [] } as any }),
     createDocument: async () => ({ id: 'd-new', serial: 'QT-1' }),
-    getDocument: async () => ({ id: 'd1', spec, status: 'draft', serial: 'QT-1' }),
-    updateDocument: async () => ({ id: 'd1' }),
-    render: async () => new Uint8Array([1, 2, 3]),
+    getDocument: async () => ({ id: 'd1', spec, status: 'draft', serial: 'QT-1', archived: false }),
+    updateDocument: async () => ({
+      ok: true,
+      document: { id: 'd1', kind: 'quote', spec, status: 'ok', serial: 'QT-1', archived: false },
+    }),
+    render: async () => ({ ok: true, bytes: 3, key: 'k' }),
     listDocuments: async () => [],
     send: async () => ({ ok: true }),
+    setArchived: async () => true,
     deleteDocument: async () => true,
     ...overrides,
   };
@@ -97,7 +102,7 @@ describe('agent tools', () => {
 
   it('a review document needs acknowledge: true', async () => {
     const services = fakeAgentServices({
-      getDocument: async () => ({ id: 'd1', spec, status: 'draft', serial: 'Q-1' }),
+      getDocument: async () => ({ id: 'd1', spec, status: 'draft', serial: 'Q-1', archived: false }),
       audit: async () => ({
         computed: {} as any,
         audit: { verdict: 'review', findings: [{ code: 'NO_VALIDITY', level: 'warn', message: 'x' }] } as any,
@@ -107,5 +112,104 @@ describe('agent tools', () => {
     const with_ = await executeTool(services, env, 'org-1', 'doc.send', { id: 'd1', acknowledge: true });
     expect(without.ok).toBe(false);
     expect(with_.ok).toBe(true);
+  });
+
+  it('exposes the new tools and does not gate them', () => {
+    const names = AGENT_TOOLS.map((t) => t.name);
+    for (const name of ['client.list', 'doc.list', 'doc.duplicate', 'doc.render', 'doc.archive']) {
+      expect(names).toContain(name);
+      expect(isGated(name)).toBe(false);
+    }
+  });
+
+  it('rejects an invalid spec instead of writing it to the database', async () => {
+    let created = false;
+    const services = fakeAgentServices({
+      createDocument: async () => {
+        created = true;
+        return { id: 'x', serial: 'X' };
+      },
+    });
+    const out = await executeTool(services, env, 'org-1', 'doc.create', { spec: { kind: 'not-a-kind' } });
+    expect(out.ok).toBe(false);
+    expect(out.error).toBe('invalid_spec');
+    expect(created).toBe(false);
+  });
+
+  it('rejects an invalid spec on update too', async () => {
+    let updated = false;
+    const services = fakeAgentServices({
+      updateDocument: async () => {
+        updated = true;
+        return { ok: true, document: { id: 'd1', kind: 'quote', spec, status: 'ok', serial: 'Q', archived: false } };
+      },
+    });
+    const out = await executeTool(services, env, 'org-1', 'doc.update', { id: 'd1', spec: null });
+    expect(out.ok).toBe(false);
+    expect(updated).toBe(false);
+  });
+
+  it('surfaces already_sent from update rather than pretending it worked', async () => {
+    const services = fakeAgentServices({
+      updateDocument: async () => ({ ok: false, error: 'already_sent' }),
+    });
+    const out = await executeTool(services, env, 'org-1', 'doc.update', { id: 'd1', spec });
+    expect(out).toMatchObject({ ok: false, error: 'already_sent' });
+  });
+
+  it('duplicates a sent document into a new draft without its serial', async () => {
+    let sent: unknown;
+    const services = fakeAgentServices({
+      getDocument: async () => ({ id: 'd1', spec: { ...spec, serial: 'QT-9' }, status: 'sent', serial: 'QT-9', archived: false }),
+      createDocument: async (_org, incoming) => {
+        sent = incoming;
+        return { id: 'd-new', serial: 'QT-10' };
+      },
+    });
+    const out = await executeTool(services, env, 'org-1', 'doc.duplicate', { id: 'd1' });
+    expect(out.ok).toBe(true);
+    expect((sent as { serial?: string }).serial).toBeUndefined();
+  });
+
+  it('refuses to render an unknown format', async () => {
+    let rendered = false;
+    const services = fakeAgentServices({
+      render: async () => {
+        rendered = true;
+        return { ok: true, bytes: 1, key: null };
+      },
+    });
+    const out = await executeTool(services, env, 'org-1', 'doc.render', { id: 'd1', format: 'exe' });
+    expect(out.ok).toBe(false);
+    expect(out.error).toBe('invalid_format');
+    expect(rendered).toBe(false);
+  });
+
+  it('refuses to send an archived document', async () => {
+    let sendCalled = false;
+    const services = fakeAgentServices({
+      getDocument: async () => ({ id: 'd1', spec, status: 'draft', serial: 'Q-1', archived: true }),
+      send: async () => {
+        sendCalled = true;
+        return { ok: true };
+      },
+    });
+    const out = await executeTool(services, env, 'org-1', 'doc.send', { id: 'd1', acknowledge: true });
+    expect(out).toMatchObject({ ok: false, error: 'document_archived' });
+    expect(sendCalled).toBe(false);
+  });
+
+  it('clamps a model-supplied list limit', async () => {
+    let seen = 0;
+    const services = fakeAgentServices({
+      listDocuments: async (_org, opts) => {
+        seen = opts.limit;
+        return [];
+      },
+    });
+    await executeTool(services, env, 'org-1', 'doc.list', { limit: 1e9 });
+    expect(seen).toBe(100);
+    await executeTool(services, env, 'org-1', 'doc.list', { limit: -5 });
+    expect(seen).toBe(1);
   });
 });

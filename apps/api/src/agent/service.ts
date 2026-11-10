@@ -27,6 +27,8 @@ export interface PendingActionRow {
   args: unknown;
   summary: string;
   document_id: string | null;
+  /** The tool call this action answers, so the closing turn can reply to it. */
+  tool_call_id?: string | null;
   findings?: unknown;
   status: 'pending' | 'approved' | 'rejected' | 'expired';
   result?: unknown;
@@ -124,12 +126,12 @@ export async function runTurn(
         args: result.pending.args,
         summary,
         document_id: result.pending.documentId ?? null,
+        tool_call_id: result.pending.toolCallId ?? null,
         findings,
         status: 'pending',
       });
       return { status: 'awaiting_confirmation', reply: result.reply, messages: result.messages, pendingAction: row };
     }
-
     if (result.status === 'awaiting_answer' && result.question) {
       return { status: 'awaiting_answer', reply: result.reply, messages: result.messages, question: result.question };
     }
@@ -154,7 +156,7 @@ async function summaryContext(
   const id = (proposal.args as { id?: string } | null)?.id;
   if (proposal.tool !== 'doc.send' || !id) return {};
   const doc = await services.getDocument(orgId, id);
-  return { documentSerial: doc?.serial, recipient: (proposal.args as { to?: string } | null)?.to };
+  return { documentSerial: doc?.serial ?? undefined, recipient: (proposal.args as { to?: string } | null)?.to };
 }
 
 /** The audit findings for a send proposal, so the card can show what is waved through. */
@@ -237,14 +239,19 @@ async function decidePendingAction(
     return { status: 'error', reply, messages: [] };
   }
 
+  // Let the agent phrase the outcome. The action already ran, so a provider
+  // failure here must not read as a failed send: fall back to a plain reply.
+  //
+  // The executed call is appended as a tool result *with its id*, because an
+  // OpenAI-compatible provider pairs calls to results by `tool_call_id` and
+  // rejects a tool message that has none.
   await store.appendMessage(conversationId, {
     role: 'tool',
+    toolCallId: toolCallIdFor(pending),
     toolName: pending.tool,
     content: JSON.stringify(outcome.result ?? { ok: true }),
   });
 
-  // Let the agent phrase the outcome. The action already ran, so a provider
-  // failure here must not read as a failed send: fall back to a plain reply.
   const history = await store.loadMessages(conversationId, HISTORY_LIMIT);
   let result;
   try {
@@ -267,9 +274,43 @@ async function decidePendingAction(
   }
   for (const m of result.messages) await store.appendMessage(conversationId, m);
 
+  // The closing turn can itself propose a gated action (for example, send the
+  // duplicate it just made). Persist it, so the owner sees a card instead of a
+  // reply that promises an action which silently went nowhere.
+  if (result.status === 'awaiting_confirmation' && result.pending) {
+    const ctx = await summaryContext(services, orgId, result.pending);
+    const summary = summarizeAction(result.pending.tool, result.pending.args, ctx);
+    const findings = await findingsFor(services, orgId, result.pending);
+    const row = await store.insertPending({
+      id: '',
+      conversation_id: conversationId,
+      org_id: orgId,
+      tool: result.pending.tool,
+      args: result.pending.args,
+      summary,
+      document_id: result.pending.documentId ?? null,
+      tool_call_id: result.pending.toolCallId ?? null,
+      findings,
+      status: 'pending',
+    });
+    const reply = result.reply || 'تم التنفيذ.';
+    await store.finishPending(pending.id, 'approved', { ok: true, reply });
+    return { status: 'awaiting_confirmation', reply, messages: result.messages, pendingAction: row };
+  }
+
   const reply = result.reply || 'تم التنفيذ.';
   await store.finishPending(pending.id, 'approved', { ok: true, reply });
   return { status: 'ok', reply, messages: result.messages };
+}
+
+/**
+ * The id to answer a decided action's tool call with. The id is stored on the
+ * pending action when the proposal is written; a legacy row without one still
+ * needs a stable value, so fall back to the action's own id.
+ */
+function toolCallIdFor(pending: PendingActionRow): string {
+  const stored = (pending as { tool_call_id?: string | null }).tool_call_id;
+  return stored ?? `confirm_${pending.id}`;
 }
 
 function replyForResult(result: unknown): string {

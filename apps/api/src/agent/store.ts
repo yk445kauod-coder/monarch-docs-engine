@@ -97,7 +97,7 @@ export function liveStore(env: Env, orgId: string): AgentStore {
 
     async getOpenPending(conversationId) {
       const rows = await sql`
-        select id, conversation_id, org_id, tool, args, summary, document_id, findings, status, result
+        select id, conversation_id, org_id, tool, args, summary, document_id, tool_call_id, findings, status, result
         from agent_pending_actions
         where conversation_id = ${conversationId} and status = 'pending'
         order by created_at desc limit 1`;
@@ -106,7 +106,7 @@ export function liveStore(env: Env, orgId: string): AgentStore {
 
     async getLastDecided(conversationId) {
       const rows = await sql`
-        select id, conversation_id, org_id, tool, args, summary, document_id, findings, status, result
+        select id, conversation_id, org_id, tool, args, summary, document_id, tool_call_id, findings, status, result
         from agent_pending_actions
         where conversation_id = ${conversationId} and status in ('approved','rejected')
         order by decided_at desc nulls last, created_at desc limit 1`;
@@ -115,11 +115,12 @@ export function liveStore(env: Env, orgId: string): AgentStore {
 
     async insertPending(pending) {
       const rows = await sql`
-        insert into agent_pending_actions (conversation_id, org_id, tool, args, summary, document_id, findings, status)
+        insert into agent_pending_actions (conversation_id, org_id, tool, args, summary, document_id, tool_call_id, findings, status)
         values (${pending.conversation_id}, ${pending.org_id}, ${pending.tool},
                 ${JSON.stringify(pending.args)}::jsonb, ${pending.summary}, ${pending.document_id ?? null},
+                ${pending.tool_call_id ?? null},
                 ${pending.findings ? JSON.stringify(pending.findings) : null}::jsonb, 'pending')
-        returning id, conversation_id, org_id, tool, args, summary, document_id, findings, status`;
+        returning id, conversation_id, org_id, tool, args, summary, document_id, tool_call_id, findings, status`;
       return rows[0] as unknown as PendingActionRow;
     },
 
@@ -128,7 +129,7 @@ export function liveStore(env: Env, orgId: string): AgentStore {
         update agent_pending_actions
         set status = 'approved', decided_by = ${userId}, decided_at = now()
         where id = ${id} and status = 'pending'
-        returning id, conversation_id, org_id, tool, args, summary, document_id, findings, status`;
+        returning id, conversation_id, org_id, tool, args, summary, document_id, tool_call_id, findings, status`;
       return (rows[0] as unknown as PendingActionRow) ?? null;
     },
 
