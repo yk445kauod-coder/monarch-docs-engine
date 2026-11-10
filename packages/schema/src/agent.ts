@@ -47,3 +47,28 @@ export type AgentReply = z.infer<typeof AgentReplySchema>;
 
 export const PendingActionStatusSchema = z.enum(['pending', 'approved', 'rejected', 'expired']);
 export type PendingActionStatus = z.infer<typeof PendingActionStatusSchema>;
+
+/**
+ * A clarifying question the agent asks mid-turn.
+ *
+ * The agent surfaces these through the `ask_user` tool instead of guessing, and
+ * the UI renders them as a card of ready-made answers plus a free-text escape
+ * hatch. Answers come back as the next ordinary user message, so there is no
+ * extra endpoint or state to keep in sync.
+ */
+export const AgentQuestionOptionSchema = z.object({
+  label: z.string().min(1),
+  description: z.string().optional(),
+});
+export type AgentQuestionOption = z.infer<typeof AgentQuestionOptionSchema>;
+
+export const AgentQuestionSchema = z.object({
+  question: z.string().min(1),
+  header: z.string().optional(),
+  options: z.array(AgentQuestionOptionSchema).default([]),
+  multiSelect: z.boolean().default(false),
+});
+export type AgentQuestion = z.infer<typeof AgentQuestionSchema>;
+
+/** The name of the tool the loop intercepts to pause for an answer. */
+export const ASK_USER_TOOL = 'ask_user';

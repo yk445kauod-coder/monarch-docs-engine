@@ -145,7 +145,6 @@ export function extractionProvider(env: Env): ExtractProvider {
 export async function extractSpec(env: Env, input: ExtractInput): Promise<DocumentSpec> {
   return extractDocument(input, extractionProvider(env));
 }
-
 /**
  * Find or create the client row for a spec's client name, so documents link to
  * the org's client memory (and the history audit can compare per client).

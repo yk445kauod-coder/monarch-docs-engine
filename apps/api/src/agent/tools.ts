@@ -72,6 +72,32 @@ export const AGENT_TOOLS: AgentToolDef[] = [
   { name: 'doc.list', description: 'List recent documents for the organisation.', parameters: { type: 'object', properties: { limit: { type: 'number' } } } },
   { name: 'doc.send', description: 'Send a document to a client. Requires human confirmation.', parameters: { type: 'object', properties: { id: { type: 'string' }, to: { type: 'string' }, acknowledge: { type: 'boolean' } }, required: ['id'] } },
   { name: 'doc.delete', description: 'Delete a document. Requires human confirmation.', parameters: { type: 'object', properties: { id: { type: 'string' }, serial: { type: 'string' } }, required: ['id'] } },
+  {
+    name: 'ask_user',
+    description:
+      'Ask the owner a clarifying question instead of guessing, when a required detail is missing or ambiguous (client, quantity, tax, dates). Provide 2-4 concrete answer options; the UI also lets them type a custom answer. Pauses the turn until they answer.',
+    parameters: {
+      type: 'object',
+      properties: {
+        question: { type: 'string', description: 'The question, in the user\'s language.' },
+        header: { type: 'string', description: 'A very short label for the question (2-4 words).' },
+        options: {
+          type: 'array',
+          description: 'Ready-made answers.',
+          items: {
+            type: 'object',
+            properties: {
+              label: { type: 'string' },
+              description: { type: 'string', description: 'Optional one-line explanation.' },
+            },
+            required: ['label'],
+          },
+        },
+        multiSelect: { type: 'boolean', description: 'Allow more than one option.' },
+      },
+      required: ['question'],
+    },
+  },
 ];
 
 export const GATED_TOOLS: ReadonlySet<string> = new Set(['doc.send', 'doc.delete']);

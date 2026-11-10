@@ -10,7 +10,8 @@
  * confirm-to-send work: the turn ends, a human approves on a later turn, and
  * the caller resumes. The loop holds no state between calls.
  */
-import type { AgentMessage, AgentReply, AgentToolDef } from '@monarch/schema';
+import type { AgentMessage, AgentReply, AgentToolDef, AgentQuestion } from '@monarch/schema';
+import { ASK_USER_TOOL, AgentQuestionSchema } from '@monarch/schema';
 import type { AgentProvider } from './agent_provider.js';
 
 export interface ToolOutcome {
@@ -42,11 +43,13 @@ export interface AgentTurnDeps {
 }
 
 export interface AgentTurnResult {
-  status: 'ok' | 'awaiting_confirmation';
+  status: 'ok' | 'awaiting_confirmation' | 'awaiting_answer';
   /** Messages appended this turn, in order. */
   messages: AgentMessage[];
   reply: string;
   pending?: GatedProposal;
+  /** Present when the model paused to ask the user something. */
+  question?: AgentQuestion;
 }
 
 const DEFAULT_MAX_STEPS = 8;
@@ -89,6 +92,26 @@ export async function runAgentTurn(deps: AgentTurnDeps): Promise<AgentTurnResult
     if (assistant.text) reply = assistant.text;
 
     for (const call of assistant.toolCalls) {
+      if (call.name === ASK_USER_TOOL) {
+        const parsed = AgentQuestionSchema.safeParse(call.args);
+        if (!parsed.success) {
+          appended.push({
+            role: 'tool',
+            toolCallId: call.id,
+            toolName: call.name,
+            content: 'Invalid question: provide { question: string, options?: { label }[] }.',
+          });
+          continue;
+        }
+        log('asked_user', { options: parsed.data.options.length });
+        return {
+          status: 'awaiting_answer',
+          messages: appended,
+          reply,
+          question: parsed.data,
+        };
+      }
+
       if (deps.isGated(call.name)) {
         if (deps.existingPending) {
           log('gated_refused', call.name);

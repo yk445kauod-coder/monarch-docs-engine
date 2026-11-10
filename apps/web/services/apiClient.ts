@@ -859,10 +859,23 @@ export interface AgentMessageRecord {
   created_at?: string;
 }
 
+export interface AgentQuestionOption {
+  label: string;
+  description?: string;
+}
+
+export interface AgentQuestion {
+  question: string;
+  header?: string;
+  options: AgentQuestionOption[];
+  multiSelect: boolean;
+}
+
 export interface AgentTurnResponse {
-  status: 'ok' | 'awaiting_confirmation' | 'error';
+  status: 'ok' | 'awaiting_confirmation' | 'awaiting_answer' | 'error';
   reply: string;
   pendingAction?: AgentPendingAction;
+  question?: AgentQuestion;
 }
 
 export interface AgentConversationRecord {
@@ -901,4 +914,20 @@ export async function agentConfirm(id: string, decision: 'approve' | 'reject'): 
     method: 'POST',
     body: JSON.stringify({ decision }),
   });
+}
+
+/** Transcribe a voice note; the text is then sent as an ordinary message. */
+export async function agentTranscribe(clip: Blob): Promise<{ text: string }> {
+  const form = new FormData();
+  form.append('audio', clip, 'clip.webm');
+  const res = await fetch(`${BASE}/agent/transcribe`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: form,
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, body.error ?? 'transcribe_failed', body.error);
+  }
+  return (await res.json()) as { text: string };
 }

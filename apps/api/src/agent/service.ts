@@ -11,7 +11,7 @@
  * update from `pending`, so a double-clicked confirm finds zero rows the second
  * time and returns the stored outcome without sending again.
  */
-import type { AgentMessage } from '@monarch/schema';
+import type { AgentMessage, AgentQuestion } from '@monarch/schema';
 import { runAgentTurn, type GatedProposal } from '@monarch/engine';
 import type { AgentProvider } from '@monarch/engine';
 import type { Env } from '../db.js';
@@ -33,10 +33,12 @@ export interface PendingActionRow {
 }
 
 export interface TurnResponse {
-  status: 'ok' | 'awaiting_confirmation' | 'error';
+  status: 'ok' | 'awaiting_confirmation' | 'awaiting_answer' | 'error';
   reply: string;
   messages: AgentMessage[];
   pendingAction?: PendingActionRow;
+  /** Present when the agent paused to ask the owner a question. */
+  question?: AgentQuestion;
 }
 
 export interface TurnDeps {
@@ -57,6 +59,8 @@ function systemPrompt(orgName: string, brandName: string, language: string): str
     '- Always run doc.audit before proposing doc.send.',
     '- doc.send and doc.delete are gated: proposing one ends your turn and asks the owner to confirm. Never claim a document was sent before the owner approves.',
     '- Every document must carry the company brand; you never author the brand yourself.',
+    '- If a required detail is missing or ambiguous (client, quantity, price, tax, dates), call ask_user with 2-4 concrete options instead of guessing.',
+    '- Before assuming what the owner wants, ask. One short question beats a wrong document.',
     `Answer in ${language === 'en' ? 'English' : 'Arabic'}. Be concise.`,
   ].join('\n');
 }
@@ -124,6 +128,10 @@ export async function runTurn(
         status: 'pending',
       });
       return { status: 'awaiting_confirmation', reply: result.reply, messages: result.messages, pendingAction: row };
+    }
+
+    if (result.status === 'awaiting_answer' && result.question) {
+      return { status: 'awaiting_answer', reply: result.reply, messages: result.messages, question: result.question };
     }
 
     return { status: 'ok', reply: result.reply, messages: result.messages };

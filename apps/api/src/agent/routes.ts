@@ -7,7 +7,7 @@
  */
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { chainAgentProvider, defaultAgentProviders } from '@monarch/engine';
+import { chainAgentProvider, defaultAgentProviders, transcribeAudio } from '@monarch/engine';
 import { db, type Env } from '../db.js';
 import type { AppEnv } from '../middleware.js';
 import { agentServices } from './tools.js';
@@ -66,6 +66,27 @@ agentRoutes.post('/conversations/:id/messages', async (c) => {
   if (!body.success) return c.json({ error: 'invalid_input', details: body.error.issues }, 400);
   const out = await runTurn(c.env, c.get('orgId'), c.get('userId'), c.req.param('id'), body.data.message, deps(c.env, c.get('orgId')));
   return c.json(out, out.status === 'error' ? 409 : 200);
+});
+
+const MAX_AUDIO_BYTES = 8 * 1024 * 1024;
+
+/** Turn a voice note into text so it can travel the ordinary message path. */
+agentRoutes.post('/transcribe', async (c) => {
+  const form = await c.req.formData().catch(() => null);
+  if (!form) return c.json({ error: 'invalid_input' }, 400);
+  const clip = form.get('audio') as File | null;
+  if (!clip || typeof clip.arrayBuffer !== 'function' || clip.size === 0) return c.json({ error: 'audio_required' }, 400);
+  if (clip.size > MAX_AUDIO_BYTES) return c.json({ error: 'audio_too_large' }, 413);
+  try {
+    const text = await transcribeAudio(
+      { data: new Uint8Array(await clip.arrayBuffer()), mimeType: clip.type || 'audio/webm' },
+      { geminiApiKey: c.env.GEMINI_API_KEY, groqApiKey: c.env.GROQ_API_KEY },
+    );
+    return c.json({ text });
+  } catch (error) {
+    console.warn('agent:transcribe_failed', error instanceof Error ? error.message : error);
+    return c.json({ error: 'transcribe_failed' }, 502);
+  }
 });
 
 agentRoutes.post('/conversations/:id/confirm', async (c) => {

@@ -29,6 +29,7 @@ import {
   listPlans,
   sendDocument,
   SendBlockedError,
+  listNotifications,
 } from './services/apiClient';
 import { exportToHtml, exportToImage } from './services/exportService';
 import QuotationPreview from './components/QuotationPreview';
@@ -40,6 +41,9 @@ import ContactPanel from './components/ContactPanel';
 import AuthGate from './components/AuthGate';
 import AgentConsole from './components/AgentConsole';
 import OnboardingWizard from './components/OnboardingWizard';
+import AppShell, { type AppSection } from './components/AppShell';
+import DocumentsLibrary from './components/DocumentsLibrary';
+import SettingsPanel from './components/SettingsPanel';
 import { 
   PlusIcon, SparklesIcon, TrashIcon, DocumentTextIcon, CodeBracketIcon, DocumentIcon, PrinterIcon, UserIcon, 
   SwatchIcon, ArrowPathIcon, ArrowRightIcon, LinkIcon, PresentationChartBarIcon, TableCellsIcon, 
@@ -122,6 +126,9 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<'details' | 'items' | 'design' | 'channels' | 'billing' | 'contact' | 'admin' | 'saved'>('details');
   // The AI employee is the front door; the editor is the document detail view.
   const [view, setView] = useState<'agent' | 'editor'>('agent');
+  // Which sidebar destination is showing while `view === 'agent'`.
+  const [section, setSection] = useState<AppSection>('agent');
+  const [unread, setUnread] = useState(0);
   const [savedQuotes, setSavedQuotes] = useState<DocumentRecord[]>([]);
   const [docScope, setDocScope] = useState<DocumentScope>('active');
   const [currentDocId, setCurrentDocId] = useState<string | null>(null);
@@ -234,6 +241,22 @@ export default function App() {
   useEffect(() => {
     if (session) void refreshDocuments();
   }, [session, refreshDocuments]);
+
+  /** Badge count for the mobile top bar. */
+  useEffect(() => {
+    if (!session) return;
+    let cancelled = false;
+    listNotifications()
+      .then((n) => {
+        if (!cancelled) setUnread(n.unread);
+      })
+      .catch(() => {
+        // The badge simply stays at its last value.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
 
   /** Keep the quota badge current after a save creates a new document. */
   const refreshUsage = useCallback(async () => {
@@ -590,27 +613,79 @@ export default function App() {
     );
   }
 
+  const navigate = (s: AppSection) => {
+    setSection(s);
+    setView('agent');
+  };
+
   if (view === 'agent') {
     return (
-      <div className="min-h-screen h-screen flex flex-col bg-paper" dir="rtl">
-        <div className="shrink-0 bg-ink text-white px-6 py-3 flex items-center justify-between">
-          <span className="text-[11px] font-black tracking-widest text-[#cdc9be]">الموظف الذكي</span>
-          <button
-            onClick={() => setView('editor')}
-            className="text-[11px] bg-white/10 px-4 py-2 rounded-full font-black hover:bg-white/20 transition-all"
-          >
-            المحرر الكلاسيكي
-          </button>
-        </div>
-        <div className="flex-grow overflow-hidden">
-          <AgentConsole onOpenDocument={(id) => void openFromAgent(id)} />
-        </div>
-      </div>
+      <AppShell
+        section={section}
+        onNavigate={navigate}
+        isAdmin={session.isPlatformAdmin}
+        orgName={session.org_name}
+        planName={currentPlan?.name}
+        usage={{ used: session.usage?.documentsCreated ?? 0, limit: session.planDetail?.documentsPerMonth ?? null }}
+        unread={unread}
+        notifications={<NotificationsBell onUnreadChange={setUnread} />}
+      >
+        {section === 'agent' && <AgentConsole onOpenDocument={(id) => void openFromAgent(id)} />}
+        {section === 'documents' && (
+          <DocumentsLibrary scope="active" onOpen={(doc) => void openSaved(doc)} />
+        )}
+        {section === 'archive' && (
+          <DocumentsLibrary scope="archived" onOpen={(doc) => void openSaved(doc)} />
+        )}
+        {section === 'channels' && <div className="h-full overflow-y-auto custom-scroll"><ChannelsPanel plan={currentPlan} /></div>}
+        {section === 'billing' && (
+          <div className="h-full overflow-y-auto custom-scroll">
+            <BillingPanel currentPlan={session.plan ?? 'free'} onPlanChanged={() => void refreshUsage()} />
+          </div>
+        )}
+        {section === 'brand' && (
+          <div className="h-full overflow-y-auto custom-scroll">
+            <OnboardingWizard session={session} onComplete={handleOnboardingComplete} onSkip={() => navigate('agent')} />
+          </div>
+        )}
+        {section === 'contact' && <div className="h-full overflow-y-auto custom-scroll"><ContactPanel /></div>}
+        {section === 'admin' && session.isPlatformAdmin && (
+          <div className="h-full overflow-y-auto custom-scroll"><AdminPanel /></div>
+        )}
+        {section === 'templates' && (
+          <div className="mx-auto max-w-2xl p-4 lg:p-8">
+            <h2 className="mb-3 flex items-center gap-2 font-serif text-2xl text-ink"><SwatchIcon className="h-6 w-6 text-clay" /> القوالب</h2>
+            <div className="rounded-2xl border border-[#E5E0D6] bg-paper-card p-5">
+              <p className="text-[13px] leading-relaxed text-ink-faint">
+                القوالب الجاهزة بتيجي من هوية شركتك. القوالب المخصّصة والتصميم اليدوي بيتم من تبويب «القوالب» جوه المحرر.
+              </p>
+              <button type="button" onClick={() => setView('editor')} className="mt-3 rounded-xl bg-clay px-4 py-2.5 text-[13px] font-bold text-white hover:bg-clay-dark">
+                افتح المحرر
+              </button>
+            </div>
+          </div>
+        )}
+        {(section === 'account' || section === 'memory' || section === 'privacy' || section === 'personalization') && (
+          <div className="h-full overflow-y-auto custom-scroll">
+            <SettingsPanel section={section} session={session} onLogout={() => void handleLogout()} onReopenBrand={() => navigate('brand')} />
+          </div>
+        )}
+      </AppShell>
     );
   }
 
   return (
-    <div className={`min-h-screen flex flex-col lg:flex-row bg-paper overflow-hidden h-screen text-right font-tajawal`} dir="rtl">
+    <AppShell
+      section={section}
+      onNavigate={navigate}
+      isAdmin={session.isPlatformAdmin}
+      orgName={session.org_name}
+      planName={currentPlan?.name}
+      usage={{ used: session.usage?.documentsCreated ?? 0, limit: session.planDetail?.documentsPerMonth ?? null }}
+      unread={unread}
+      notifications={<NotificationsBell onUnreadChange={setUnread} />}
+    >
+    <div className={`flex h-full flex-col lg:flex-row bg-paper overflow-hidden text-right font-tajawal`} dir="rtl">
       <div className="w-full lg:w-[500px] bg-white border-l border-[#E5E0D6] flex flex-col h-full shadow-2xl z-20 no-print">
         <div className="p-8 border-b border-[#E5E0D6] bg-ink text-white shrink-0 flex justify-between items-center">
           <h1 className="text-3xl font-black flex items-center gap-3 tracking-tighter"><SparklesIcon className="h-9 w-9 text-clay" />Monarch</h1>
@@ -1051,5 +1126,6 @@ export default function App() {
         </div>
       </div>
     </div>
+    </AppShell>
   );
 }

@@ -1,20 +1,28 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { SparklesIcon, ArrowDownTrayIcon, ArrowUpIcon } from '@heroicons/react/24/outline';
+import { SparklesIcon, ArrowDownTrayIcon, ArrowUpIcon, MicrophoneIcon, StopIcon } from '@heroicons/react/24/outline';
 import {
   agentOpenConversation,
   agentConversation,
   agentSend,
   agentConfirm,
+  agentTranscribe,
   type AgentMessageRecord,
   type AgentPendingAction,
+  type AgentQuestion,
 } from '../services/apiClient';
 import { PendingActionCard, type PendingActionView } from './PendingActionCard';
+import { QuestionCard } from './QuestionCard';
+import { Markdown } from './Markdown';
 
 export interface AgentClient {
   openConversation: () => Promise<{ conversation: { id: string } }>;
   conversation: (id: string) => Promise<{ messages: AgentMessageRecord[]; pendingAction: AgentPendingAction | null }>;
-  send: (id: string, message: string) => Promise<{ status: string; reply: string; pendingAction?: AgentPendingAction }>;
+  send: (
+    id: string,
+    message: string,
+  ) => Promise<{ status: string; reply: string; pendingAction?: AgentPendingAction; question?: AgentQuestion }>;
   confirm: (id: string, decision: 'approve' | 'reject') => Promise<{ status: string; reply: string; pendingAction?: AgentPendingAction }>;
+  transcribe?: (clip: Blob) => Promise<{ text: string }>;
 }
 
 const defaultClient: AgentClient = {
@@ -22,6 +30,7 @@ const defaultClient: AgentClient = {
   conversation: (id) => agentConversation(id),
   send: (id, message) => agentSend(id, message),
   confirm: (id, decision) => agentConfirm(id, decision),
+  transcribe: (clip) => agentTranscribe(clip),
 };
 
 const toView = (action: AgentPendingAction): PendingActionView => ({
@@ -49,10 +58,15 @@ export function AgentConsole({
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<AgentMessageRecord[]>([]);
   const [pending, setPending] = useState<AgentPendingAction | null>(null);
+  const [question, setQuestion] = useState<AgentQuestion | null>(null);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
 
   const appendLocal = useCallback((message: AgentMessageRecord) => {
     setMessages((prev) => [...prev, message]);
@@ -82,17 +96,19 @@ export function AgentConsole({
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, pending]);
 
-  const submit = async () => {
-    const text = draft.trim();
-    if (!text || !conversationId || busy) return;
+  const submit = async (text?: string) => {
+    const value = (text ?? draft).trim();
+    if (!value || !conversationId || busy) return;
     setDraft('');
     setError(null);
+    setQuestion(null);
     setBusy(true);
-    appendLocal({ role: 'user', content: text });
+    appendLocal({ role: 'user', content: value });
     try {
-      const out = await client.send(conversationId, text);
+      const out = await client.send(conversationId, value);
       if (out.reply) appendLocal({ role: 'assistant', content: out.reply });
       setPending(out.pendingAction ?? null);
+      setQuestion(out.question ?? null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'تعذر الإرسال');
     } finally {
@@ -113,6 +129,44 @@ export function AgentConsole({
     } finally {
       setBusy(false);
     }
+  };
+
+  const startRecording = async () => {
+    setError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      chunksRef.current = [];
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunksRef.current.push(e.data);
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const clip = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        if (clip.size === 0) return;
+        setTranscribing(true);
+        try {
+          const { text } = await (client.transcribe ?? agentTranscribe)(clip);
+          if (text.trim()) await submit(text.trim());
+          else setError('مقدرتش أسمع حاجة في التسجيل.');
+        } catch {
+          setError('تعذر تفريغ الصوت، جرّب تاني.');
+        } finally {
+          setTranscribing(false);
+        }
+      };
+      recorderRef.current = recorder;
+      recorder.start();
+      setRecording(true);
+    } catch {
+      setError('مفيش إذن للميكروفون.');
+    }
+  };
+
+  const stopRecording = () => {
+    recorderRef.current?.stop();
+    recorderRef.current = null;
+    setRecording(false);
   };
 
   return (
@@ -144,22 +198,29 @@ export function AgentConsole({
                   className={
                     m.role === 'user'
                       ? 'max-w-[80%] rounded-2xl bg-paper-bubble px-4 py-2.5 text-[15px] whitespace-pre-wrap text-ink'
-                      : 'max-w-full font-serif text-[17px] leading-[1.9] whitespace-pre-wrap text-ink'
+                      : 'max-w-full'
                   }
                 >
-                  {m.content}
+                  {m.role === 'user' ? m.content : <Markdown text={m.content} />}
                 </div>
               </div>
             ))}
 
-          {busy && !pending && (
+          {question && !busy && (
+            <QuestionCard question={question} onAnswer={(answer) => void submit(answer)} busy={busy} />
+          )}
+
+          {busy && (
             <div className="flex flex-col items-start gap-2" role="status" aria-live="polite">
-              <div className="flex items-center gap-2 rounded-2xl bg-paper-card border border-[#E5E0D6] px-4 py-3">
+              <div className="flex items-center gap-2.5 rounded-2xl bg-paper-card border border-[#E5E0D6] px-4 py-3">
                 <span className="typing-dot" />
                 <span className="typing-dot" />
                 <span className="typing-dot" />
               </div>
-              <p className="text-[11px] text-ink-faint">Monarch بيجهّز…</p>
+              <p className="flex items-center gap-1.5 text-[11px] text-ink-faint">
+                <SparklesIcon className="h-3.5 w-3.5 animate-pulse text-clay" />
+                Monarch بيفكّر…
+              </p>
             </div>
           )}
 
@@ -193,6 +254,17 @@ export function AgentConsole({
       <div className="shrink-0 px-4 pb-3 pt-4">
         <div className="mx-auto w-full max-w-thread">
           <div className="flex items-end gap-2 rounded-2xl border border-[#E5E0D6] bg-white px-3.5 py-3 shadow-[0_1px_2px_rgba(26,26,24,.04)]">
+            <button
+              type="button"
+              onClick={() => (recording ? stopRecording() : void startRecording())}
+              disabled={transcribing || busy}
+              aria-label={recording ? 'إيقاف التسجيل' : 'تسجيل فويس نوت'}
+              className={`flex size-8 shrink-0 items-center justify-center rounded-md transition-colors disabled:opacity-40 ${
+                recording ? 'bg-red-500 text-white animate-pulse' : 'text-ink-faint hover:bg-paper-bubble'
+              }`}
+            >
+              {recording ? <StopIcon className="h-4 w-4" /> : <MicrophoneIcon className="h-5 w-5" />}
+            </button>
             <textarea
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
@@ -203,7 +275,7 @@ export function AgentConsole({
                 }
               }}
               rows={1}
-              placeholder="اكتب هدفك… مثلاً: اعمل عرض سعر لصيانة مكيفات لشركة النور"
+              placeholder={recording ? 'بسجّل… دوس الميكروفون تاني لما تخلص' : transcribing ? 'بفرّغ التسجيل…' : 'اكتب هدفك… مثلاً: اعمل عرض سعر لصيانة مكيفات لشركة النور'}
               className="block max-h-72 min-h-6 w-full flex-grow resize-none bg-transparent text-[15px] text-ink outline-none placeholder:text-[#9a9893]"
             />
             <button

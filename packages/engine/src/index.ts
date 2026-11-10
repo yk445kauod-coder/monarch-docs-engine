@@ -4,6 +4,7 @@ export * from './send.js';
 export * from './redeem.js';
 export * from './contact.js';
 export * from './extract.js';
+export * from './transcribe.js';
 export * from './files.js';
 export * from './providers.js';
 export * from './agent_provider.js';

@@ -59,6 +59,42 @@ describe('runAgentTurn', () => {
     expect(out.pending).toBeUndefined();
   });
 
+  it('pauses the turn and surfaces a question when the model calls ask_user', async () => {
+    const execute = vi.fn(async () => ({ ok: true }));
+    const provider = {
+      name: 'p',
+      chat: vi.fn(async () => ({
+        text: 'محتاج أعرف حاجة',
+        toolCalls: [
+          {
+            id: 'c1',
+            name: 'ask_user',
+            args: { question: 'العميل مين؟', options: [{ label: 'شركة النور' }, { label: 'عميل جديد' }] },
+          },
+        ],
+      })),
+    };
+    const out = await runAgentTurn({ ...base, provider, execute } as any);
+    expect(out.status).toBe('awaiting_answer');
+    expect(out.question).toMatchObject({ question: 'العميل مين؟' });
+    expect(out.question?.options).toHaveLength(2);
+    // ask_user is not a tool the app runs; it is a control signal.
+    expect(execute).not.toHaveBeenCalledWith('ask_user', expect.anything());
+  });
+
+  it('rejects a malformed ask_user call and lets the model continue', async () => {
+    const provider = {
+      name: 'p',
+      chat: vi
+        .fn()
+        .mockResolvedValueOnce({ text: '', toolCalls: [{ id: 'c1', name: 'ask_user', args: {} }] })
+        .mockResolvedValueOnce({ text: 'تمام', toolCalls: [] }),
+    };
+    const out = await runAgentTurn({ ...base, provider } as any);
+    expect(out.status).toBe('ok');
+    expect(out.messages.some((m) => m.role === 'tool' && /Invalid question/.test(m.content))).toBe(true);
+  });
+
   it('stops at maxSteps and still returns the last reply', async () => {
     let i = 0;
     const provider = {
