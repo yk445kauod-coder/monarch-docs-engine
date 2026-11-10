@@ -10,7 +10,16 @@
  * object can be evicted between alarms and must resume exactly where it left
  * off.
  */
-import { createCrawl, crawlStatus, DEFAULT_BUDGET, type CrawlState, type CrawlBudget } from '@monarch/engine';
+import {
+  createCrawl,
+  crawlStatus,
+  DEFAULT_BUDGET,
+  extractEntities,
+  defaultAgentProviders,
+  chainAgentProvider,
+  type CrawlState,
+  type CrawlBudget,
+} from '@monarch/engine';
 import type { Env } from '../db.js';
 import { runBatch } from './job.js';
 import { renderWithBrowser } from './render.js';
@@ -140,13 +149,36 @@ export class ScoutJob {
   private async finish(persisted: PersistedState): Promise<void> {
     if (!this.env.NEON_DATABASE_URL) return;
     const { db } = await import('../db.js');
-    const { savePages, updateJob } = await import('./store.js');
+    const { savePages, saveEntities, updateJob } = await import('./store.js');
     const sql = db(this.env, persisted.orgId);
     const crawl = deserialize(persisted.crawl, persisted.budget);
     await savePages(sql, persisted.orgId, persisted.jobId, crawl.pages);
+
+    // Entities are the point of the crawl; extraction is best-effort. With no
+    // provider configured we still persist the pages, just with no entities.
+    let usedAi = 0;
+    const providers = defaultAgentProviders(this.env);
+    if (providers.length > 0 && crawl.pages.length > 0) {
+      try {
+        const provider = chainAgentProvider(providers, (name, error) =>
+          console.warn('scout:extract', name, String(error)),
+        );
+        const { entities, relations, usedAi: used } = await extractEntities(
+          provider,
+          crawl.pages,
+          persisted.budget.maxAiPages,
+        );
+        usedAi = used;
+        await saveEntities(sql, persisted.orgId, persisted.jobId, entities, relations);
+      } catch (error) {
+        console.warn('scout:extract failed', String(error));
+      }
+    }
+
     await updateJob(sql, persisted.jobId, {
       status: crawl.blocked ? 'blocked' : 'done',
       pagesDone: crawl.pages.length,
+      pagesAi: usedAi,
       error: crawl.errors.length > 0 ? crawl.errors.join(' | ').slice(0, 500) : null,
       finishedAt: new Date().toISOString(),
     });
