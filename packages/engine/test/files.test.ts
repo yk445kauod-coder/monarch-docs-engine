@@ -61,4 +61,17 @@ describe('readTextFile', () => {
       UnsupportedFileError,
     );
   });
+
+  it('decodes a UTF-16LE file exported from Excel', () => {
+    const source = 'بند 1\t2';
+    const body = new Uint8Array(2 + source.length * 2);
+    body[0] = 0xff;
+    body[1] = 0xfe;
+    for (let i = 0; i < source.length; i++) {
+      const code = source.charCodeAt(i);
+      body[2 + i * 2] = code & 0xff;
+      body[2 + i * 2 + 1] = code >> 8;
+    }
+    expect(readTextFile('reqs.csv', 'text/csv', body)).toBe(source);
+  });
 });

@@ -31,6 +31,28 @@ describe('normalizeUrl', () => {
     expect(normalizeUrl('http://10.0.0.5')).toBeNull();
   });
 
+  it('rejects cloud metadata and link-local addresses', () => {
+    expect(normalizeUrl('http://169.254.169.254/latest/meta-data/')).toBeNull();
+    expect(normalizeUrl('http://metadata.google.internal/')).toBeNull();
+    expect(normalizeUrl('http://100.64.0.1/')).toBeNull();
+  });
+
+  it('rejects every obfuscated form of loopback', () => {
+    // The URL parser normalises these to 127.0.0.1 before we see them.
+    expect(normalizeUrl('http://2130706433/')).toBeNull();
+    expect(normalizeUrl('http://0x7f.0.0.1/')).toBeNull();
+    expect(normalizeUrl('http://0177.0.0.1/')).toBeNull();
+    expect(normalizeUrl('http://[::1]/')).toBeNull();
+    expect(normalizeUrl('http://[::ffff:127.0.0.1]/')).toBeNull();
+    expect(normalizeUrl('http://[::ffff:169.254.169.254]/')).toBeNull();
+  });
+
+  it('rejects internal suffixes and dotted localhost', () => {
+    expect(normalizeUrl('http://localhost./')).toBeNull();
+    expect(normalizeUrl('http://db.internal/')).toBeNull();
+    expect(normalizeUrl('http://nas.local/')).toBeNull();
+  });
+
   it('rejects non-http protocols and bare words', () => {
     expect(normalizeUrl('javascript:alert(1)')).toBeNull();
     expect(normalizeUrl('file:///etc/passwd')).toBeNull();
@@ -49,8 +71,20 @@ describe('extractBrandFromHtml', () => {
     expect(result.brand.name).toBe('Nour Trading');
   });
 
+  it('prefers an image that calls itself a logo over the share card', () => {
+    expect(result.brand.logoUrl).toBe('https://nour.example/img/company-logo-dark.svg');
+  });
+
+  it('falls back to og:image when no explicit logo exists', () => {
+    const page = `<html><head><meta property="og:image" content="/hero.png" /></head></html>`;
+    const out = extractBrandFromHtml(page, 'https://x.example/');
+    expect(out.brand.logoUrl).toBe('https://x.example/hero.png');
+  });
+
   it('resolves the logo to an absolute url', () => {
-    expect(result.brand.logoUrl).toBe('https://nour.example/assets/logo.png');
+    const page = `<html><head><meta property="og:image" content="/assets/logo.png" /></head></html>`;
+    const out = extractBrandFromHtml(page, 'https://nour.example/');
+    expect(out.brand.logoUrl).toBe('https://nour.example/assets/logo.png');
   });
 
   it('prefers the theme-color meta as the primary colour', () => {
@@ -105,6 +139,50 @@ describe('extractBrandFromHtml', () => {
     const plain = extractBrandFromHtml('<html><head><title>X</title></head></html>', 'https://x.example');
     expect(plain.warnings).toContain('no_brand_colors_found');
   });
+
+  it('reads meta tags regardless of attribute order', () => {
+    const page = `<html><head>
+      <meta content="Orderless Co" property="og:site_name" />
+      <meta content="#123456" name="theme-color" />
+    </head></html>`;
+    const out = extractBrandFromHtml(page, 'https://x.example/');
+    expect(out.brand.name).toBe('Orderless Co');
+    expect(out.brand.primaryColor).toBe('#123456');
+  });
+
+  it('parses hsl colours and 8-digit hex', () => {
+    const page = `<html><head><style>
+      .a { background-color: hsl(210, 80%, 40%); }
+      .b { background-color: #0f766eff; }
+    </style></head></html>`;
+    const out = extractBrandFromHtml(page, 'https://x.example/');
+    expect(out.signals.colors).toContain('#0f766e');
+  });
+
+  it('extracts contact details from JSON-LD and links', () => {
+    const page = `<html><head>
+      <script type="application/ld+json">{"@type":"Organization","email":"hi@nour.example","telephone":"+201234567890","address":{"streetAddress":"12 Nile St","addressLocality":"Cairo","addressCountry":"EG"}}</script>
+    </head><body><a href="tel:+201111111111">call</a><address>Some Street 5, Giza</address></body></html>`;
+    const out = extractBrandFromHtml(page, 'https://x.example/');
+    expect(out.brand.email).toBe('hi@nour.example');
+    expect(out.brand.phone).toBe('+201234567890');
+    expect(out.brand.address).toContain('Cairo');
+  });
+
+  it('falls back to mailto and tel when there is no JSON-LD', () => {
+    const page = `<html><head><title>X</title></head><body>
+      <a href="mailto:sales@x.example">mail</a>
+      <a href="tel:+1999">call</a>
+    </body></html>`;
+    const out = extractBrandFromHtml(page, 'https://x.example/');
+    expect(out.brand.email).toBe('sales@x.example');
+    expect(out.brand.phone).toBe('+1999');
+  });
+
+  it('never throws on malformed JSON-LD', () => {
+    const page = `<html><head><script type="application/ld+json">{ not json ]</script></head></html>`;
+    expect(() => extractBrandFromHtml(page, 'https://x.example/')).not.toThrow();
+  });
 });
 
 describe('fetchBrandFromWebsite', () => {
@@ -147,6 +225,63 @@ describe('fetchBrandFromWebsite', () => {
     });
     expect(res.warnings).toContain('fetch_failed');
   });
+
+  it('blocks a redirect that points into private space', async () => {
+    const calls: string[] = [];
+    const res = await fetchBrandFromWebsite('https://nour.example', {
+      fetchImpl: (async (url: string) => {
+        calls.push(url);
+        return new Response(null, { status: 302, headers: { location: 'http://169.254.169.254/' } });
+      }) as unknown as typeof fetch,
+    });
+    expect(res.warnings).toContain('redirect_blocked');
+    // It must not have followed the hop to the metadata endpoint.
+    expect(calls).toHaveLength(1);
+  });
+
+  it('follows a safe redirect and re-validates it', async () => {
+    const res = await fetchBrandFromWebsite('https://nour.example', {
+      fetchImpl: (async (url: string) => {
+        if (url === 'https://nour.example/') {
+          return new Response(null, { status: 301, headers: { location: 'https://www.nour.example/' } });
+        }
+        return new Response(PAGE, { headers: { 'content-type': 'text/html' } });
+      }) as unknown as typeof fetch,
+    });
+    expect(res.brand.website).toBe('https://www.nour.example/');
+  });
+
+  it('stops after too many redirects', async () => {
+    const res = await fetchBrandFromWebsite('https://nour.example', {
+      fetchImpl: (async () =>
+        new Response(null, { status: 302, headers: { location: '/loop' } })) as unknown as typeof fetch,
+    });
+    expect(res.warnings).toContain('too_many_redirects');
+  });
+
+  it('decodes a windows-1256 page without mojibake', async () => {
+    // "شركة" in windows-1256, declared only in the content-type header.
+    const arabic = new Uint8Array([0xd4, 0xd1, 0xdf, 0xc9]);
+    const body = new Uint8Array([
+      ...new TextEncoder().encode('<html><head><title>'),
+      ...arabic,
+      ...new TextEncoder().encode('</title></head></html>'),
+    ]);
+    const res = await fetchBrandFromWebsite('https://nour.example', {
+      fetchImpl: (async () =>
+        new Response(body, { headers: { 'content-type': 'text/html; charset=windows-1256' } })) as typeof fetch,
+    });
+    expect(res.brand.name).toBe('شركة');
+  });
+
+  it('caps an oversized body instead of buffering it whole', async () => {
+    const huge = new Uint8Array(5_000_000).fill(0x20);
+    const res = await fetchBrandFromWebsite('https://nour.example', {
+      fetchImpl: (async () =>
+        new Response(huge, { headers: { 'content-type': 'text/html' } })) as typeof fetch,
+    });
+    expect(res.warnings).not.toContain('fetch_failed');
+  });
 });
 
 describe('mergeBrand', () => {
@@ -160,5 +295,11 @@ describe('mergeBrand', () => {
   it('ignores empty fetched values', () => {
     const merged = mergeBrand({ name: 'Manual' }, { name: '', primaryColor: undefined });
     expect(merged.name).toBe('Manual');
+  });
+
+  it('returns the merge instead of throwing on an invalid value', () => {
+    const merged = mergeBrand({ name: 'Manual' }, { primaryColor: 'not-a-colour' as never });
+    expect(merged.name).toBe('Manual');
+    expect(merged.primaryColor).toBe('not-a-colour');
   });
 });

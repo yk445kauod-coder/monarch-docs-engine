@@ -45,10 +45,26 @@ export function isImageFile(filename: string, mimeType: string): boolean {
   return ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'avif'].includes(ext);
 }
 
+/**
+ * Decode bytes to text, honouring a byte-order mark.
+ *
+ * Arabic requirements files are often exported from Excel as UTF-16LE, and a
+ * UTF-8 decode of those yields NUL-separated mojibake. The BOM tells us which
+ * decoder to use; without one we assume UTF-8.
+ */
+export function decodeText(bytes: Uint8Array): string {
+  if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
+    return new TextDecoder('utf-16le').decode(bytes.subarray(2));
+  }
+  if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
+    return new TextDecoder('utf-16be').decode(bytes.subarray(2));
+  }
+  const text = new TextDecoder('utf-8').decode(bytes);
+  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+}
+
 /** Decode a text-like requirements file. Throws for anything binary. */
 export function readTextFile(filename: string, mimeType: string, bytes: Uint8Array): string {
   if (!isTextFile(filename, mimeType)) throw new UnsupportedFileError(mimeType, filename);
-  // Strip a UTF-8 BOM so it does not become part of the first line.
-  const text = new TextDecoder('utf-8').decode(bytes);
-  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+  return decodeText(bytes);
 }
