@@ -59,7 +59,7 @@ Single-origin: the Worker serves both the API and the built web app (`apps/web/d
 - **Worker secrets** (set with `wrangler secret put`, from `apps/api/`): `NEON_DATABASE_URL`, `SESSION_SECRET`, `GEMINI_API_KEY`, `GROQ_API_KEY`. Non-secret vars in `wrangler.toml` `[vars]`: `ENVIRONMENT=production`, `DEFAULT_TAX_RATE=14`, `APP_ORIGIN` (CORS allow-list = the deployed origin).
 - **Deploy:** `cd apps/api && set -a && . /workspace/project/qoutes/.dev.vars && set +a && npx wrangler deploy` (the root `.dev.vars` holds `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID`). Rebuild the web app first: `npm run build -w @monarch/web`.
 - **CRITICAL — the Worker's `NEON_DATABASE_URL` secret must point at the PROD DB** (`ep-dark-cloud-bbyp4fr0`), *not* the local dev/staging DB (`ep-dry-darkness-bcgh9shg`, which is full of test orgs). The first deploy was repointed from staging → prod. Verify after any secret change: register a throwaway org and confirm it lands in the intended DB.
-- **Prod DB was stuck at migration 0001** (11 tables). Brought to 0008 (22 tables) this session. Staging (`ep-dry-darkness`) already had all 22. The `sanad-staging` project (`NEON_STAGING_URL`, `ep-...`) is a third, separate DB.
+- **Prod DB migration state (re-verified 2026-11-04):** all 25 tables through `0009_agent.sql` are present, plus `templates` from `0011`. **`0010_row_level_security.sql` is NOT applied** (no `monarch_app` role, no `app_current_org()`; the Worker runs every tenant query as owner via `adminDb`, so RLS is inert and isolation is app-level `org_id` only). Staging (`ep-dry-darkness`) is a separate DB; `sanad-staging` (`NEON_STAGING_URL`) is a third.
 - **Migration runner:** no `psql` in this env, and `neon()`'s tagged template has **no `sql.unsafe`**. Use `new Pool({connectionString})` from `@neondatabase/serverless` (set `neonConfig.webSocketConstructor = globalThis.WebSocket`) and run each `migrations/*.sql` file with `client.query(text)` — the simple-query path runs multi-statement scripts. Migrations are additive (`if not exists`), so re-running is safe. Run the script from inside `apps/api/` so the driver resolves.
 - **Rate limiting is per-isolate**, not global: a burst on one keep-alive connection trips the 429 (`curl --config` with a single connection), but fresh connections may land on different isolates. Acceptable for auth brute-force cost-raising; not a global counter.
 - **No owner is bootstrapped on prod yet.** `POST /platform/claim` works only while `users.is_platform_admin` is empty — claim the owner before opening to customers, or anyone can.
@@ -96,7 +96,7 @@ The production DB (`ep-dark-cloud-bbyp4fr0`, Neon project **`gentle-dust-5769724
 - Gemini default alias is `gemini-flash-latest` (occasionally 503 under demand — transient; the chain moves to Groq). Groq model `openai/gpt-oss-120b`.
 
 ## Verify commands
-- Tests: `npx vitest run` (279 passing, 24 files). Typecheck: `npm run typecheck` (root `tsc -b`). Web: `npm run build -w @monarch/web` (root `tsc -b` does NOT cover the web app).
+- Tests: `npx vitest run` (323 passing, 32 files). Typecheck: `npm run typecheck` (root `tsc -b`). Web build: `npx vite build` from `apps/web` (or `npm run build -w @monarch/web`); root `tsc -b` does NOT cover the web app.
 - Live API check: `wrangler dev --port 8787 --local` from `apps/api/` (needs `.dev.vars`); a stale server keeps serving old code, so kill it first.
 - API dry-run bundle: `npx wrangler deploy --dry-run --outdir /tmp/out --config apps/api/wrangler.toml`.
 
@@ -108,3 +108,17 @@ The production DB (`ep-dark-cloud-bbyp4fr0`, Neon project **`gentle-dust-5769724
 - **Payments are InstaPay-only.** No Stripe, no card gateway. Egypt pays by push transfer to an IPA; everywhere else is "contact the team for Plus". Activation always goes through `activatePlan` (plan + expiry + notification together). Redeem codes store only a hash.
 - **Notifications:** the `notifications` row is authoritative; push (FCM) is optional and must never fail the producing action.
 - **Platform owners** are `users.is_platform_admin`, not a plan. Bootstrap is `/platform/claim`, live only while no owner exists.
+
+## Web bundle hygiene
+- **`marked` + `DOMPurify` load from jsDelivr at runtime, not bundled** (`apps/web/components/Markdown.tsx`). Pinned to exact versions with **SRI** (`sha384-…`), `crossOrigin="anonymous"`. Loading is lazy (first `<Markdown>` render) via `data-monarch-src`-tagged script tags; a module-level promise dedupes concurrent loads. If the CDN fails, the component renders the raw text as plain text — unsanitised HTML is never inserted. Removing these two deps cut the app chunk 470 kB → 389 kB.
+  - Working UMD path is `marked@<v>/lib/marked.umd.js` (there is **no** `marked.min.js`); DOMPurify is `dompurify@<v>/dist/purify.min.js`. Globals: `window.marked` (`.parse`, `.setOptions`), `window.DOMPurify` (`.sanitize`). Recompute SRI with `openssl dgst -sha384 -binary f | openssl base64 -A` if versions change. `dompurify` still stays in the tree as a transitive dep of `jspdf`.
+- `apps/web/app/index.html` has a `preconnect`/`dns-prefetch` to `cdn.jsdelivr.net`.
+
+## Tenant isolation reality (verify, don't assume)
+- **Migration `0010_row_level_security.sql` is committed but NOT applied to prod.** The deployed Worker uses `adminDb()` everywhere (RLS is inert), and prod has no `monarch_app` role and no `app_current_org()` function. Tenant isolation on prod is **application-level `org_id` filtering only**. Before relying on RLS, check `pg_roles`/`pg_proc`/`pg_class.relrowsecurity` on the target DB.
+- **Migrations must be self-contained w.r.t. 0010.** `0011_templates.sql` guards its RLS policy in a `do $$ … if exists(pg_proc app_current_org) and exists(pg_roles monarch_app) … $$` block so it applies cleanly on a DB without 0010. Follow that pattern for any new tenant table.
+- `templates` table now exists on prod (applied by hand this session).
+
+## Frontend shell (post editor removal)
+- `apps/web/App.tsx` is a thin shell: sections (`agent|documents|archive|templates|brand|channels|billing|contact|admin|account|memory|privacy|personalization`) + a `currentDocId` takeover that renders `DocumentViewer` in the body. The old classic editor is **gone** — do not reintroduce `toSpec`, `calculateTotals`, `persistQuote`, `handleSend`, `downloadRendered`, etc.
+- `DesignStudio.tsx` = brand kit tab (`/brands`, `/brands/ingest`, `/brands/logo`) + templates tab (`/templates` CRUD, `/templates/from-file`). `/templates` is behind `authMiddleware`.

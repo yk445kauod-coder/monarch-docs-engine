@@ -216,6 +216,88 @@ export async function fetchBrandFromWebsite(website: string, apply = false): Pro
   });
 }
 
+/**
+ * Ingest a whole site: scan several URLs in order and merge what each one
+ * teaches us. The first URL that yields a brand is persisted, and the rest
+ * only fill gaps, so the result is never a guess about which page won.
+ */
+export async function ingestBrandFromUrls(urls: string[]): Promise<{
+  applied: BrandFetchResult['brand'];
+  pages: { url: string; brand: BrandFetchResult['brand']; warnings: string[] }[];
+}> {
+  return request('/brands/ingest', {
+    method: 'POST',
+    body: JSON.stringify({ urls }),
+  });
+}
+
+export interface TemplateRecord {
+  id: string;
+  name: string;
+  kind: string;
+  plan?: DesignPlan | null;
+  source: string;
+  is_default: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export async function listTemplates(): Promise<{ templates: TemplateRecord[] }> {
+  return request<{ templates: TemplateRecord[] }>('/templates');
+}
+
+export async function createTemplate(input: {
+  name: string;
+  kind?: string;
+  plan?: unknown;
+  source?: 'manual' | 'ai' | 'upload';
+  isDefault?: boolean;
+}): Promise<{ template: TemplateRecord }> {
+  return request<{ template: TemplateRecord }>('/templates', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function updateTemplate(
+  id: string,
+  input: { name?: string; plan?: unknown; isDefault?: boolean },
+): Promise<{ template: TemplateRecord }> {
+  return request<{ template: TemplateRecord }>(`/templates/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteTemplate(id: string): Promise<{ ok: boolean }> {
+  return request<{ ok: boolean }>(`/templates/${id}`, { method: 'DELETE' });
+}
+
+/** Reverse-engineer a template from an uploaded outline or deck. */
+export async function templateFromFile(file: File, name?: string): Promise<{ template: TemplateRecord }> {
+  const form = new FormData();
+  form.append('file', file, file.name);
+  if (name) form.append('name', name);
+  const res = await fetch(`${BASE}/templates/from-file`, { method: 'POST', headers: authHeaders(), body: form });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, body.error ?? 'upload_failed', body.error);
+  }
+  return (await res.json()) as { template: TemplateRecord };
+}
+
+/** Upload a logo image and get back a URL the brand kit can point at. */
+export async function uploadLogo(file: File): Promise<{ url: string }> {
+  const form = new FormData();
+  form.append('file', file, file.name);
+  const res = await fetch(`${BASE}/brands/logo`, { method: 'POST', headers: authHeaders(), body: form });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, body.error ?? 'upload_failed', body.error);
+  }
+  return (await res.json()) as { url: string };
+}
+
 export async function register(orgName: string, email: string, password: string) {
   return request<{ token: string; org: { id: string; name: string } }>('/auth/register', {
     method: 'POST',

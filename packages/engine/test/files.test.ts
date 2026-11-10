@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readTextFile, isTextFile, isAudioFile, UnsupportedFileError } from '../src/files.js';
+import { readTextFile, isTextFile, isAudioFile, isImageFile, UnsupportedFileError } from '../src/files.js';
 
 const bytes = (s: string) => new TextEncoder().encode(s);
 
@@ -29,6 +29,19 @@ describe('isAudioFile', () => {
 
   it('rejects non-audio', () => {
     expect(isAudioFile('doc.pdf', 'application/pdf')).toBe(false);
+  });
+});
+
+describe('isImageFile', () => {
+  it('accepts image mime types and extensions', () => {
+    expect(isImageFile('logo', 'image/png')).toBe(true);
+    expect(isImageFile('mark.svg', '')).toBe(true);
+    expect(isImageFile('shot.webp', 'application/octet-stream')).toBe(true);
+  });
+
+  it('rejects non-images', () => {
+    expect(isImageFile('notes.txt', 'text/plain')).toBe(false);
+    expect(isImageFile('voice.mp3', 'audio/mpeg')).toBe(false);
   });
 });
 

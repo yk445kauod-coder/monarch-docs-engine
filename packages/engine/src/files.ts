@@ -39,6 +39,12 @@ export function isAudioFile(filename: string, mimeType: string): boolean {
   return ['mp3', 'm4a', 'wav', 'ogg', 'oga', 'opus', 'webm', 'aac', 'flac'].includes(ext);
 }
 
+export function isImageFile(filename: string, mimeType: string): boolean {
+  if (mimeType.startsWith('image/')) return true;
+  const ext = filename.split('.').pop()?.toLowerCase() ?? '';
+  return ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'avif'].includes(ext);
+}
+
 /** Decode a text-like requirements file. Throws for anything binary. */
 export function readTextFile(filename: string, mimeType: string, bytes: Uint8Array): string {
   if (!isTextFile(filename, mimeType)) throw new UnsupportedFileError(mimeType, filename);
