@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { createBrand, type BrandInput, type SessionUser } from '../services/apiClient';
+import { createBrand, fetchBrandFromWebsite, type BrandInput, type SessionUser } from '../services/apiClient';
 import {
   BuildingOffice2Icon, SwatchIcon, SparklesIcon, CheckBadgeIcon,
-  ArrowLeftIcon, ArrowRightIcon, XMarkIcon, CloudArrowDownIcon,
+  ArrowLeftIcon, ArrowRightIcon, XMarkIcon, CloudArrowDownIcon, GlobeAltIcon, ArrowPathIcon,
 } from '@heroicons/react/24/outline';
 
 interface OnboardingWizardProps {
@@ -40,8 +40,47 @@ export default function OnboardingWizard({ session, onComplete, onSkip }: Onboar
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Website scraping: the scraper reads the site and *proposes* values. Nothing
+  // it finds overwrites a field the user already typed, and the user sees what
+  // was found before anything is saved.
+  const [scanning, setScanning] = useState(false);
+  const [scanned, setScanned] = useState<{ colors: string[]; fonts: string[]; logo?: string } | null>(null);
+  const [scanNote, setScanNote] = useState<string | null>(null);
+
   const steps = ['هويتك', 'مظهرك', 'أول مستند'];
   const canNext = step === 0 ? name.trim().length > 1 : true;
+
+  const scanWebsite = async () => {
+    const site = website.trim();
+    if (!site || scanning) return;
+    setScanning(true);
+    setScanNote(null);
+    try {
+      const result = await fetchBrandFromWebsite(site);
+      const found = result.brand;
+      const colors = result.signals?.colors ?? [];
+      const fonts = found.fonts ?? result.signals?.fonts ?? [];
+
+      // Fill gaps only — a value the user typed always wins.
+      if (!name.trim() && found.name) setName(found.name);
+      if (!logoUrl && found.logoUrl) setLogoUrl(found.logoUrl);
+      if (found.accentColor) setAccentColor(found.accentColor);
+      else if (found.primaryColor) setAccentColor(found.primaryColor);
+
+      setScanned({ colors, fonts, logo: found.logoUrl ?? undefined });
+      const bits = [
+        found.name ? 'الاسم' : null,
+        found.logoUrl ? 'الشعار' : null,
+        colors.length ? `${colors.length} ألوان` : null,
+        fonts.length ? 'خطوط' : null,
+      ].filter(Boolean);
+      setScanNote(bits.length ? `لقيت: ${bits.join(' · ')} — راجعها وعدّلها كما تحب.` : 'مقدرتش ألقى تفاصيل واضحة، كمّل يدوي.');
+    } catch {
+      setScanNote('تعذّر قراءة الموقع، كمّل يدوي.');
+    } finally {
+      setScanning(false);
+    }
+  };
 
   const finish = async () => {
     setBusy(true);
@@ -56,6 +95,9 @@ export default function OnboardingWizard({ session, onComplete, onSkip }: Onboar
         taxId: taxId.trim() || undefined,
         logoUrl: logoUrl.trim() || undefined,
         accentColor,
+        // The first font the scraper found on the site becomes the document font,
+        // unless the user's own site font was not detectable.
+        arabicFont: scanned?.fonts?.[0],
         isDefault: true,
       };
       await createBrand(brand);
@@ -110,8 +152,15 @@ export default function OnboardingWizard({ session, onComplete, onSkip }: Onboar
                 </label>
                 <label className="block">
                   <span className="text-xs font-black text-ink-faint mb-2 block">الموقع الإلكتروني</span>
-                  <input value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="alnoor.com" dir="ltr"
-                    className="w-full p-4 bg-paper-rail rounded-2xl border-2 border-transparent focus:border-clay focus:bg-white outline-none font-bold transition-all" />
+                  <div className="flex items-center gap-2">
+                    <input value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="alnoor.com" dir="ltr"
+                      className="w-full p-4 bg-paper-rail rounded-2xl border-2 border-transparent focus:border-clay focus:bg-white outline-none font-bold transition-all" />
+                    <button type="button" onClick={() => void scanWebsite()} disabled={!website.trim() || scanning}
+                      className="shrink-0 flex items-center gap-2 bg-clay text-white px-4 py-4 rounded-2xl font-black text-xs hover:bg-clay-dark disabled:opacity-40 transition-all whitespace-nowrap">
+                      {scanning ? <ArrowPathIcon className="h-4 w-4 animate-spin" /> : <GlobeAltIcon className="h-4 w-4" />}
+                      {scanning ? 'بقرأ…' : 'اقرأ موقعي'}
+                    </button>
+                  </div>
                 </label>
                 <label className="block">
                   <span className="text-xs font-black text-ink-faint mb-2 block">رقم الهاتف</span>
@@ -144,6 +193,24 @@ export default function OnboardingWizard({ session, onComplete, onSkip }: Onboar
                 <h2 className="text-2xl font-black text-ink">مظهرك</h2>
               </div>
               <p className="text-sm text-ink-faint font-bold -mt-3 mb-4">اختر لونك الأساسي — يُطبَّق على كل مستند تلقائياً.</p>
+              {scanNote && (
+                <div className="p-4 rounded-2xl bg-clay/[0.07] border-2 border-clay/25 flex items-start gap-3">
+                  <SparklesIcon className="h-5 w-5 text-clay shrink-0 mt-0.5" />
+                  <p className="text-xs font-black text-clay-dark">{scanNote}</p>
+                </div>
+              )}
+              {scanned && scanned.colors.length > 0 && (
+                <div>
+                  <span className="text-xs font-black text-ink-faint mb-3 block">ألوان لقيتها في موقعك — اضغط لتختار</span>
+                  <div className="flex flex-wrap gap-2">
+                    {scanned.colors.map((c) => (
+                      <button key={c} type="button" onClick={() => setAccentColor(c)}
+                        className={`w-9 h-9 rounded-xl transition-all ${accentColor.toLowerCase() === c.toLowerCase() ? 'ring-4 ring-offset-2 ring-ink scale-110' : 'hover:scale-105'}`}
+                        style={{ background: c }} aria-label={c} title={c} />
+                    ))}
+                  </div>
+                </div>
+              )}
               <div>
                 <span className="text-xs font-black text-ink-faint mb-3 block">اللون الأساسي</span>
                 <div className="flex flex-wrap gap-3">
