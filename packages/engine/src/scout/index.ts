@@ -5,3 +5,4 @@ export * from './scripts.js';
 export * from './page.js';
 export * from './crawl.js';
 export * from './site.js';
+export * from './extract_entities.js';
