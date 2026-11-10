@@ -11,8 +11,6 @@ export interface Env {
   /** Legacy FCM server key. When absent, push is skipped and only the in-app feed is written. */
   FCM_SERVER_KEY?: string;
   R2?: R2Bucket;
-  /** Static assets binding for the web app (wrangler `assets`). */
-  ASSETS?: { fetch: (request: Request) => Promise<Response> };
 }
 
 export type Row = Record<string, any>;
@@ -23,6 +21,46 @@ export type Sql = <T extends Row = Row>(
   ...values: unknown[]
 ) => Promise<T[]>;
 
-export function db(env: Env): Sql {
+/**
+ * The role every tenant query runs as. Deliberately NOT the database owner and
+ * NOBYPASSRLS, so row-level security applies to it. The owner role (which
+ * bypasses RLS) is only reachable through `adminDb`.
+ */
+const TENANT_ROLE = 'monarch_app';
+
+/**
+ * Platform-level access: runs as the owner, so RLS does not apply.
+ *
+ * Only for paths that legitimately cannot know a tenant yet or must span
+ * tenants — session/auth lookups, registration, inbound webhooks, the platform
+ * admin console, and plan/redeem-code catalogues. Anything serving a signed-in
+ * org must use `db(env, orgId)` instead.
+ */
+export function adminDb(env: Env): Sql {
   return neon(env.NEON_DATABASE_URL) as unknown as Sql;
+}
+
+/**
+ * Tenant-scoped SQL. Each statement runs inside one transaction that first
+ * drops to the RLS-subject role and pins `app.org_id`; the table policies then
+ * expose only this org's rows.
+ *
+ * `orgId` is required on purpose: it makes the compiler list every call site
+ * that still needs converting. Passing `''` fails closed (the policies match
+ * nothing), so an empty value can never widen access.
+ */
+export function db(env: Env, orgId: string): Sql {
+  const raw = neon(env.NEON_DATABASE_URL);
+  const scoped = <T extends Row = Row>(
+    strings: TemplateStringsArray,
+    ...values: unknown[]
+  ): Promise<T[]> =>
+    raw
+      .transaction([
+        raw`set local role monarch_app`,
+        raw`select set_config('app.org_id', ${orgId}, true)`,
+        raw(strings, ...values) as never,
+      ])
+      .then((results) => results[2] as T[]);
+  return scoped as unknown as Sql;
 }

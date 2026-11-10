@@ -18,7 +18,7 @@ import {
   normalizeRedeemCode,
   paymentReference,
 } from '@monarch/engine';
-import { db, type Env, type Row } from './db.js';
+import { adminDb, db, type Env, type Row } from './db.js';
 import { sha256Hex } from './auth.js';
 import { notify } from './notifications.js';
 
@@ -59,12 +59,12 @@ export function toPaymentRequest(row: Row): PaymentRequest {
 }
 
 export async function getSetting<T>(env: Env, key: string, fallback: T): Promise<T> {
-  const rows = await db(env)`select value from platform_settings where key = ${key} limit 1`;
+  const rows = await adminDb(env)`select value from platform_settings where key = ${key} limit 1`;
   return (rows[0]?.value as T) ?? fallback;
 }
 
 export async function setSetting(env: Env, key: string, value: unknown, updatedBy?: string): Promise<void> {
-  await db(env)`
+  await adminDb(env)`
     insert into platform_settings (key, value, updated_by, updated_at)
     values (${key}, ${JSON.stringify(value)}::jsonb, ${updatedBy ?? null}, now())
     on conflict (key) do update set value = excluded.value,
@@ -72,7 +72,7 @@ export async function setSetting(env: Env, key: string, value: unknown, updatedB
 }
 
 export async function allSettings(env: Env): Promise<Record<string, unknown>> {
-  const rows = await db(env)`select key, value from platform_settings order by key`;
+  const rows = await adminDb(env)`select key, value from platform_settings order by key`;
   return Object.fromEntries(rows.map((r) => [r.key as string, r.value]));
 }
 
@@ -83,7 +83,7 @@ export async function createPaymentRequest(
   userId: string,
   input: { planId: string; currency?: string; amount?: number },
 ): Promise<PaymentRequest> {
-  const sql = db(env);
+  const sql = db(env, orgId);
   const planRows = await sql`select * from plans where id = ${input.planId} limit 1`;
   const plan = planRows[0];
   if (!plan) throw new Error('unknown_plan');
@@ -107,13 +107,13 @@ export async function createPaymentRequest(
 }
 
 export async function listPaymentRequests(env: Env, orgId: string): Promise<PaymentRequest[]> {
-  const rows = await db(env)`
+  const rows = await db(env, orgId)`
     select * from payment_requests where org_id = ${orgId} order by created_at desc`;
   return rows.map(toPaymentRequest);
 }
 
 export async function listPendingPayments(env: Env, limit = 100): Promise<(PaymentRequest & { orgName: string })[]> {
-  const rows = await db(env)`
+  const rows = await adminDb(env)`
     select p.*, o.name as org_name from payment_requests p
     join orgs o on o.id = p.org_id
     where p.status = 'pending' order by p.created_at desc limit ${limit}`;
@@ -126,7 +126,7 @@ export async function attachProof(
   requestId: string,
   proof: { payerName?: string; payerIpa?: string; proofKey?: string; proofNote?: string },
 ): Promise<PaymentRequest | null> {
-  const rows = await db(env)`
+  const rows = await db(env, orgId)`
     update payment_requests set
       payer_name = coalesce(${proof.payerName ?? null}, payer_name),
       payer_ipa = coalesce(${proof.payerIpa ?? null}, payer_ipa),
@@ -148,7 +148,7 @@ export async function activatePlan(
   planId: string,
   opts: { durationDays?: number | null; reason?: string } = {},
 ): Promise<{ planId: string; expiresAt: string | null }> {
-  const sql = db(env);
+  const sql = db(env, orgId);
   const durationDays = opts.durationDays ?? null;
   let expiresAt: string | null = null;
 
@@ -181,7 +181,9 @@ export async function approvePayment(
   reviewerId: string,
   note?: string,
 ): Promise<{ request: PaymentRequest; activation: { planId: string; expiresAt: string | null } } | null> {
-  const sql = db(env);
+  // Platform admin reviewing a payment across orgs: the org is known only
+  // after the row is read, so this path is not tenant-scoped.
+  const sql = adminDb(env);
   const rows = await sql`
     update payment_requests set status = 'approved', reviewed_by = ${reviewerId},
       reviewed_at = now(), review_note = ${note ?? null}
@@ -210,7 +212,7 @@ export async function rejectPayment(
   reviewerId: string,
   note?: string,
 ): Promise<PaymentRequest | null> {
-  const rows = await db(env)`
+  const rows = await adminDb(env)`
     update payment_requests set status = 'rejected', reviewed_by = ${reviewerId},
       reviewed_at = now(), review_note = ${note ?? null}
     where id = ${requestId} and status = 'pending'
@@ -265,7 +267,7 @@ export async function createRedeemCode(
 ): Promise<{ code: string; record: RedeemCode }> {
   const code = generateRedeemCode();
   const hint = code.slice(-4);
-  const [row] = await db(env)`
+  const [row] = await adminDb(env)`
     insert into redeem_codes (code_hash, code_hint, plan_id, duration_days, max_uses, note, created_by, expires_at)
     values (${await sha256Hex(code)}, ${hint}, ${input.planId}, ${input.durationDays ?? 30},
             ${input.maxUses ?? 1}, ${input.note ?? null}, ${createdBy}, ${input.expiresAt ?? null}::timestamptz)
@@ -274,12 +276,12 @@ export async function createRedeemCode(
 }
 
 export async function listRedeemCodes(env: Env, limit = 100): Promise<RedeemCode[]> {
-  const rows = await db(env)`select * from redeem_codes order by created_at desc limit ${limit}`;
+  const rows = await adminDb(env)`select * from redeem_codes order by created_at desc limit ${limit}`;
   return rows.map(toRedeemCode);
 }
 
 export async function setRedeemCodeDisabled(env: Env, id: string, disabled: boolean): Promise<boolean> {
-  const rows = await db(env)`
+  const rows = await adminDb(env)`
     update redeem_codes set disabled = ${disabled} where id = ${id} returning id`;
   return rows.length > 0;
 }
@@ -299,9 +301,12 @@ export async function redeemCode(
   userId: string,
   code: string,
 ): Promise<RedeemResult> {
-  const sql = db(env);
+  // `redeem_codes` is a platform catalogue (no RLS); the redemption record is
+  // tenant data, so the two run under different roles.
+  const admin = adminDb(env);
+  const sql = db(env, orgId);
   const hash = await sha256Hex(normalizeRedeemCode(code));
-  const rows = await sql`select * from redeem_codes where code_hash = ${hash} limit 1`;
+  const rows = await admin`select * from redeem_codes where code_hash = ${hash} limit 1`;
   const row = rows[0];
   if (!row) return { ok: false, reason: 'code_not_found' };
 
@@ -314,7 +319,7 @@ export async function redeemCode(
   if (!check.ok) return { ok: false, reason: check.reason! };
 
   // Consume only while uses remain, so two concurrent redemptions cannot both win.
-  const consumed = await sql`
+  const consumed = await admin`
     update redeem_codes set used_count = used_count + 1
     where id = ${row.id} and used_count < max_uses and disabled = false
     returning id`;
@@ -340,7 +345,7 @@ export async function redeemCode(
  * and from the admin panel; there is no scheduler in a Worker.
  */
 export async function expirePlans(env: Env): Promise<number> {
-  const rows = await db(env)`
+  const rows = await adminDb(env)`
     update orgs set plan = 'free', plan_expires_at = null
     where plan <> 'free' and plan_expires_at is not null and plan_expires_at < now()
     returning id`;

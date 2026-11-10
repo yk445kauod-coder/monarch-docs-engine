@@ -182,8 +182,8 @@ export async function executeTool(
 }
 
 /** The live services: the same pipeline the REST routes and MCP server use. */
-export function agentServices(env: Env): AgentServices {
-  const sql = db(env);
+export function agentServices(env: Env, orgId: string): AgentServices {
+  const sql = db(env, orgId);
   return {
     getBrand: (orgId, brandId) => loadBrand(env, orgId, brandId),
     async searchPriceList(orgId, query) {

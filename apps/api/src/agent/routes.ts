@@ -14,7 +14,7 @@ import { agentServices } from './tools.js';
 import { liveStore } from './store.js';
 import { runTurn, confirmAction, type TurnDeps } from './service.js';
 
-function deps(env: Env): TurnDeps {
+function deps(env: Env, orgId: string): TurnDeps {
   const providers = defaultAgentProviders(env);
   const provider = providers.length
     ? chainAgentProvider(providers, (name, error) => console.warn('agent:fallback', name, String(error)))
@@ -24,20 +24,20 @@ function deps(env: Env): TurnDeps {
           return { text: 'المساعد غير مهيّأ (لا يوجد مفتاح نموذج).', toolCalls: [] };
         },
       };
-  return { provider, store: liveStore(env), services: agentServices(env) };
+  return { provider, store: liveStore(env, orgId), services: agentServices(env, orgId) };
 }
 
 export const agentRoutes = new Hono<AppEnv>();
 
 /** Create (or fetch) the caller's active web conversation. */
 agentRoutes.post('/conversations', async (c) => {
-  const store = liveStore(c.env);
+  const store = liveStore(c.env, c.get('orgId'));
   const conversation = await store.getOrCreateConversation(c.get('orgId'), c.get('userId'), 'web');
   return c.json({ conversation }, 201);
 });
 
 agentRoutes.get('/conversations', async (c) => {
-  const sql = db(c.env);
+  const sql = db(c.env, c.get('orgId'));
   const rows = await sql`
     select id, title, status, last_message_at, created_at
     from agent_conversations
@@ -47,8 +47,8 @@ agentRoutes.get('/conversations', async (c) => {
 });
 
 agentRoutes.get('/conversations/:id', async (c) => {
-  const sql = db(c.env);
   const orgId = c.get('orgId');
+  const sql = db(c.env, orgId);
   const id = c.req.param('id');
   const conv = await sql`select id, title, status from agent_conversations where id = ${id} and org_id = ${orgId} limit 1`;
   if (!conv[0]) return c.json({ error: 'not_found' }, 404);
@@ -64,7 +64,7 @@ agentRoutes.get('/conversations/:id', async (c) => {
 agentRoutes.post('/conversations/:id/messages', async (c) => {
   const body = z.object({ message: z.string().min(1) }).safeParse(await c.req.json().catch(() => ({})));
   if (!body.success) return c.json({ error: 'invalid_input', details: body.error.issues }, 400);
-  const out = await runTurn(c.env, c.get('orgId'), c.get('userId'), c.req.param('id'), body.data.message, deps(c.env));
+  const out = await runTurn(c.env, c.get('orgId'), c.get('userId'), c.req.param('id'), body.data.message, deps(c.env, c.get('orgId')));
   return c.json(out, out.status === 'error' ? 409 : 200);
 });
 
@@ -73,6 +73,6 @@ agentRoutes.post('/conversations/:id/confirm', async (c) => {
     .object({ decision: z.enum(['approve', 'reject']) })
     .safeParse(await c.req.json().catch(() => ({})));
   if (!body.success) return c.json({ error: 'invalid_input' }, 400);
-  const out = await confirmAction(c.env, c.get('orgId'), c.get('userId'), c.req.param('id'), body.data.decision, deps(c.env));
+  const out = await confirmAction(c.env, c.get('orgId'), c.get('userId'), c.req.param('id'), body.data.decision, deps(c.env, c.get('orgId')));
   return c.json(out, out.status === 'error' ? 409 : 200);
 });

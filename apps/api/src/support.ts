@@ -7,7 +7,7 @@
  * one contact channel the product can actually guarantee a response on.
  */
 import { buildContactLinks, type ContactLink } from '@monarch/engine';
-import { db, type Env, type Row } from './db.js';
+import { adminDb, db, type Env, type Row } from './db.js';
 import { notify } from './notifications.js';
 
 export type SupportTopic = 'general' | 'billing' | 'plan' | 'technical' | 'other';
@@ -91,7 +91,7 @@ export async function createThread(
   userId: string,
   input: { subject: string; topic?: SupportTopic; body: string },
 ): Promise<{ thread: SupportThread; message: SupportMessage }> {
-  const sql = db(env);
+  const sql = db(env, orgId);
   const [threadRow] = await sql`
     insert into support_threads (org_id, created_by, subject, topic)
     values (${orgId}, ${userId}, ${input.subject}, ${input.topic ?? 'general'})
@@ -104,7 +104,7 @@ export async function createThread(
 }
 
 export async function listThreads(env: Env, orgId: string): Promise<SupportThread[]> {
-  const rows = await db(env)`
+  const rows = await db(env, orgId)`
     select t.id, t.org_id, t.subject, t.topic, t.status, t.last_message_at, t.created_at,
            (select count(*)::int from support_messages m where m.thread_id = t.id) as message_count
     from support_threads t where t.org_id = ${orgId}
@@ -119,7 +119,7 @@ export async function listAllThreads(
 ): Promise<SupportThread[]> {
   const status = opts.status ?? 'open';
   const limit = opts.limit ?? 100;
-  const rows = await db(env)`
+  const rows = await adminDb(env)`
     select t.id, t.org_id, t.subject, t.topic, t.status, t.last_message_at, t.created_at,
            o.name as org_name,
            (select count(*)::int from support_messages m where m.thread_id = t.id) as message_count
@@ -134,7 +134,7 @@ export async function getThread(
   threadId: string,
   orgId?: string,
 ): Promise<{ thread: SupportThread; messages: SupportMessage[] } | null> {
-  const sql = db(env);
+  const sql = orgId ? db(env, orgId) : adminDb(env);
   const rows = orgId
     ? await sql`
         select t.id, t.org_id, t.subject, t.topic, t.status, t.last_message_at, t.created_at
@@ -162,8 +162,11 @@ export async function replyToThread(
   env: Env,
   threadId: string,
   input: { body: string; authorKind: 'customer' | 'team'; authorId: string },
+  orgId?: string,
 ): Promise<SupportMessage | null> {
-  const sql = db(env);
+  // Tenant replies are scoped to the caller's org; the platform team replies
+  // across orgs and passes no orgId.
+  const sql = orgId ? db(env, orgId) : adminDb(env);
   const threads = await sql`select id, org_id, subject, created_by from support_threads where id = ${threadId}`;
   const thread = threads[0];
   if (!thread) return null;
@@ -192,7 +195,7 @@ export async function replyToThread(
 }
 
 export async function setThreadStatus(env: Env, threadId: string, status: 'open' | 'closed'): Promise<boolean> {
-  const rows = await db(env)`
+  const rows = await adminDb(env)`
     update support_threads set status = ${status} where id = ${threadId} returning id`;
   return rows.length > 0;
 }

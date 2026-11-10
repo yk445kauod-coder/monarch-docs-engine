@@ -5,7 +5,7 @@
  * body with HMAC-SHA256 and send the hex digest in `X-Monarch-Signature`, so a
  * leaked URL alone is not enough to inject documents.
  */
-import { db, type Env, type Row } from './db.js';
+import { adminDb, db, type Env, type Row } from './db.js';
 
 const encoder = new TextEncoder();
 
@@ -82,7 +82,7 @@ function toChannel(row: Row, includeSecret = false): Channel {
 }
 
 export async function listChannels(env: Env, orgId: string): Promise<Channel[]> {
-  const rows = await db(env)`
+  const rows = await db(env, orgId)`
     select id, type, label, config, enabled, created_at, last_used_at
     from channels where org_id = ${orgId} order by created_at desc`;
   return rows.map((r) => toChannel(r));
@@ -96,7 +96,7 @@ export async function createChannel(
   const secret = generateChannelSecret();
   const source = input.source ?? `${input.type}-${secret.slice(0, 8)}`;
   const config = JSON.stringify({ source, signingSecret: secret });
-  const [row] = await db(env)`
+  const [row] = await db(env, orgId)`
     insert into channels (org_id, type, label, config, secret_hash, enabled)
     values (${orgId}, ${input.type}, ${input.label ?? null}, ${config}::jsonb,
             ${await sha256Hex(secret)}, true)
@@ -105,7 +105,7 @@ export async function createChannel(
 }
 
 export async function deleteChannel(env: Env, orgId: string, id: string): Promise<boolean> {
-  const rows = await db(env)`
+  const rows = await db(env, orgId)`
     delete from channels where id = ${id} and org_id = ${orgId} returning id`;
   return rows.length > 0;
 }
@@ -120,7 +120,7 @@ async function sha256Hex(value: string): Promise<string> {
  * only knows the source slug.
  */
 export async function findChannelBySource(env: Env, source: string): Promise<Row | null> {
-  const rows = await db(env)`
+  const rows = await adminDb(env)`
     select id, org_id, type, label, config, enabled, last_used_at
     from channels where config->>'source' = ${source} and enabled = true limit 1`;
   return rows[0] ?? null;
@@ -132,10 +132,11 @@ export async function findChannelBySource(env: Env, source: string): Promise<Row
  */
 export async function claimDelivery(
   env: Env,
+  orgId: string,
   channelId: string,
   dedupeKey: string,
 ): Promise<string | null> {
-  const rows = await db(env)`
+  const rows = await db(env, orgId)`
     insert into channel_deliveries (channel_id, dedupe_key, status)
     values (${channelId}, ${dedupeKey}, 'pending')
     on conflict (channel_id, dedupe_key) do nothing
@@ -145,19 +146,20 @@ export async function claimDelivery(
 
 export async function completeDelivery(
   env: Env,
+  orgId: string,
   deliveryId: string,
   status: 'sent' | 'failed',
   detail: string,
   documentId?: string | null,
 ): Promise<void> {
-  await db(env)`
+  await db(env, orgId)`
     update channel_deliveries
     set status = ${status}, detail = ${detail}, document_id = ${documentId ?? null}
     where id = ${deliveryId}`;
 }
 
-export async function touchChannel(env: Env, channelId: string): Promise<void> {
-  await db(env)`update channels set last_used_at = now() where id = ${channelId}`;
+export async function touchChannel(env: Env, orgId: string, channelId: string): Promise<void> {
+  await db(env, orgId)`update channels set last_used_at = now() where id = ${channelId}`;
 }
 
 export async function sha256(value: string): Promise<string> {

@@ -36,17 +36,17 @@ function r2Store(bucket: R2Bucket): BlobStore {
  * Postgres-backed fallback. R2 is not enabled on every Cloudflare account, and
  * the product must still store rendered files there.
  */
-function postgresStore(env: Env): BlobStore {
+function postgresStore(env: Env, orgId: string): BlobStore {
   return {
     kind: 'postgres',
     async put(key, data, contentType) {
-      await db(env)`
+      await db(env, orgId)`
         insert into document_blobs (key, content_type, bytes)
         values (${key}, ${contentType}, ${data})
         on conflict (key) do update set content_type = excluded.content_type, bytes = excluded.bytes`;
     },
     async get(key) {
-      const rows = await db(env)`
+      const rows = await db(env, orgId)`
         select content_type, bytes from document_blobs where key = ${key} limit 1`;
       const row = rows[0];
       if (!row) return null;
@@ -56,7 +56,7 @@ function postgresStore(env: Env): BlobStore {
       };
     },
     async delete(key) {
-      await db(env)`delete from document_blobs where key = ${key}`;
+      await db(env, orgId)`delete from document_blobs where key = ${key}`;
     },
   };
 }
@@ -74,6 +74,6 @@ function toBytes(value: unknown): Uint8Array {
   throw new Error('Unsupported bytea representation');
 }
 
-export function blobStore(env: Env): BlobStore {
-  return env.R2 ? r2Store(env.R2) : postgresStore(env);
+export function blobStore(env: Env, orgId: string): BlobStore {
+  return env.R2 ? r2Store(env.R2) : postgresStore(env, orgId);
 }

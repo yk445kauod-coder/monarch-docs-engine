@@ -4,7 +4,7 @@
  * A plan's limits live in the `plans` table so pricing changes do not need a
  * deploy. Usage is counted per org per calendar month in `usage_counters`.
  */
-import { db, type Env, type Row } from './db.js';
+import { adminDb, db, type Env, type Row } from './db.js';
 
 export interface Plan {
   id: string;
@@ -55,18 +55,18 @@ function toPlan(row: Row | undefined): Plan | null {
 }
 
 export async function listPlans(env: Env): Promise<Plan[]> {
-  const rows = await db(env)`select * from plans order by sort_order`;
+  const rows = await adminDb(env)`select * from plans order by sort_order`;
   return rows.map((r) => toPlan(r)).filter((p): p is Plan => p !== null);
 }
 
 export async function loadOrgPlan(env: Env, orgId: string): Promise<Plan | null> {
-  const rows = await db(env)`
+  const rows = await db(env, orgId)`
     select p.* from plans p join orgs o on o.plan = p.id where o.id = ${orgId} limit 1`;
   return toPlan(rows[0]);
 }
 
 export async function loadUsage(env: Env, orgId: string, period = currentPeriod()): Promise<Usage> {
-  const rows = await db(env)`
+  const rows = await db(env, orgId)`
     select period, documents_created, renders_count, llm_tokens
     from usage_counters where org_id = ${orgId} and period = ${period} limit 1`;
   const row = rows[0];
@@ -86,7 +86,7 @@ export async function loadUsage(env: Env, orgId: string, period = currentPeriod(
  * concurrent creates from both passing a separate read-then-write check.
  */
 export async function consumeDocument(env: Env, orgId: string, limit: number | null): Promise<QuotaDecision> {
-  const sql = db(env);
+  const sql = db(env, orgId);
   const period = currentPeriod();
   if (limit === null) {
     const [row] = await sql`
@@ -111,7 +111,7 @@ export async function consumeDocument(env: Env, orgId: string, limit: number | n
 
 /** Count one render against the org's monthly quota (same guard as documents). */
 export async function consumeRender(env: Env, orgId: string, limit: number | null): Promise<QuotaDecision> {
-  const sql = db(env);
+  const sql = db(env, orgId);
   const period = currentPeriod();
   if (limit === null) {
     const [row] = await sql`

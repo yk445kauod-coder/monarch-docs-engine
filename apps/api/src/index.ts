@@ -32,7 +32,7 @@ import {
   type DocumentSpec,
   type AuditReport,
 } from '@monarch/schema';
-import { db, type Env, type Sql } from './db.js';
+import { adminDb, db, type Env, type Sql } from './db.js';
 import { blobStore } from './storage.js';
 import { listPlans, loadOrgPlan, loadUsage, consumeDocument, consumeRender } from './quota.js';
 import { authMiddleware } from './middleware.js';
@@ -176,7 +176,7 @@ app.post('/auth/register', async (c) => {
   const body = registerSchema.safeParse(await c.req.json().catch(() => ({})));
   if (!body.success) return c.json({ error: 'invalid_input', details: body.error.issues }, 400);
   const { orgName, email, password } = body.data;
-  const sql = db(c.env);
+  const sql = adminDb(c.env);
 
   const existing = await sql`select id from users where email = ${email} limit 1`;
   if (existing.length > 0) return c.json({ error: 'email_taken' }, 409);
@@ -208,7 +208,7 @@ app.post('/auth/login', async (c) => {
   if (throttled) return throttled;
   const body = loginSchema.safeParse(await c.req.json().catch(() => ({})));
   if (!body.success) return c.json({ error: 'invalid_input' }, 400);
-  const sql = db(c.env);
+  const sql = adminDb(c.env);
   const rows = await sql`
     select u.id, u.org_id, u.email, u.role, u.password_hash, o.name as org_name, o.plan
     from users u join orgs o on o.id = u.org_id
@@ -231,7 +231,7 @@ app.post('/auth/login', async (c) => {
 
 app.post('/auth/logout', async (c) => {
   const token = bearer(c.req.header('Authorization'));
-  if (token) await db(c.env)`delete from sessions where token_hash = ${await sha256Hex(token)}`;
+  if (token) await adminDb(c.env)`delete from sessions where token_hash = ${await sha256Hex(token)}`;
   return c.json({ ok: true });
 });
 
@@ -263,7 +263,7 @@ app.use('/agent/*', authMiddleware);
 app.use('/agent', authMiddleware);
 
 app.get('/me', async (c) => {
-  const sql = db(c.env);
+  const sql = db(c.env, c.get('orgId'));
   // Opportunistic downgrade: a Worker has no scheduler, so expired plans are
   // swept whenever a user shows up.
   await expirePlans(c.env).catch(() => 0);
@@ -523,7 +523,7 @@ const brandInput = z.object({
 });
 
 app.get('/brands', async (c) => {
-  const rows = await db(c.env)`
+  const rows = await db(c.env, c.get('orgId'))`
     select id, name, website, logo_url, logo_dark_url, email, phone, address, tax_id,
            colors, ink_color, surface_color, arabic_font, latin_font, template_id, source,
            fetched_at, is_default, created_at, updated_at
@@ -535,7 +535,7 @@ app.post('/brands', async (c) => {
   const body = brandInput.safeParse(await c.req.json().catch(() => ({})));
   if (!body.success) return c.json({ error: 'invalid_input', details: body.error.issues }, 400);
   const b = body.data;
-  const sql = db(c.env);
+  const sql = db(c.env, c.get('orgId'));
   const orgId = c.get('orgId');
   if (b.isDefault) await sql`update brands set is_default = false where org_id = ${orgId}`;
   const colors = JSON.stringify({ primary: b.primaryColor, accent: b.accentColor });
@@ -567,7 +567,7 @@ app.post('/brands/fetch', async (c) => {
 
   if (!body.data.apply) return c.json(result);
 
-  const sql = db(c.env);
+  const sql = db(c.env, c.get('orgId'));
   const orgId = c.get('orgId');
   const existingRows = body.data.brandId
     ? await sql`select id, name, website, colors, arabic_font, latin_font from brands
@@ -618,7 +618,7 @@ app.put('/brands/:id', async (c) => {
   const body = brandInput.partial().safeParse(await c.req.json().catch(() => ({})));
   if (!body.success) return c.json({ error: 'invalid_input' }, 400);
   const b = body.data;
-  const sql = db(c.env);
+  const sql = db(c.env, c.get('orgId'));
   const orgId = c.get('orgId');
   const id = c.req.param('id');
 
@@ -703,7 +703,7 @@ app.all('/mcp', async (c) => {
 // --------------------------------------------------------------- clients
 
 app.get('/clients', async (c) => {
-  const rows = await db(c.env)`
+  const rows = await db(c.env, c.get('orgId'))`
     select id, name, address, email, phone, tax_id from clients
     where org_id = ${c.get('orgId')} order by created_at desc`;
   return c.json({ clients: rows });
@@ -721,7 +721,7 @@ app.post('/clients', async (c) => {
     .safeParse(await c.req.json().catch(() => ({})));
   if (!body.success) return c.json({ error: 'invalid_input' }, 400);
   const d = body.data;
-  const [row] = await db(c.env)`
+  const [row] = await db(c.env, c.get('orgId'))`
     insert into clients (org_id, name, address, email, phone, tax_id)
     values (${c.get('orgId')}, ${d.name}, ${d.address ?? null}, ${d.email ?? null}, ${d.phone ?? null}, ${d.taxId ?? null})
     returning id, name, address, email, phone, tax_id`;
@@ -731,7 +731,7 @@ app.post('/clients', async (c) => {
 // ------------------------------------------------------------ price lists
 
 app.get('/price-lists', async (c) => {
-  const sql = db(c.env);
+  const sql = db(c.env, c.get('orgId'));
   const orgId = c.get('orgId');
   const lists = await sql`
     select id, name, currency, is_active from price_lists
@@ -754,7 +754,7 @@ app.post('/price-lists', async (c) => {
     })
     .safeParse(await c.req.json().catch(() => ({})));
   if (!body.success) return c.json({ error: 'invalid_input' }, 400);
-  const sql = db(c.env);
+  const sql = db(c.env, c.get('orgId'));
   const orgId = c.get('orgId');
   const [list] = await sql`
     insert into price_lists (org_id, name, currency) values (${orgId}, ${body.data.name}, ${body.data.currency})
@@ -876,7 +876,7 @@ app.post('/documents', async (c) => {
   const clientId = await resolveClientId(c.env, orgId, spec, body.data.clientId);
 
   const serial = spec.serial ?? newSerial(spec.kind);
-  const [row] = await db(c.env)`
+  const [row] = await db(c.env, c.get('orgId'))`
     insert into documents (org_id, kind, serial, client_id, status, spec, computed, audit, created_by)
     values (${orgId}, ${spec.kind}, ${serial}, ${clientId},
             ${report.verdict}, ${JSON.stringify(spec)}::jsonb, ${JSON.stringify(computed)}::jsonb,
@@ -898,7 +898,7 @@ app.put('/documents/:id', async (c) => {
   if (!parsed.success) return c.json({ error: 'invalid_spec', details: parsed.error.issues }, 400);
 
   const spec = parsed.data;
-  const sql = db(c.env);
+  const sql = db(c.env, c.get('orgId'));
   const orgId = c.get('orgId');
   const id = c.req.param('id');
 
@@ -927,7 +927,7 @@ app.put('/documents/:id', async (c) => {
 });
 
 app.delete('/documents/:id', async (c) => {
-  const sql = db(c.env);
+  const sql = db(c.env, c.get('orgId'));
   const rows = await sql`
     delete from documents where id = ${c.req.param('id')} and org_id = ${c.get('orgId')}
     returning id`;
@@ -942,7 +942,7 @@ app.delete('/documents/:id', async (c) => {
 app.post('/documents/:id/archive', async (c) => {
   const body = z.object({ archived: z.boolean().default(true) }).safeParse(await c.req.json().catch(() => ({})));
   if (!body.success) return c.json({ error: 'invalid_input' }, 400);
-  const sql = db(c.env);
+  const sql = db(c.env, c.get('orgId'));
   const rows = await sql`
     update documents
     set archived_at = case when ${body.data.archived} then now() else null end, updated_at = now()
@@ -968,7 +968,7 @@ app.post('/documents/:id/send', async (c) => {
     .safeParse(await c.req.json().catch(() => ({})));
   if (!body.success) return c.json({ error: 'invalid_input', details: body.error.issues }, 400);
 
-  const sql = db(c.env);
+  const sql = db(c.env, c.get('orgId'));
   const orgId = c.get('orgId');
   const rows = await sql`
     select id, kind, serial, status, spec, computed, audit, sent_at, archived_at
@@ -1012,17 +1012,18 @@ app.post('/documents/:id/send', async (c) => {
 
   let deliveryId: string | null = null;
   if (channelId) {
-    deliveryId = await claimDelivery(c.env, channelId, `send:${doc.id}:${Date.now()}`);
+    deliveryId = await claimDelivery(c.env, orgId, channelId, `send:${doc.id}:${Date.now()}`);
   }
 
   await sql`
     update documents set status = 'sent', sent_at = now(), updated_at = now()
     where id = ${doc.id} and org_id = ${orgId}`;
   if (channelId) {
-    await touchChannel(c.env, channelId);
+    await touchChannel(c.env, orgId, channelId);
     if (deliveryId) {
       await completeDelivery(
         c.env,
+        orgId,
         deliveryId,
         'sent',
         body.data.acknowledge && report.verdict === 'review'
@@ -1044,7 +1045,7 @@ app.post('/documents/:id/send', async (c) => {
 app.get('/documents', async (c) => {
   // By default the active list hides archived documents; `archived=1` lists
   // only the archive, and `archived=all` lists everything.
-  const sql = db(c.env);
+  const sql = db(c.env, c.get('orgId'));
   const scope = c.req.query('archived') ?? '0';
   const wantArchived = scope === '1';
   const rows = await sql`
@@ -1057,7 +1058,7 @@ app.get('/documents', async (c) => {
 });
 
 app.get('/documents/:id', async (c) => {
-  const rows = await db(c.env)`
+  const rows = await db(c.env, c.get('orgId'))`
     select id, kind, serial, status, spec, computed, audit, created_at, updated_at, archived_at
     from documents where id = ${c.req.param('id')} and org_id = ${c.get('orgId')} limit 1`;
   if (rows.length === 0) return c.json({ error: 'not_found' }, 404);
@@ -1127,7 +1128,7 @@ app.post('/documents/:id/design', async (c) => {
     .object({ brandId: z.string().uuid().optional(), plan: z.unknown().optional() })
     .safeParse(await c.req.json().catch(() => ({})));
   if (!body.success) return c.json({ error: 'invalid_input' }, 400);
-  const sql = db(c.env);
+  const sql = db(c.env, c.get('orgId'));
   const orgId = c.get('orgId');
   const rows = await sql`
     select id, kind, serial, spec, design_plan, plan_fingerprint from documents
@@ -1164,7 +1165,7 @@ app.post('/documents/:id/design', async (c) => {
 app.post('/documents/:id/render', async (c) => {
   const body = renderSchema.safeParse(await c.req.json().catch(() => ({})));
   if (!body.success) return c.json({ error: 'invalid_input' }, 400);
-  const sql = db(c.env);
+  const sql = db(c.env, c.get('orgId'));
   const orgId = c.get('orgId');
 
   const rows = await sql`
@@ -1205,7 +1206,7 @@ app.post('/documents/:id/render', async (c) => {
       slides: [],
     } as DeckDesign);
 
-  const store = blobStore(c.env);
+  const store = blobStore(c.env, orgId);
   const rendered: Record<string, Uint8Array> = {};
   for (const format of body.data.formats) {
     rendered[format] = await renderOne(format, spec, computed, brand, design);
@@ -1252,7 +1253,7 @@ app.post('/documents/:id/render', async (c) => {
 });
 
 app.get('/documents/:id/files', async (c) => {
-  const sql = db(c.env);
+  const sql = db(c.env, c.get('orgId'));
   const orgId = c.get('orgId');
   const rows = await sql`
     select f.id, f.r2_key, f.format, f.bytes, f.created_at
@@ -1269,7 +1270,7 @@ app.get('/files', async (c) => {
   const orgId = c.get('orgId');
   // The key is namespaced by org, so this doubles as the authorisation check.
   if (!key.startsWith(`orgs/${orgId}/`)) return c.json({ error: 'not_found' }, 404);
-  const blob = await blobStore(c.env).get(key);
+  const blob = await blobStore(c.env, orgId).get(key);
   if (!blob) return c.json({ error: 'not_found' }, 404);
   return new Response(blob.data, {
     headers: { 'Content-Type': blob.contentType, 'Content-Disposition': `attachment; filename="${key.split('/').pop()}"` },
@@ -1362,7 +1363,7 @@ app.post('/webhooks/:source', async (c) => {
   // Idempotency: a retried delivery with the same key is acknowledged, not
   // turned into a second document.
   const dedupeKey = payload.dedupeKey ?? (await sha256(raw));
-  const deliveryId = await claimDelivery(c.env, channelId, dedupeKey);
+  const deliveryId = await claimDelivery(c.env, orgId, channelId, dedupeKey);
   if (!deliveryId) return c.json({ ok: true, duplicate: true }, 200);
 
   try {
@@ -1380,19 +1381,19 @@ app.post('/webhooks/:source', async (c) => {
     const clientId = await resolveClientId(c.env, orgId, spec);
     const serial = spec.serial ?? newSerial(spec.kind);
 
-    const [doc] = await db(c.env)`
+    const [doc] = await db(c.env, orgId)`
       insert into documents (org_id, kind, serial, client_id, status, spec, computed, audit, created_by)
       values (${orgId}, ${spec.kind}, ${serial}, ${clientId}, ${report.verdict},
               ${JSON.stringify(spec)}::jsonb, ${JSON.stringify(computed)}::jsonb,
               ${JSON.stringify(report)}::jsonb, null)
       returning id, kind, serial, status`;
 
-    await completeDelivery(c.env, deliveryId, 'sent', `document ${serial}`, doc!.id as string);
-    await touchChannel(c.env, channelId);
+    await completeDelivery(c.env, orgId, deliveryId, 'sent', `document ${serial}`, doc!.id as string);
+    await touchChannel(c.env, orgId, channelId);
     return c.json({ document: doc, spec, computed, audit: report }, 201);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'unknown';
-    await completeDelivery(c.env, deliveryId, 'failed', message);
+    await completeDelivery(c.env, orgId, deliveryId, 'failed', message);
     return c.json({ error: 'extract_failed', detail: message }, 422);
   }
 });

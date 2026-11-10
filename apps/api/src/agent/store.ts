@@ -49,8 +49,8 @@ const toMessage = (row: Record<string, any>): AgentMessage => ({
   ...(row.tool_name ? { toolName: row.tool_name } : {}),
 });
 
-export function liveStore(env: Env): AgentStore {
-  const sql = db(env);
+export function liveStore(env: Env, orgId: string): AgentStore {
+  const sql = db(env, orgId);
   return {
     async getOrCreateConversation(orgId, userId, channel = 'web', channelRef = null) {
       if (channel === 'web') {

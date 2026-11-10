@@ -67,7 +67,7 @@ export function toBrandKit(row: Record<string, any> | undefined): BrandKit {
 }
 
 export async function loadBrand(env: Env, orgId: string, brandId?: string): Promise<BrandKit> {
-  const sql = db(env);
+  const sql = db(env, orgId);
   const picked = brandId
     ? await sql`
         select id, name, website, logo_url, logo_dark_url, email, phone, address, tax_id,
@@ -84,7 +84,7 @@ export async function loadBrand(env: Env, orgId: string, brandId?: string): Prom
 
 /** The price list and prior quotes the audit compares a document against. */
 export async function auditContext(env: Env, orgId: string) {
-  const sql = db(env);
+  const sql = db(env, orgId);
   const priceRows = await sql`
     select pi.description, pi.uom, pi.unit_price from price_items pi
     join price_lists pl on pl.id = pi.price_list_id
@@ -159,7 +159,7 @@ export async function resolveClientId(
   if (explicit) return explicit;
   const name = spec.client?.name?.trim();
   if (!name || name === '—') return null;
-  const sql = db(env);
+  const sql = db(env, orgId);
   const existing = await sql`
     select id from clients where org_id = ${orgId} and name = ${name} limit 1`;
   if (existing[0]) return existing[0].id as string;
@@ -328,7 +328,7 @@ export async function insertDocument(
   const { computed, report } = await computeAndAudit(env, orgId, spec);
   const clientId = opts.clientId ?? (await resolveClientId(env, orgId, spec));
   const serial = spec.serial ?? newSerial(spec.kind);
-  const sql = db(env);
+  const sql = db(env, orgId);
   const [doc] = await sql`
     insert into documents (org_id, kind, serial, client_id, status, spec, computed, audit, created_by)
     values (${orgId}, ${spec.kind}, ${serial}, ${clientId}, ${opts.status ?? report.verdict},

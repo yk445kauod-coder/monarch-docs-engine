@@ -93,7 +93,7 @@ export function fcmSender(env: Env): FcmSender | null {
 
 /** Write the notification row. Always succeeds unless the DB itself fails. */
 export async function recordNotification(env: Env, input: NotifyInput): Promise<Notification> {
-  const [row] = await db(env)`
+  const [row] = await db(env, input.orgId)`
     insert into notifications (org_id, user_id, kind, title, body, data)
     values (${input.orgId}, ${input.userId ?? null}, ${input.kind}, ${input.title},
             ${input.body ?? null}, ${JSON.stringify(input.data ?? {})}::jsonb)
@@ -112,7 +112,7 @@ export async function notify(env: Env, input: NotifyInput): Promise<Notification
   const sender = fcmSender(env);
   if (!sender) return notification;
 
-  const sql = db(env);
+  const sql = db(env, input.orgId);
   const tokens = input.userId
     ? await sql`select token from device_tokens where org_id = ${input.orgId} and user_id = ${input.userId}`
     : await sql`select token from device_tokens where org_id = ${input.orgId}`;
@@ -132,7 +132,7 @@ export async function notify(env: Env, input: NotifyInput): Promise<Notification
 }
 
 export async function listNotifications(env: Env, orgId: string, limit = 50): Promise<Notification[]> {
-  const rows = await db(env)`
+  const rows = await db(env, orgId)`
     select id, kind, title, body, data, read_at, created_at
     from notifications where org_id = ${orgId}
     order by created_at desc limit ${limit}`;
@@ -140,7 +140,7 @@ export async function listNotifications(env: Env, orgId: string, limit = 50): Pr
 }
 
 export async function markNotificationsRead(env: Env, orgId: string, ids?: string[]): Promise<number> {
-  const sql = db(env);
+  const sql = db(env, orgId);
   if (ids && ids.length > 0) {
     const rows = await sql`
       update notifications set read_at = now()
@@ -155,7 +155,7 @@ export async function markNotificationsRead(env: Env, orgId: string, ids?: strin
 }
 
 export async function unreadCount(env: Env, orgId: string): Promise<number> {
-  const rows = await db(env)`
+  const rows = await db(env, orgId)`
     select count(*)::int as count from notifications where org_id = ${orgId} and read_at is null`;
   return Number(rows[0]?.count ?? 0);
 }
@@ -166,7 +166,7 @@ export async function registerDevice(
   userId: string,
   input: { token: string; platform?: string; label?: string },
 ): Promise<void> {
-  await db(env)`
+  await db(env, orgId)`
     insert into device_tokens (org_id, user_id, token, platform, label)
     values (${orgId}, ${userId}, ${input.token}, ${input.platform ?? 'web'}, ${input.label ?? null})
     on conflict (token) do update set
@@ -175,7 +175,7 @@ export async function registerDevice(
 }
 
 export async function removeDevice(env: Env, orgId: string, token: string): Promise<boolean> {
-  const rows = await db(env)`
+  const rows = await db(env, orgId)`
     delete from device_tokens where token = ${token} and org_id = ${orgId} returning id`;
   return rows.length > 0;
 }

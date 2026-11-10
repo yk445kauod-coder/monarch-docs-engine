@@ -8,7 +8,7 @@
  */
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { db, type Env } from './db.js';
+import { adminDb, type Env } from './db.js';
 import {
   activatePlan,
   allSettings,
@@ -35,7 +35,7 @@ export const adminRoutes = new Hono<AppEnv>();
 
 /** True when the user is a platform owner. */
 export async function isPlatformAdmin(env: Env, userId: string): Promise<boolean> {
-  const rows = await db(env)`select is_platform_admin from users where id = ${userId} limit 1`;
+  const rows = await adminDb(env)`select is_platform_admin from users where id = ${userId} limit 1`;
   return Boolean(rows[0]?.is_platform_admin);
 }
 
@@ -47,7 +47,7 @@ adminRoutes.post('/platform/claim', async (c) => {
     .safeParse(await c.req.json().catch(() => ({})));
   if (!body.success) return c.json({ error: 'invalid_input' }, 400);
 
-  const sql = db(c.env);
+  const sql = adminDb(c.env);
   const existing = await sql`select id from users where is_platform_admin = true limit 1`;
   if (existing.length > 0) return c.json({ error: 'owner_already_exists' }, 409);
 
@@ -70,7 +70,7 @@ adminRoutes.use('/admin/*', async (c, next) => {
 
 /** Headline numbers for the owner dashboard. */
 adminRoutes.get('/admin/stats', async (c) => {
-  const sql = db(c.env);
+  const sql = adminDb(c.env);
   const [orgs, users, docs, payments, codes, byPlan, revenue] = await Promise.all([
     sql`select count(*)::int as count from orgs`,
     sql`select count(*)::int as count from users`,
@@ -95,7 +95,7 @@ adminRoutes.get('/admin/stats', async (c) => {
 /** Every org, with its plan, expiry, and counts. */
 adminRoutes.get('/admin/orgs', async (c) => {
   const q = c.req.query('q') ?? '';
-  const rows = await db(c.env)`
+  const rows = await adminDb(c.env)`
     select o.id, o.name, o.plan, o.plan_started_at, o.plan_expires_at, o.created_at,
            (select count(*)::int from users u where u.org_id = o.id) as users,
            (select count(*)::int from documents d where d.org_id = o.id) as documents
@@ -106,7 +106,7 @@ adminRoutes.get('/admin/orgs', async (c) => {
 });
 
 adminRoutes.get('/admin/orgs/:id', async (c) => {
-  const sql = db(c.env);
+  const sql = adminDb(c.env);
   const orgId = c.req.param('id');
   const [org] = await sql`select * from orgs where id = ${orgId} limit 1`;
   if (!org) return c.json({ error: 'not_found' }, 404);
@@ -129,7 +129,7 @@ adminRoutes.post('/admin/orgs/:id/plan', async (c) => {
     .safeParse(await c.req.json().catch(() => ({})));
   if (!body.success) return c.json({ error: 'invalid_input' }, 400);
   const orgId = c.req.param('id');
-  const sql = db(c.env);
+  const sql = adminDb(c.env);
   const [org] = await sql`select id from orgs where id = ${orgId} limit 1`;
   if (!org) return c.json({ error: 'not_found' }, 404);
 
@@ -153,7 +153,7 @@ adminRoutes.post('/admin/orgs/:id/plan', async (c) => {
 
 adminRoutes.get('/admin/users', async (c) => {
   const q = c.req.query('q') ?? '';
-  const rows = await db(c.env)`
+  const rows = await adminDb(c.env)`
     select u.id, u.email, u.role, u.is_platform_admin, u.org_id, o.name as org_name, u.created_at
     from users u join orgs o on o.id = u.org_id
     where (${q === ''} or u.email ilike ${'%' + q + '%'})
@@ -166,12 +166,12 @@ adminRoutes.post('/admin/users/:id/admin', async (c) => {
   if (!body.success) return c.json({ error: 'invalid_input' }, 400);
   // Do not let the last owner lock everyone out.
   if (!body.data.admin) {
-    const remaining = await db(c.env)`
+    const remaining = await adminDb(c.env)`
       select count(*)::int as count from users
       where is_platform_admin = true and id <> ${c.req.param('id')}`;
     if (Number(remaining[0]?.count ?? 0) === 0) return c.json({ error: 'last_owner' }, 409);
   }
-  const rows = await db(c.env)`
+  const rows = await adminDb(c.env)`
     update users set is_platform_admin = ${body.data.admin}
     where id = ${c.req.param('id')} returning id`;
   if (rows.length === 0) return c.json({ error: 'not_found' }, 404);
@@ -185,7 +185,7 @@ adminRoutes.get('/admin/payments', async (c) => {
   const rows =
     status === 'pending'
       ? await listPendingPayments(c.env)
-      : await db(c.env)`
+      : await adminDb(c.env)`
           select p.*, o.name as org_name from payment_requests p
           join orgs o on o.id = p.org_id
           where p.status = ${status} order by p.created_at desc limit 100`;
@@ -271,7 +271,7 @@ adminRoutes.post('/admin/notify', async (c) => {
   if (!body.success) return c.json({ error: 'invalid_input' }, 400);
   const targets = body.data.orgId
     ? [body.data.orgId]
-    : (await db(c.env)`select id from orgs`).map((r) => r.id as string);
+    : (await adminDb(c.env)`select id from orgs`).map((r) => r.id as string);
   await Promise.all(
     targets.map((orgId) =>
       notify(c.env, {

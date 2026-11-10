@@ -28,7 +28,7 @@ import {
   type DocumentSpec,
   type PriceItem,
 } from '@monarch/schema';
-import { db, type Env } from './db.js';
+import { adminDb, db, type Env } from './db.js';
 import { loadOrgPlan } from './quota.js';
 import { sha256 } from './channels.js';
 import {
@@ -252,7 +252,7 @@ export function liveServices(env: Env): McpServices {
       return renderOne(format, spec, computed, kit, design);
     },
     async listDocuments(orgId, limit) {
-      const rows = await db(env)`
+      const rows = await db(env, orgId)`
         select id, kind, serial, status, created_at from documents
         where org_id = ${orgId} order by created_at desc limit ${limit}`;
       return rows.map((r) => ({
@@ -275,7 +275,7 @@ export async function resolveMcpOrg(
   key: string,
 ): Promise<{ orgId: string } | null> {
   const hash = await sha256(key);
-  const rows = await db(env)`
+  const rows = await adminDb(env)`
     select org_id from channels
     where type = 'mcp' and enabled = true and secret_hash = ${hash} limit 1`;
   const row = rows[0];
