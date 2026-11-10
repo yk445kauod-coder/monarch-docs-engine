@@ -70,18 +70,23 @@ update plans set scout_pages_per_month = 300  where id = 'free';
 update plans set scout_pages_per_month = 5000 where id = 'pro';
 update plans set scout_pages_per_month = null where id = 'agency';
 
--- Row-level security, matching migration 0010: every new table keys on org_id.
+-- Row-level security, matching 0010 but guarded so this file is safe on a
+-- database that has not adopted 0010 yet (same pattern as 0011_templates.sql).
 do $$
 declare
   t text;
-  direct text[] := array['scout_jobs','site_pages','site_entities','site_relations'];
 begin
-  foreach t in array direct loop
+  if not exists (select 1 from pg_proc where proname = 'app_current_org')
+     or not exists (select 1 from pg_roles where rolname = 'monarch_app') then
+    return;
+  end if;
+  foreach t in array array['scout_jobs','site_pages','site_entities','site_relations'] loop
     execute format('alter table %I enable row level security', t);
     execute format('alter table %I force row level security', t);
     execute format('drop policy if exists tenant_isolation on %I', t);
     execute format(
       'create policy tenant_isolation on %I using (org_id = app_current_org()) with check (org_id = app_current_org())',
       t);
+    execute format('grant select, insert, update, delete on %I to monarch_app', t);
   end loop;
 end $$;

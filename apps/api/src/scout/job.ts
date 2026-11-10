@@ -60,6 +60,10 @@ function isHtml(response: Response): boolean {
  */
 export async function runBatch(state: CrawlState, deps: BatchDeps): Promise<BatchResult> {
   const ua = deps.userAgent ?? DEFAULT_UA;
+  // Detach from `deps` so the call is a bare function call. Workers' `fetch`
+  // rejects being invoked as a method (`this` would be `deps`), which is the
+  // "Illegal invocation" error.
+  const doFetch = deps.fetchImpl;
   let current = state;
   let fetched = 0;
   let rendered = 0;
@@ -77,7 +81,7 @@ export async function runBatch(state: CrawlState, deps: BatchDeps): Promise<Batc
 
     let html = '';
     try {
-      const response = await deps.fetchImpl(entry.url, {
+      const response = await doFetch(entry.url, {
         headers: { 'user-agent': ua, accept: 'text/html,application/xhtml+xml' },
         redirect: 'follow',
         signal: AbortSignal.timeout(current.budget.timeoutMs),

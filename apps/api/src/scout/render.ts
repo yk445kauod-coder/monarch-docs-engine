@@ -21,10 +21,13 @@ export interface BrowserAdapter {
  */
 export function renderWithBrowser(browser: Fetcher | undefined, timeoutMs: number): BrowserAdapter | null {
   if (!browser) return null;
+  // Bind, so the call is not a method invocation: Workers' `fetch` rejects an
+  // unexpected `this` ("Illegal invocation").
+  const doFetch = browser.fetch.bind(browser);
 
   return {
     async render(url: string): Promise<string> {
-      const response = await browser.fetch(
+      const response = await doFetch(
         `https://browser-rendering/content?url=${encodeURIComponent(url)}`,
         { signal: AbortSignal.timeout(timeoutMs) },
       );

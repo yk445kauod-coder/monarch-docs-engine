@@ -103,6 +103,10 @@ The production DB (`ep-dark-cloud-bbyp4fr0`, Neon project **`gentle-dust-5769724
 - `ScoutJob` DO (binding `SCOUT`, `new_sqlite_classes`) holds one crawl across alarms; reached via `stub.fetch('https://scout/start', …)` (a DO method is not callable cross-isolate). Must `export { ScoutJob }` from `apps/api/src/index.ts`.
 - Browser rendering (`BROWSER` Fetcher `/content`) is the **last rung only** — static-first, capped by `maxRenderPages`. Discovered prices land in an *inactive* "From your website" list (audit ignores them until approved).
 
+## Workers "Illegal invocation" (injected I/O shells)
+- Calling `deps.fetchImpl(url, …)` invokes `fetch` as a **method** (`this === deps`); Workers' `fetch` throws `TypeError: Illegal invocation` → the crawl silently yields 0 pages. Detach first: `const doFetch = deps.fetchImpl; await doFetch(url, …)`, or `.bind(globalThis)`. Same for `browser.fetch`. **vitest never catches this — only the deployed runtime does.** Audit every `deps.someFn(...)` call in `apps/api/src/scout/`.
+- Scout is **deployed to prod**: migration `0013` applied + Worker version `b8e0848b`. DO `finish()` persists pages to Postgres and writes `scout_jobs.error` on failure — check that column when a job ends with `pages_done: 0`.
+
 ## Hono gotcha (whole-app 401)
 - A sub-router mounted at `app.route('/', router)` whose `router.use('*', authMiddleware)` guards **every** route in the app, not just its own. Scope it to its paths: `router.use('/scout/*', authMiddleware)`.
 

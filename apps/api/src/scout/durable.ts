@@ -11,6 +11,7 @@
  * off.
  */
 import { createCrawl, crawlStatus, DEFAULT_BUDGET, type CrawlState, type CrawlBudget } from '@monarch/engine';
+import type { Env } from '../db.js';
 import { runBatch } from './job.js';
 import { renderWithBrowser } from './render.js';
 
@@ -56,9 +57,9 @@ const KEY = 'crawl';
 
 export class ScoutJob {
   private state: DurableObjectState;
-  private env: unknown;
+  private env: Env;
 
-  constructor(state: DurableObjectState, env: unknown) {
+  constructor(state: DurableObjectState, env: Env) {
     this.state = state;
     this.env = env;
   }
@@ -121,15 +122,33 @@ export class ScoutJob {
       fetchImpl: fetch,
       maxPagesPerBatch: 5,
       robots: null,
-      browser: renderWithBrowser(undefined, persisted.budget.timeoutMs),
+      browser: renderWithBrowser(this.env.BROWSER, persisted.budget.timeoutMs),
     });
 
     const status = crawlStatus(next);
     const updated: PersistedState = { ...persisted, crawl: serialize(next), done: status.done };
     await this.state.storage.put(KEY, updated);
 
-    if (!status.done) {
+    if (status.done) {
+      await this.finish(updated);
+    } else {
       await this.state.storage.setAlarm(Date.now() + persisted.budget.delayMs);
     }
+  }
+
+  /** Persist the finished model to Postgres so the API can read it. */
+  private async finish(persisted: PersistedState): Promise<void> {
+    if (!this.env.NEON_DATABASE_URL) return;
+    const { db } = await import('../db.js');
+    const { savePages, updateJob } = await import('./store.js');
+    const sql = db(this.env, persisted.orgId);
+    const crawl = deserialize(persisted.crawl, persisted.budget);
+    await savePages(sql, persisted.orgId, persisted.jobId, crawl.pages);
+    await updateJob(sql, persisted.jobId, {
+      status: crawl.blocked ? 'blocked' : 'done',
+      pagesDone: crawl.pages.length,
+      error: crawl.errors.length > 0 ? crawl.errors.join(' | ').slice(0, 500) : null,
+      finishedAt: new Date().toISOString(),
+    });
   }
 }
