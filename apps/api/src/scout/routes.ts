@@ -12,7 +12,7 @@ import { DEFAULT_BUDGET, assembleSite, canonicalizeUrl, isPrivateAddress, type E
 import { db, type Env } from '../db.js';
 import { authMiddleware, type AppEnv } from '../middleware.js';
 import { consumeScoutPages, loadOrgPlan } from '../quota.js';
-import { importPricesToStaging, loadModel, insertJob, type StagedPrice } from './store.js';
+import { importPricesToStaging, loadModel, insertJob, jobExists, type StagedPrice } from './store.js';
 
 export const scoutRoutes = new Hono<AppEnv>();
 
@@ -106,7 +106,8 @@ scoutRoutes.get('/scout/model/:id', async (c) => {
   return c.json({ model: assembleSite(model.seedUrls, model.pages, model.entities, model.relations, model.notes) });
 });
 
-const importInput = z.object({
+export const importInput = z.object({
+  jobId: z.string().uuid(),
   items: z
     .array(
       z.object({
@@ -125,12 +126,11 @@ scoutRoutes.post('/scout/import', async (c) => {
   const body = importInput.safeParse(await c.req.json().catch(() => ({})));
   if (!body.success) return c.json({ error: 'invalid_input' }, 400);
   const orgId = c.get('orgId');
-  const result = await importPricesToStaging(
-    db(c.env, orgId),
-    orgId,
-    String((body.data as { jobId?: string }).jobId ?? ''),
-    body.data.items as StagedPrice[],
-  );
+  const sql = db(c.env, orgId);
+  // Provenance is a foreign key to a job the caller must own; RLS scopes the
+  // lookup, so another tenant's job reads as missing.
+  if (!(await jobExists(sql, body.data.jobId))) return c.json({ error: 'job_not_found' }, 404);
+  const result = await importPricesToStaging(sql, orgId, body.data.jobId, body.data.items as StagedPrice[]);
   return c.json(result, 201);
 });
 

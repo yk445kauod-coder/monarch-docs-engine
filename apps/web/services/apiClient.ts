@@ -693,6 +693,77 @@ export async function whatsappLink(phone: string, text: string): Promise<{ url: 
 /** The public base URL of this API, used to show channel endpoints in the UI. */
 export const apiBaseUrl = BASE;
 
+export interface ScoutBudget {
+  maxPages: number;
+  maxDepth: number;
+  sameOrigin: boolean;
+  delayMs: number;
+  respectRobots: boolean;
+  maxPageBytes: number;
+  timeoutMs: number;
+  maxAiPages: number;
+  maxRenderPages: number;
+  renderSeconds: number;
+}
+
+export interface ScoutJobRecord {
+  id: string;
+  status: string;
+  seed_urls: string[];
+  pages_done: number;
+  pages_ai: number;
+  error: string | null;
+  started_at: string;
+  finished_at: string | null;
+}
+
+export interface ScoutPage {
+  url: string;
+  role: string;
+  title: string;
+  language?: string;
+  text: string;
+}
+
+export interface ScoutEntity {
+  type: string;
+  name: string;
+  attributes: Record<string, unknown>;
+  sourceUrl: string;
+  confidence: number;
+}
+
+export interface ScoutModel {
+  seedUrls: string[];
+  brand: Record<string, unknown>;
+  pages: ScoutPage[];
+  entities: ScoutEntity[];
+  relations: { from: string; to: string; kind: string; sourceUrl: string }[];
+  notes: string[];
+}
+
+export async function startScoutCrawl(input: {
+  urls: string[];
+  maxPages?: number;
+}): Promise<{ jobId: string; seedUrls: string[]; budget: ScoutBudget }> {
+  return request('/scout/crawl', { method: 'POST', body: JSON.stringify(input) });
+}
+
+export async function getScoutJob(jobId: string): Promise<{ job: ScoutJobRecord }> {
+  return request<{ job: ScoutJobRecord }>(`/scout/jobs/${jobId}`);
+}
+
+export async function getScoutModel(jobId: string): Promise<{ model: ScoutModel }> {
+  return request<{ model: ScoutModel }>(`/scout/model/${jobId}`);
+}
+
+export async function importScoutPrices(input: {
+  jobId: string;
+  items: { description: string; uom?: string; unitPrice: number; currency: string; sourceUrl: string }[];
+}): Promise<{ listId: string; inserted: number }> {
+  return request('/scout/import', { method: 'POST', body: JSON.stringify(input) });
+}
+
 export interface ClientRecord {
   id: string;
   name: string;

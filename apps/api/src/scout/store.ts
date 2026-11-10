@@ -71,6 +71,12 @@ export async function saveEntities(
   }
 }
 
+/** Whether a job exists for this tenant (RLS already scopes the query). */
+export async function jobExists(sql: Sql, jobId: string): Promise<boolean> {
+  const rows = await sql`select 1 from scout_jobs where id = ${jobId} limit 1`;
+  return rows.length > 0;
+}
+
 export async function loadModel(sql: Sql, jobId: string): Promise<SiteModel | null> {
   const jobRows = await sql`select id, seed_urls from scout_jobs where id = ${jobId} limit 1`;
   if (jobRows.length === 0) return null;

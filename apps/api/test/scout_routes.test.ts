@@ -20,6 +20,20 @@ describe('scout routes', () => {
     expect((await post('/scout/import', { items: [] })).status).toBe(401);
   });
 
+  it('rejects an import without a valid jobId before touching the database', async () => {
+    // The schema must require jobId: zod strips unknown keys, so an unvalidated
+    // body would pass `''` into a uuid column.
+    const { importInput } = await import('../src/scout/routes.js');
+    expect(importInput.safeParse({ items: [{ description: 'x', unitPrice: 1, currency: 'EGP', sourceUrl: 'u' }] }).success).toBe(false);
+    expect(importInput.safeParse({ jobId: 'not-a-uuid', items: [] }).success).toBe(false);
+    expect(
+      importInput.safeParse({
+        jobId: '00000000-0000-0000-0000-000000000000',
+        items: [{ description: 'x', unitPrice: 1, currency: 'EGP', sourceUrl: 'u' }],
+      }).success,
+    ).toBe(true);
+  });
+
   it('registers the routes (401, not 404)', async () => {
     expect((await get('/scout/model/abc')).status).not.toBe(404);
   });

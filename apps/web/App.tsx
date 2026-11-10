@@ -10,6 +10,7 @@ import {
   listPlans,
 } from './services/apiClient';
 import ChannelsPanel from './components/ChannelsPanel';
+import ScoutPanel from './components/ScoutPanel';
 import BillingPanel from './components/BillingPanel';
 import AdminPanel from './components/AdminPanel';
 import NotificationsBell from './components/NotificationsBell';
@@ -173,6 +174,7 @@ export default function App() {
         </div>
       )}
       {section === 'templates' && <DesignStudio />}
+      {section === 'scout' && <div className="h-full overflow-y-auto custom-scroll"><ScoutPanel /></div>}
       {section === 'brand' && (
         <div className="h-full overflow-y-auto custom-scroll">
           <OnboardingWizard session={session} onComplete={handleOnboardingComplete} onSkip={() => navigate('agent')} />

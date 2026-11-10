@@ -12,12 +12,14 @@ import {
   Bars3Icon,
   SwatchIcon,
   BellIcon,
+  GlobeAltIcon,
 } from '@heroicons/react/24/outline';
 
 export type AppSection =
   | 'agent'
   | 'documents'
   | 'archive'
+  | 'scout'
   | 'channels'
   | 'billing'
   | 'brand'
@@ -41,6 +43,7 @@ const NAV: NavItem[] = [
   { id: 'documents', label: 'المستندات', icon: FolderIcon },
   { id: 'archive', label: 'الأرشيف', icon: ArchiveBoxIcon },
   { id: 'templates', label: 'القوالب', icon: SwatchIcon },
+  { id: 'scout', label: 'فحص الموقع', icon: GlobeAltIcon },
   { id: 'channels', label: 'القنوات', icon: ShareIcon },
   { id: 'billing', label: 'الاشتراك', icon: CreditCardIcon },
   { id: 'brand', label: 'هوية الشركة', icon: SparklesIcon },
