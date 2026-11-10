@@ -17,8 +17,13 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import {
   audit as runAudit,
+  assembleSite,
   calc,
+  canonicalizeUrl,
+  DEFAULT_BUDGET,
+  isPrivateAddress,
   type ExtractInput,
+  type SiteModel,
 } from '@monarch/engine';
 import {
   DocumentSpecSchema,
@@ -29,8 +34,9 @@ import {
   type PriceItem,
 } from '@monarch/schema';
 import { adminDb, db, type Env } from './db.js';
-import { loadOrgPlan } from './quota.js';
+import { consumeScoutPages, loadOrgPlan } from './quota.js';
 import { sha256 } from './channels.js';
+import { insertJob, loadModel } from './scout/store.js';
 import {
   auditContext,
   loadBrand,
@@ -57,6 +63,8 @@ export interface McpServices {
     orgId: string,
     limit: number,
   ): Promise<{ id: string; kind: string; serial: string | null; status: string; created_at: string }[]>;
+  crawl(orgId: string, urls: string[]): Promise<{ jobId: string }>;
+  siteModel(orgId: string, jobId: string): Promise<SiteModel | null>;
 }
 
 /** Tool descriptors, shared by the list handler and the docs. */
@@ -122,6 +130,28 @@ export const MCP_TOOLS = [
     inputSchema: {
       type: 'object' as const,
       properties: { limit: { type: 'number', description: 'Max rows (1-100, default 20).' } },
+    },
+  },
+  {
+    name: 'scout.crawl',
+    description:
+      'Crawl one or more website URLs into a structured model of the business (services, products, prices, contacts). Spends the plan crawl budget. Returns a job id to poll with scout.model.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        urls: { type: 'array', items: { type: 'string' }, description: 'Up to five site URLs.' },
+      },
+      required: ['urls'],
+    },
+  },
+  {
+    name: 'scout.model',
+    description:
+      'Read a finished crawl as a site model: brand, pages, entities and relations, each citing the page it came from.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: { jobId: { type: 'string', description: 'The id returned by scout.crawl.' } },
+      required: ['jobId'],
     },
   },
 ] as const;
@@ -210,6 +240,16 @@ export function createMonarchMcpServer(services: McpServices, orgId: string): Se
           const documents = await services.listDocuments(orgId, limit);
           return asText({ documents });
         }
+        case 'scout.crawl': {
+          const urls = Array.isArray(args.urls) ? (args.urls as string[]) : [];
+          if (urls.length === 0) return asError('urls is required');
+          return asText(await services.crawl(orgId, urls));
+        }
+        case 'scout.model': {
+          if (typeof args.jobId !== 'string' || !args.jobId) return asError('jobId is required');
+          const model = await services.siteModel(orgId, args.jobId);
+          return model ? asText({ model }) : asError('not_found');
+        }
         default:
           return asError(`unknown tool: ${request.params.name}`);
       }
@@ -262,6 +302,41 @@ export function liveServices(env: Env): McpServices {
         status: r.status as string,
         created_at: String(r.created_at),
       }));
+    },
+    async crawl(orgId, urls) {
+      const seeds: string[] = [];
+      for (const raw of urls.slice(0, 5)) {
+        const url = canonicalizeUrl(String(raw ?? '').trim());
+        if (!url) continue;
+        try {
+          if (isPrivateAddress(new URL(url).hostname)) continue;
+        } catch {
+          continue;
+        }
+        if (!seeds.includes(url)) seeds.push(url);
+      }
+      if (seeds.length === 0) throw new Error('no_valid_urls');
+
+      const plan = await loadOrgPlan(env, orgId);
+      const decision = await consumeScoutPages(env, orgId, plan?.scoutPagesPerMonth ?? null, DEFAULT_BUDGET.maxPages);
+      if (!decision.allowed) throw new Error('quota_exceeded');
+
+      const sql = db(env, orgId);
+      const { id } = await insertJob(sql, orgId, seeds, DEFAULT_BUDGET);
+      if (env.SCOUT) {
+        const stub = env.SCOUT.get(env.SCOUT.idFromName(id));
+        await stub.fetch('https://scout/start', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ orgId, jobId: id, seedUrls: seeds, budget: DEFAULT_BUDGET }),
+        });
+      }
+      return { jobId: id };
+    },
+    async siteModel(orgId, jobId) {
+      const model = await loadModel(db(env, orgId), jobId);
+      if (!model) return null;
+      return assembleSite(model.seedUrls, model.pages, model.entities, model.relations, model.notes);
     },
   };
 }

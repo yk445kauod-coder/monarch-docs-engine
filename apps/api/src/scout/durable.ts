@@ -90,6 +90,26 @@ export class ScoutJob {
     };
   }
 
+  /**
+   * The Durable Object's HTTP door. `POST /start` begins a crawl; anything
+   * else reports status. The API Worker calls this rather than `start()`
+   * directly, because a Durable Object method is not reachable across isolates.
+   */
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.pathname.endsWith('/start') && request.method === 'POST') {
+      const body = (await request.json()) as {
+        orgId: string;
+        jobId: string;
+        seedUrls: string[];
+        budget?: CrawlBudget;
+      };
+      await this.start(body.orgId, body.jobId, body.seedUrls, body.budget ?? DEFAULT_BUDGET);
+      return Response.json({ ok: true });
+    }
+    return Response.json(await this.status());
+  }
+
   /** Run one batch, persist, and either reschedule or finish. */
   async alarm(): Promise<void> {
     const persisted = await this.state.storage.get<PersistedState>(KEY);

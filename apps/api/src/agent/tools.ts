@@ -13,9 +13,19 @@
  */
 import type { AgentToolDef, AuditReport, BrandKit, ComputedDoc, DocumentSpec, PriceItem } from '@monarch/schema';
 import { DocumentSpecSchema } from '@monarch/schema';
-import { decideSend, type ExtractInput, type ToolOutcome } from '@monarch/engine';
+import {
+  assembleSite,
+  canonicalizeUrl,
+  decideSend,
+  DEFAULT_BUDGET,
+  isPrivateAddress,
+  type ExtractInput,
+  type ToolOutcome,
+  type SiteModel,
+} from '@monarch/engine';
 import { db, type Env } from '../db.js';
-import { consumeDocument, loadOrgPlan } from '../quota.js';
+import { consumeDocument, consumeScoutPages, loadOrgPlan } from '../quota.js';
+import { importPricesToStaging, insertJob, loadModel, type StagedPrice } from '../scout/store.js';
 import { blobStore } from '../storage.js';
 import {
   CONTENT_TYPES,
@@ -77,6 +87,9 @@ export interface AgentServices {
   ): Promise<{ ok: true } | { ok: false; error: string }>;
   setArchived(orgId: string, id: string, archived: boolean): Promise<boolean>;
   deleteDocument(orgId: string, id: string): Promise<boolean>;
+  crawlSite(orgId: string, urls: string[]): Promise<{ jobId: string }>;
+  siteModel(orgId: string, jobId: string): Promise<SiteModel | null>;
+  importPrices(orgId: string, jobId: string, items: unknown[]): Promise<{ listId: string; inserted: number }>;
 }
 
 const RENDER_FORMATS = ['docx', 'pdf', 'pptx', 'xlsx', 'html'] as const;
@@ -107,6 +120,52 @@ export const AGENT_TOOLS: AgentToolDef[] = [
   { name: 'doc.send', description: 'Send a document to a client. Requires human confirmation. Run doc.audit first.', parameters: { type: 'object', properties: { id: { type: 'string' }, to: { type: 'string' }, acknowledge: { type: 'boolean' } }, required: ['id'] } },
   { name: 'doc.delete', description: 'Permanently delete a document. Requires human confirmation. Prefer doc.archive.', parameters: { type: 'object', properties: { id: { type: 'string' }, serial: { type: 'string' } }, required: ['id'] } },
   {
+    name: 'site.crawl',
+    description:
+      'Crawl the business website into a structured model (services, products, prices, contacts). Requires human confirmation: it spends the plan crawl budget and starts a network job. Returns a job id.',
+    parameters: {
+      type: 'object',
+      properties: { urls: { type: 'array', items: { type: 'string' }, description: 'Up to five site URLs.' } },
+      required: ['urls'],
+    },
+  },
+  {
+    name: 'site.entities',
+    description:
+      'Read a finished crawl as a site model: brand, pages, entities and relations, each citing the page it came from.',
+    parameters: {
+      type: 'object',
+      properties: { jobId: { type: 'string' } },
+      required: ['jobId'],
+    },
+  },
+  {
+    name: 'pricelist.import',
+    description:
+      'Import prices discovered by a crawl into the inactive "From your website" price list, for human review. Requires human confirmation: it writes to the database.',
+    parameters: {
+      type: 'object',
+      properties: {
+        jobId: { type: 'string' },
+        items: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              description: { type: 'string' },
+              uom: { type: 'string' },
+              unitPrice: { type: 'number' },
+              currency: { type: 'string' },
+              sourceUrl: { type: 'string' },
+            },
+            required: ['description', 'unitPrice', 'currency', 'sourceUrl'],
+          },
+        },
+      },
+      required: ['jobId', 'items'],
+    },
+  },
+  {
     name: 'ask_user',
     description:
       'Ask the owner a clarifying question instead of guessing, when a required detail is missing or ambiguous (client, quantity, tax, dates). Provide 2-4 concrete answer options; the UI also lets them type a custom answer. Pauses the turn until they answer.',
@@ -134,7 +193,12 @@ export const AGENT_TOOLS: AgentToolDef[] = [
   },
 ];
 
-export const GATED_TOOLS: ReadonlySet<string> = new Set(['doc.send', 'doc.delete']);
+export const GATED_TOOLS: ReadonlySet<string> = new Set([
+  'doc.send',
+  'doc.delete',
+  'site.crawl',
+  'pricelist.import',
+]);
 export const isGated = (tool: string): boolean => GATED_TOOLS.has(tool);
 
 /**
@@ -156,6 +220,14 @@ export function summarizeAction(
     }
     case 'doc.delete':
       return `حذف المستند ${serial} نهائيًا؟`;
+    case 'site.crawl': {
+      const urls = Array.isArray(a.urls) ? (a.urls as string[]) : [];
+      return `الزحف إلى موقع ${urls.join('، ')}؟`;
+    }
+    case 'pricelist.import': {
+      const items = Array.isArray(a.items) ? a.items.length : 0;
+      return `استيراد ${items} سعرًا من الموقع إلى قائمة الأسعار؟`;
+    }
     default:
       return `تنفيذ ${tool}؟`;
   }
@@ -280,6 +352,20 @@ export async function executeTool(
       case 'doc.delete': {
         const ok = await services.deleteDocument(orgId, String(a.id ?? ''));
         return ok ? { ok: true, result: { deleted: true } } : { ok: false, error: 'not_found' };
+      }
+      case 'site.crawl': {
+        const urls = Array.isArray(a.urls) ? (a.urls as string[]) : [];
+        if (urls.length === 0) return { ok: false, error: 'invalid_spec' };
+        return { ok: true, result: await services.crawlSite(orgId, urls) };
+      }
+      case 'site.entities': {
+        const model = await services.siteModel(orgId, String(a.jobId ?? ''));
+        return model ? { ok: true, result: model } : { ok: false, error: 'not_found' };
+      }
+      case 'pricelist.import': {
+        const items = Array.isArray(a.items) ? a.items : [];
+        if (items.length === 0) return { ok: false, error: 'invalid_spec' };
+        return { ok: true, result: await services.importPrices(orgId, String(a.jobId ?? ''), items) };
       }
       default:
         return { ok: false, error: `unknown_tool:${tool}` };
@@ -448,5 +534,41 @@ export function agentServices(env: Env, orgId: string): AgentServices {
       const rows = await sql`delete from documents where id = ${id} and org_id = ${orgId} returning id`;
       return Boolean(rows[0]);
     },
+    async crawlSite(orgId, urls) {
+      const seeds: string[] = [];
+      for (const raw of urls.slice(0, 5)) {
+        const url = canonicalizeUrl(String(raw ?? '').trim());
+        if (!url) continue;
+        try {
+          if (isPrivateAddress(new URL(url).hostname)) continue;
+        } catch {
+          continue;
+        }
+        if (!seeds.includes(url)) seeds.push(url);
+      }
+      if (seeds.length === 0) throw new Error('no_valid_urls');
+
+      const plan = await loadOrgPlan(env, orgId);
+      const decision = await consumeScoutPages(env, orgId, plan?.scoutPagesPerMonth ?? null, DEFAULT_BUDGET.maxPages);
+      if (!decision.allowed) throw new Error('quota_exceeded');
+
+      const { id } = await insertJob(sql, orgId, seeds, DEFAULT_BUDGET);
+      if (env.SCOUT) {
+        const stub = env.SCOUT.get(env.SCOUT.idFromName(id));
+        await stub.fetch('https://scout/start', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ orgId, jobId: id, seedUrls: seeds, budget: DEFAULT_BUDGET }),
+        });
+      }
+      return { jobId: id };
+    },
+    async siteModel(orgId, jobId) {
+      const model = await loadModel(sql, jobId);
+      if (!model) return null;
+      return assembleSite(model.seedUrls, model.pages, model.entities, model.relations, model.notes);
+    },
+    importPrices: (orgId, jobId, items) =>
+      importPricesToStaging(sql, orgId, jobId, items as StagedPrice[]),
   };
 }

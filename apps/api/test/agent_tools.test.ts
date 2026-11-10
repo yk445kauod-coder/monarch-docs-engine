@@ -47,6 +47,16 @@ function fakeAgentServices(overrides: Partial<AgentServices> = {}): AgentService
     send: async () => ({ ok: true }),
     setArchived: async () => true,
     deleteDocument: async () => true,
+    crawlSite: async () => ({ jobId: 'job-1' }),
+    siteModel: async () => ({
+      seedUrls: ['https://a.example/'],
+      brand: {},
+      pages: [],
+      entities: [{ type: 'service', name: 'صيانة', attributes: {}, sourceUrl: 'https://a.example/', confidence: 1 }],
+      relations: [],
+      notes: [],
+    }),
+    importPrices: async () => ({ listId: 'list-1', inserted: 2 }),
     ...overrides,
   };
 }
@@ -58,7 +68,7 @@ describe('agent tools', () => {
     expect(isGated('doc.send')).toBe(true);
     expect(isGated('doc.delete')).toBe(true);
     expect(isGated('doc.create')).toBe(false);
-    expect([...GATED_TOOLS]).toEqual(['doc.send', 'doc.delete']);
+    expect([...GATED_TOOLS]).toEqual(['doc.send', 'doc.delete', 'site.crawl', 'pricelist.import']);
     expect(AGENT_TOOLS.map((t) => t.name)).toContain('doc.update');
     expect(AGENT_TOOLS.map((t) => t.name)).toContain('doc.create');
   });
@@ -120,6 +130,27 @@ describe('agent tools', () => {
       expect(names).toContain(name);
       expect(isGated(name)).toBe(false);
     }
+  });
+
+  it('gates site.crawl and pricelist.import, leaves site.entities safe', () => {
+    const names = AGENT_TOOLS.map((t) => t.name);
+    for (const name of ['site.crawl', 'site.entities', 'pricelist.import']) {
+      expect(names).toContain(name);
+    }
+    expect(isGated('site.crawl')).toBe(true);
+    expect(isGated('pricelist.import')).toBe(true);
+    expect(isGated('site.entities')).toBe(false);
+  });
+
+  it('site.entities returns the model', async () => {
+    const out = await executeTool(fakeAgentServices(), env, 'org-1', 'site.entities', { jobId: 'job-1' });
+    expect(out.ok).toBe(true);
+    expect((out as any).result.entities[0].name).toBe('صيانة');
+  });
+
+  it('site.crawl refuses an empty url list', async () => {
+    const out = await executeTool(fakeAgentServices(), env, 'org-1', 'site.crawl', { urls: [] });
+    expect(out.ok).toBe(false);
   });
 
   it('rejects an invalid spec instead of writing it to the database', async () => {

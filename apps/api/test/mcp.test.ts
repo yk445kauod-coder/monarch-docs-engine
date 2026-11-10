@@ -49,6 +49,15 @@ function fakeServices(overrides: Partial<McpServices> = {}): McpServices {
     listDocuments: async () => [
       { id: 'd1', kind: 'quote', serial: 'Q-1', status: 'ok', created_at: '2026-01-01T00:00:00Z' },
     ],
+    crawl: async () => ({ jobId: 'job-1' }),
+    siteModel: async () => ({
+      seedUrls: ['https://a.example/'],
+      brand: {},
+      pages: [],
+      entities: [{ type: 'service', name: 'صيانة', attributes: {}, sourceUrl: 'https://a.example/', confidence: 1 }],
+      relations: [],
+      notes: [],
+    }),
     ...overrides,
   };
 }
@@ -65,12 +74,37 @@ async function connect(services: McpServices, orgId = 'org-1') {
 const payload = (result: any) => JSON.parse(result.content[0].text);
 
 describe('Monarch MCP server', () => {
-  it('lists the six engine tools', async () => {
+  it('lists the engine tools and the scout tools', async () => {
     const client = await connect(fakeServices());
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
-      ['brand.get', 'doc.audit', 'doc.extract', 'doc.list', 'doc.render', 'pricelist.search'].sort(),
+      [
+        'brand.get',
+        'doc.audit',
+        'doc.extract',
+        'doc.list',
+        'doc.render',
+        'pricelist.search',
+        'scout.crawl',
+        'scout.model',
+      ].sort(),
     );
+    await client.close();
+  });
+
+  it('scout.crawl starts a job and scout.model reads it back', async () => {
+    const client = await connect(fakeServices());
+    const started = payload(await client.callTool({ name: 'scout.crawl', arguments: { urls: ['https://a.example/'] } }));
+    expect(started.jobId).toBe('job-1');
+    const model = payload(await client.callTool({ name: 'scout.model', arguments: { jobId: 'job-1' } }));
+    expect(model.model.entities[0].name).toBe('صيانة');
+    await client.close();
+  });
+
+  it('scout.crawl requires urls', async () => {
+    const client = await connect(fakeServices());
+    const res = await client.callTool({ name: 'scout.crawl', arguments: {} });
+    expect(res.isError).toBe(true);
     await client.close();
   });
 

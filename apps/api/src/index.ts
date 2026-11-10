@@ -41,6 +41,7 @@ import { listPlans, loadOrgPlan, loadUsage, consumeDocument, consumeRender } fro
 import { authMiddleware } from './middleware.js';
 import { clientIp, rateLimit } from './ratelimit.js';
 import { adminRoutes } from './admin.js';
+import { scoutRoutes } from './scout/routes.js';
 import { agentRoutes } from './agent/routes.js';
 import {
   attachProof,
@@ -505,6 +506,7 @@ app.post('/support/threads/:id/messages', async (c) => {
 // ---------------------------------------------------------------- platform admin
 
 app.route('/', adminRoutes);
+app.route('/', scoutRoutes);
 
 // ---------------------------------------------------------------- brands
 
