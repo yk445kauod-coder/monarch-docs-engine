@@ -25,10 +25,11 @@ it — and what lets the agent answer "make a quote for a website" with the
 company's real services and real prices.
 
 The hard constraint from the owner: **it must run on Cloudflare Workers on the
-free plan.** No budget for Browser Rendering, no paid crawler. So the design
-leans entirely on fetch plus open-source parsing, and treats JavaScript-rendered
-sites as a best-effort problem solved by mining embedded data, not by launching
-a browser.
+free plan — no money, ever.** The good news is that the free plan is enough for
+the whole thing: Workers (100k requests/day), Durable Objects with SQLite, and
+Browser Rendering (10 browser-minutes/day, 3 concurrent) are all free. So the
+design leans on fetch plus open-source parsing for the bulk of the work, and
+spends the free browser minutes only on the few pages nothing else can read.
 
 ## Goals
 
@@ -41,25 +42,31 @@ a browser.
 3. **Mine what a static read misses.** Pull data out of embedded JSON
    (`__NEXT_DATA__`, `__NUXT__`, `__remixContext`, Firebase config, inline
    `application/json`), inline base64/SVG logos, CSS custom properties, and
-   font links. This is the free substitute for a browser.
-4. **Build a knowledge base.** From the crawled text, extract **entities**
+   font links. This is the free substitute for a browser, and it covers most
+   modern sites.
+4. **Fall back to a real browser, free.** For a page nothing else can read,
+   render it with Cloudflare Browser Rendering — inside the free 10 minutes a
+   day, rationed so it never runs out mid-crawl.
+5. **Build a knowledge base.** From the crawled text, extract **entities**
    (service, product, category, price, location, person, contact) and
    **relationships** between them (product → category, service → price,
    person → role, page → entity).
-5. **Keep the model honest.** The model may only assert an entity if it cites a
+6. **Keep the model honest.** The model may only assert an entity if it cites a
    page that was actually crawled. No page, no entity.
-6. **Feed the document engine.** Prices found become price-list entries; the
+7. **Feed the document engine.** Prices found become price-list entries; the
    entity graph becomes the company knowledge base the agent reads.
-7. **Run free.** Fits the Workers free plan: 100k requests/day, 10 ms CPU per
-   request, Durable Objects with SQLite (free tier). No paid service required.
+8. **Run free.** Fits the Workers free plan: 100k requests/day, 10 ms CPU per
+   request, Durable Objects with SQLite, and 10 browser-minutes/day. No paid
+   service required, ever.
 
 ## Non-goals
 
-- Launching a headless browser. Not in v1; see "Deferred" below.
+- Rendering every page in a browser. The browser is a last resort, not a path.
 - Crawling a whole domain exhaustively. Budgeted, not exhaustive.
 - Beating anti-bot systems. If a site blocks us, we report it and stop.
 - Logging in, filling forms, or following any action that changes state.
-- Rendering JavaScript. We read what the server sent and what is embedded in it.
+- Rendering JavaScript when the data is already embedded. We read what the
+  server sent, what is embedded in it, and only then render.
 - Scraping search engines or third-party sites the user does not name.
 
 ## Anti-goals
@@ -81,6 +88,8 @@ a browser.
 - **Requests:** 100k/day free. A 60-page crawl is ~62 fetches; that is fine.
 - **Storage:** D1/Postgres for durable data; Durable Object SQLite for the
   in-flight crawl frontier.
+- **Browser:** Cloudflare Browser Rendering, free tier (10 min/day, 3
+  concurrent). Must be rationed; it is a last resort, not a path.
 - **Multi-tenancy:** every row scoped by `org_id`, RLS as in migration 0010.
 - **Existing code to build on:** `packages/engine/src/brand.ts`
   (`normalizeUrl`, `isPrivateAddress`, `extractBrandFromHtml`,
@@ -126,21 +135,24 @@ network hints for a data source — a Firebase `databaseURL`, a `/api/…` path,
 Everything in B, plus a real browser when the page is JS-only.
 
 - **Covers:** everything, including runtime-fetched SPAs.
-- **Cost:** Browser Rendering has a limited free allowance then bills per
-  browser session. The owner has no budget for it. Sessions are also slow and
-  stateful, which fights the 10 ms CPU model.
-- **Verdict:** out of scope for v1. Wired as an optional, off-by-default adapter
-  so it can be switched on later without reworking the crawl.
+- **Cost:** **free on the Workers Free plan** — 10 browser-minutes/day, 3
+  concurrent browsers, no card. Beyond that it bills, but the design never
+  needs more than a few minutes a day.
+- **Caveat:** a browser session is stateful and slow (seconds per page), which
+  fights the 10 ms CPU model, so it can only run inside a Durable Object where
+  wall-clock time is free.
 
 ### Decision
 
-**A + B.** Static parsing is the engine; embedded-data mining and hidden-API
-discovery are how we cover modern sites without a browser. When a page still
-yields nothing, Scout reports *"this page needs a browser"* honestly rather than
-guessing. The browser adapter is a seam, not a dependency.
+**A + B, with C as a rationed last resort.** Static parsing is the engine;
+embedded-data mining and hidden-API discovery are how we cover modern sites
+without a browser; and when a page still yields nothing, the free browser
+minutes are spent on it — a handful of pages a day, never a whole crawl.
 
-This is the only approach that meets the owner's hard constraint — free, on
-Workers — while still reaching the data on sites that render in the browser.
+This meets the owner's hard constraint — free, on Workers — while still
+reaching data that only exists after JavaScript runs. Nothing is billed, and
+nothing is left permanently unreadable: a page the browser cannot reach today
+is reported, and the report says why.
 
 ## The design
 
@@ -158,16 +170,36 @@ the expensive rung almost never runs.
 | 3 | **Hidden API discovery** | same-origin `/api/…`, `.json` feeds, GraphQL, Firebase `databaseURL` (GET only) | free |
 | 4 | **DOM + readability** | semantic HTML, headings, **price tables**, definition lists, contact blocks | free |
 | 5 | **LLM entity extraction** | cleaned page text, batched, capped | only for pages that reach here |
-| 6 | **Report honestly** | "this page needs a browser" | free |
+| 6 | **Rendered DOM (browser)** | Cloudflare Browser Rendering, only when 1–5 yield nothing | free tier: **10 min/day**, then stops |
+| 7 | **Report honestly** | "this page needs a browser and the daily budget is spent" | free |
 
 Two consequences matter:
 
-- **Most crawls make zero LLM calls.** A shop with JSON-LD products and a
-  pricing table is fully read by rungs 1 and 4. The LLM is a fallback, not the
-  engine — which is what keeps the whole thing free.
+- **Most crawls make zero LLM calls and zero browser minutes.** A shop with
+  JSON-LD products and a pricing table is fully read by rungs 1 and 4. The LLM
+  and the browser are fallbacks, not the engine — which is what keeps the whole
+  thing free.
 - **A price table is read by code, not by a model.** A table whose cells look
   like `description | qty | price` is parsed deterministically. Numbers found
   this way are trustworthy by construction.
+
+### Why the browser is affordable
+
+Browser Rendering is available on the **Workers Free plan**: 10 browser-minutes
+per day, 3 concurrent browsers, no card. That is roughly 30–60 page renders a
+day — plenty for a fallback that only fires when static reading fails. It is
+therefore **in scope**, rationed hard, and never the default path:
+
+- A render is requested only for a page that reached rung 6 with no text.
+- The account's 10 minutes are a shared, tracked budget; the DO decrements it
+  and refuses further renders when it is spent.
+- Renders are capped per crawl (`maxRenderPages`, default 3) and per day.
+- If the budget is gone, the page is reported as "needs a browser", not retried
+  in a loop.
+
+So the answer to "smart scraping, no money" is: read the free sources first,
+and spend the free browser minutes only where nothing else can reach the data.
+
 
 ### Shape
 
@@ -219,6 +251,9 @@ All new code is pure functions unless marked *(shell)*.
   embedded JSON and data (A), and detect candidate data endpoints (B).
 - `packages/engine/src/scout/crawl.ts` — the pure frontier machine: which URLs
   to fetch next, dedupe, depth, budget, politeness delay accounting.
+- `packages/engine/src/scout/render.ts` — *(shell)* the browser adapter:
+  given a URL, return rendered HTML through Cloudflare Browser Rendering, with
+  the daily budget checked before every call and decremented after.
 - `packages/engine/src/scout/site.ts` — assemble `PageDoc[]` into a `SiteModel`:
   merge brand signals, build the page graph (which page links to which), and
   the entity/relationship graph.
@@ -278,6 +313,8 @@ Defaults, all overridable per job:
 | `respectRobots` | true | Non-negotiable |
 | `maxPageBytes` | 400 KB | Matches the existing scraper cap |
 | `timeoutMs` | 15 000 per page | Give up rather than hang |
+| `maxRenderPages` | 3 per crawl | Rations the free browser minutes |
+| `renderSeconds` | 20 s/day soft | Leaves room for the next crawl |
 
 If `robots.txt` disallows a path, it is skipped. If a host returns 429/503, the
 crawl backs off and stops. If the budget runs out, the crawl ends **partial**,
@@ -375,13 +412,17 @@ Every new table carries `org_id` and gets the same RLS policy as migration 0010.
 
 ### Failure modes, stated plainly
 
-- **JS-only page, no embedded data, no reachable API** → the page is recorded
-  with `role: other` and empty text; the model reports it as *"needs a browser"*.
+- **JS-only page with no embedded data and no reachable API** → rung 6: the
+  page is rendered in the browser if the daily minutes allow. If they do not,
+  it is recorded with `role: other` and the model reports it as *"needs a
+  browser; daily budget spent"*.
 - **Site blocks us (403/429)** → crawl stops; the job reports the block.
 - **Huge site** → budget ends the crawl partial; the report says how much was
   seen.
 - **Non-HTML content** → skipped by content type.
 - **Private or internal address** → refused by the SSRF guard before any fetch.
+- **Browser minutes exhausted** → renders stop for the day; the crawl finishes
+  with what it has and says so.
 
 ## What's left to the builder
 
@@ -391,13 +432,12 @@ Every new table carries `org_id` and gets the same RLS policy as migration 0010.
   detector's column heuristics.
 - The precise alarm cadence and batch size that keeps invocations under budget
   on the free plan; this needs measurement against real sites.
+- The daily browser-minute accounting: where the counter lives (DO storage) and
+  how it is shared across an org's crawls and across the account.
 - The UI for starting a crawl and reviewing what was found.
-- Whether to ship the browser adapter seam now or with the first browser user.
 
 ## Deferred (explicitly not in v1)
 
-- Cloudflare Browser Rendering adapter (off by default; the seam exists so it
-  can be added without reworking the crawl).
 - Incremental re-crawl and change detection between runs (`text_hash` is stored
   for this).
 - Per-page embeddings / semantic search over the knowledge base.
