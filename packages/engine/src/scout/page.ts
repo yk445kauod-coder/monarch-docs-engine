@@ -6,11 +6,13 @@
  * parsed document and returns plain data, so they can be tested with a string
  * of markup and no network.
  */
-import { attr, text, type Doc } from './dom.js';
+import { attr, text, capBytes, parsePage, type Doc } from './dom.js';
 import { extractLinks } from './urls.js';
 import { canonicalizeUrl } from './urls.js';
+import { scriptBodies, styleBlocks } from './scripts.js';
 import { Readability } from '@mozilla/readability';
-import type { PageRole } from './types.js';
+import type { BrandKit } from '@monarch/schema';
+import type { PageDoc, PageRole } from './types.js';
 
 export interface PageMeta {
   title: string;
@@ -178,3 +180,175 @@ export function logoCandidates(doc: Doc, url: string, scripts: string[] = []): s
 
   return out;
 }
+
+// ------------------------------------------------------------ colours & fonts
+
+const HEX_RE = /#([0-9a-f]{3}|[0-9a-f]{6})\b/gi;
+
+/** Normalise `#abc` / `#AABBCC` to lowercase `#aabbcc`. */
+function normalizeHexColor(value: string): string | null {
+  const raw = value.trim().toLowerCase();
+  const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/.exec(raw);
+  if (!match) return null;
+  const hex = match[1]!;
+  if (hex.length === 3) return `#${hex[0]}${hex[0]}${hex[1]}${hex[1]}${hex[2]}${hex[2]}`;
+  return `#${hex}`;
+}
+
+/**
+ * Brand colours, best first: the declared theme colour, then CSS custom
+ * properties, then every other hex literal. Declared beats incidental.
+ */
+export function readColors(doc: Doc, css: string[] = []): string[] {
+  const out: string[] = [];
+  const push = (value: string | null) => {
+    const hex = value && normalizeHexColor(value);
+    if (hex && !out.includes(hex)) out.push(hex);
+  };
+
+  push(attr(doc.querySelector('meta[name="theme-color"]'), 'content'));
+
+  for (const block of css) {
+    const vars = block.match(/--[a-z0-9-]+\s*:\s*[^;}]+/gi) ?? [];
+    for (const line of vars) push(line.split(':')[1] ?? '');
+  }
+  for (const block of css) {
+    for (const match of block.matchAll(HEX_RE)) push(match[0]);
+  }
+  for (const match of text(doc.querySelector('body')).matchAll(HEX_RE)) push(match[0]);
+
+  return out;
+}
+
+/** Font families named by Google Fonts links, and any `font-family` in CSS. */
+export function readFonts(doc: Doc, css: string[] = []): string[] {
+  const out: string[] = [];
+  const push = (value: string) => {
+    const family = value.replace(/\+/g, ' ').trim();
+    if (family && !out.includes(family)) out.push(family);
+  };
+
+  for (const link of doc.querySelectorAll('link[href*="fonts.googleapis.com"]')) {
+    const href = attr(link, 'href') ?? '';
+    const query = href.split('?')[1] ?? '';
+    for (const param of query.split('&')) {
+      if (!param.startsWith('family=')) continue;
+      const value = param.slice('family='.length).split(':')[0] ?? '';
+      for (const family of value.split('|')) push(family);
+    }
+  }
+
+  for (const block of css) {
+    for (const match of block.matchAll(/font-family\s*:\s*([^;}]+)/gi)) {
+      const first = (match[1] ?? '').split(',')[0] ?? '';
+      push(first.replace(/["']/g, ''));
+    }
+  }
+
+  return out;
+}
+
+// --------------------------------------------------------------------- roles
+
+const ROLE_KEYWORDS: Array<[PageRole, RegExp]> = [
+  ['contact', /(^|\/)(contact|contact-us|اتصل|تواصل|تواصل-معنا)/i],
+  ['pricing', /(^|\/)(pricing|prices|plans|أسعار|اسعار|الأسعار|الاسعار)/i],
+  ['services', /(^|\/)(services|service|خدمات|الخدمات)/i],
+  ['products', /(^|\/)(products|product|shop|store|منتجات|المنتجات|متجر)/i],
+  ['about', /(^|\/)(about|about-us|who-we-are|من-نحن|عن-الشركة|عنّا)/i],
+  ['blog', /(^|\/)(blog|news|articles|مدونة|المدونة|أخبار|اخبار|مقالات)/i],
+  ['legal', /(^|\/)(privacy|terms|legal|سياسة|الشروط|شروط|قانوني)/i],
+];
+
+/**
+ * What this page is for. The URL is the strongest signal; the title and the
+ * first heading are the fallback for a site that uses opaque paths.
+ */
+export function classifyRole(url: string, doc: Doc): PageRole {
+  let path = '/';
+  try {
+    path = new URL(url).pathname;
+  } catch {
+    path = url;
+  }
+  if (path === '/' || path === '') return 'home';
+
+  for (const [role, re] of ROLE_KEYWORDS) {
+    if (re.test(path)) return role;
+  }
+
+  const haystack = `${text(doc.querySelector('title'))} ${text(doc.querySelector('h1'))}`;
+  for (const [role, re] of ROLE_KEYWORDS) {
+    if (re.test(haystack)) return role;
+  }
+  return 'other';
+}
+
+// ------------------------------------------------------------------ readPage
+
+const MAX_TEXT = 32_000;
+const TRUNCATION_MARK = ' …[truncated]';
+
+/** FNV-1a, 32-bit, hex. Change detection only — not a security hash. */
+export function hashText(value: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < value.length; i++) {
+    hash ^= value.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16);
+}
+
+/**
+ * Read a page into the shape the rest of the crawler speaks.
+ *
+ * Everything expensive (main text, colours, fonts) is computed once here, and
+ * the raw markup is dropped: only the cleaned text and its hash survive.
+ */
+export function readPage(html: string, url: string, maxBytes = 400_000): PageDoc {
+  const { html: capped, truncated } = capBytes(html, maxBytes);
+  const doc = parsePage(capped);
+
+  const meta = readMeta(doc);
+  const scripts = scriptBodies(doc);
+  const styles = styleBlocks(doc);
+
+  let body = mainText(doc, url);
+  if (body.length > MAX_TEXT) body = `${body.slice(0, MAX_TEXT - TRUNCATION_MARK.length)}${TRUNCATION_MARK}`;
+
+  const contacts = readContacts(doc);
+  const colors = readColors(doc, styles);
+  const fonts = readFonts(doc, styles);
+  const logos = logoCandidates(doc, url, scripts);
+
+  const brand: Partial<BrandKit> = {};
+  const name = meta.og.site_name ?? meta.title.split(/[|\-–—:]/)[0]?.trim();
+  if (name) brand.name = name;
+  if (logos[0]) brand.logoUrl = logos[0];
+  if (colors[0]) brand.primaryColor = colors[0];
+  if (colors[1]) brand.accentColor = colors[1];
+  if (fonts[0]) brand.fontFamily = fonts[0];
+  if (contacts.email) brand.email = contacts.email;
+  if (contacts.phone) brand.phone = contacts.phone;
+  if (contacts.address) brand.address = contacts.address;
+
+  const warnings: string[] = [];
+  if (truncated) warnings.push('page_truncated');
+  if (!body.trim()) warnings.push('no_text');
+
+  return {
+    url,
+    role: classifyRole(url, doc),
+    title: meta.title,
+    language: meta.language,
+    text: body,
+    textHash: hashText(body),
+    links: pageLinks(doc, url),
+    brand,
+    structured: readStructured(doc),
+    contacts,
+    warnings,
+  };
+}
+
+
