@@ -130,4 +130,36 @@ describe('renderSheetXlsx', () => {
     const z = unzip(renderSheetXlsx(big, calc(big), brand));
     expect(xml(z, 'xl/worksheets/sheet1.xml')).toContain('بند 500');
   });
+
+  it('records the client name on the summary sheet', () => {
+    expect(xml(zip, 'xl/worksheets/sheet2.xml')).toContain('شركة الأمل');
+  });
+
+  it('records the document date and serial on the summary sheet', () => {
+    const dated = spec({ date: '2026-02-14', serial: 'QT-2026-0042' });
+    const z = unzip(renderSheetXlsx(dated, calc(dated), brand));
+    const meta = xml(z, 'xl/worksheets/sheet2.xml');
+    expect(meta).toContain('2026-02-14');
+    expect(meta).toContain('QT-2026-0042');
+  });
+
+  it('records the issuing company and its contact details', () => {
+    const branded: BrandKit = BrandKitSchema.parse({
+      name: 'Nour Trading',
+      phone: '+201234567890',
+      email: 'hi@nour.example',
+      primaryColor: '#0B1B3A',
+      accentColor: '#F59E0B',
+    });
+    const z = unzip(renderSheetXlsx(spec(), calc(spec()), branded));
+    const meta = xml(z, 'xl/worksheets/sheet2.xml');
+    expect(meta).toContain('Nour Trading');
+    expect(meta).toContain('hi@nour.example');
+  });
+
+  it('records the client tax id when present', () => {
+    const s = spec({ client: { name: 'شركة الأمل', taxId: 'C-555' } });
+    const z = unzip(renderSheetXlsx(s, calc(s), brand));
+    expect(xml(z, 'xl/worksheets/sheet2.xml')).toContain('C-555');
+  });
 });

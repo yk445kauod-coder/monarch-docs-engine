@@ -116,4 +116,67 @@ describe('renderQuoteDocx', () => {
     const bytes = await renderQuoteDocx(spec({ items }), calc(spec({ items })), brand);
     expect(bytes.length).toBeGreaterThan(10000);
   });
+
+  it('binds the brand fonts to the runs, including the complex-script face', async () => {
+    const body = part(await renderQuoteDocx(spec(), calc(spec()), brand), 'word/document.xml');
+    // The Arabic face must appear as `cs`; without it Word ignores the brand font.
+    expect(body).toContain('w:cs="Noto Sans Arabic"');
+    expect(body).toContain('w:ascii="Noto Sans"');
+  });
+
+  it('marks the items table right-to-left for an Arabic document', async () => {
+    const body = part(await renderQuoteDocx(spec(), calc(spec()), brand), 'word/document.xml');
+    expect(body).toContain('<w:bidiVisual/>');
+  });
+
+  it('does not mark the table RTL for an English document', async () => {
+    const s = spec({ language: 'en', title: 'Quotation', client: { name: 'Nour Co' } });
+    const body = part(await renderQuoteDocx(s, calc(s), brand), 'word/document.xml');
+    expect(body).not.toContain('<w:bidiVisual/>');
+  });
+
+  it('prints the company contact details and tax id', async () => {
+    const branded: BrandKit = {
+      ...brand,
+      phone: '+201234567890',
+      email: 'hi@nour.example',
+      website: 'https://nour.example',
+      address: '12 Nile St, Cairo',
+      taxId: 'TAX-777',
+    };
+    const body = part(await renderQuoteDocx(spec(), calc(spec()), branded), 'word/document.xml');
+    expect(body).toContain('hi@nour.example');
+    expect(body).toContain('TAX-777');
+    expect(body).toContain('12 Nile St, Cairo');
+  });
+
+  it('computes and prints the validity date from the validity window', async () => {
+    const s = spec({ date: '2026-01-01', validityDays: 30 });
+    const body = part(await renderQuoteDocx(s, calc(s), brand), 'word/document.xml');
+    expect(body).toContain('2026-01-31');
+  });
+
+  it('prints a line item note alongside the description', async () => {
+    const s = spec({
+      items: [{ description: 'صيانة', qty: 1, uom: 'وحدة', unitPrice: 100, itemNote: 'شامل قطع الغيار' }],
+    });
+    const body = part(await renderQuoteDocx(s, calc(s), brand), 'word/document.xml');
+    expect(body).toContain('شامل قطع الغيار');
+  });
+
+  it('prints the client tax id and contact when present', async () => {
+    const s = spec({
+      client: { name: 'شركة النور', taxId: 'C-99', phone: '+2010', email: 'c@x.example' },
+    });
+    const body = part(await renderQuoteDocx(s, calc(s), brand), 'word/document.xml');
+    expect(body).toContain('C-99');
+    expect(body).toContain('c@x.example');
+  });
+
+  it('lists requirements when the spec carries them', async () => {
+    const s = spec({ requirements: [{ text: 'تركيب 3 مكيفات' }, { text: 'ضمان سنة' }] });
+    const body = part(await renderQuoteDocx(s, calc(s), brand), 'word/document.xml');
+    expect(body).toContain('تركيب 3 مكيفات');
+    expect(body).toContain('ضمان سنة');
+  });
 });

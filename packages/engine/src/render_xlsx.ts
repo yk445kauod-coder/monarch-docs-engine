@@ -38,6 +38,17 @@ const LABELS = {
     value: 'القيمة',
     dueDate: 'تاريخ الاستحقاق',
     poNumber: 'أمر الشراء',
+    client: 'العميل',
+    date: 'التاريخ',
+    serial: 'رقم المستند',
+    currency: 'العملة',
+    company: 'الشركة',
+    phone: 'الهاتف',
+    email: 'البريد',
+    address: 'العنوان',
+    taxId: 'الرقم الضريبي',
+    paymentTerms: 'شروط الدفع',
+    validUntil: 'صالح حتى',
   },
   en: {
     sheet: 'Line items',
@@ -57,6 +68,17 @@ const LABELS = {
     value: 'Value',
     dueDate: 'Due date',
     poNumber: 'PO number',
+    client: 'Client',
+    date: 'Date',
+    serial: 'Document no',
+    currency: 'Currency',
+    company: 'Company',
+    phone: 'Phone',
+    email: 'Email',
+    address: 'Address',
+    taxId: 'Tax ID',
+    paymentTerms: 'Payment terms',
+    validUntil: 'Valid until',
   },
 } as const;
 
@@ -138,12 +160,19 @@ export function renderSheetXlsx(spec: DocumentSpec, computed: ComputedDoc, brand
     `<sheetData>${row(1, headerCells)}${itemRows}${summaryRows}</sheetData></worksheet>`;
 
   const meta: [string, string][] = [
-    [spec.title, spec.serial ?? ''],
-    [t.value, spec.currency],
-    [brand.name, brand.website ?? ''],
+    [t.company, brand.name],
+    [t.serial, spec.serial ?? ''],
+    [t.date, spec.date ?? ''],
+    [t.client, spec.client.name || ''],
+    ...(spec.client.address ? ([[t.address, spec.client.address]] as [string, string][]) : []),
+    ...(spec.client.taxId ? ([[t.taxId, spec.client.taxId]] as [string, string][]) : []),
+    [t.currency, spec.currency],
+    ...(brand.phone ? ([[t.phone, brand.phone]] as [string, string][]) : []),
+    ...(brand.email ? ([[t.email, brand.email]] as [string, string][]) : []),
     ...(spec.kind === 'invoice'
       ? ([[t.dueDate, spec.dueDate ?? ''], [t.poNumber, spec.poNumber ?? '']] as [string, string][])
       : []),
+    ...(spec.paymentTerms ? ([[t.paymentTerms, spec.paymentTerms]] as [string, string][]) : []),
   ];
   const sheet2 =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
