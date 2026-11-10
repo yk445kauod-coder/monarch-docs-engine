@@ -17,6 +17,7 @@ export interface Plan {
   whatsappEnabled: boolean;
   webhooksEnabled: boolean;
   mcpEnabled: boolean;
+  scoutPagesPerMonth: number | null;
 }
 
 export interface Usage {
@@ -24,6 +25,7 @@ export interface Usage {
   documentsCreated: number;
   rendersCount: number;
   llmTokens: number;
+  scoutPages: number;
 }
 
 export interface QuotaDecision {
@@ -51,6 +53,9 @@ function toPlan(row: Row | undefined): Plan | null {
     whatsappEnabled: Boolean(row.whatsapp_enabled),
     webhooksEnabled: Boolean(row.webhooks_enabled),
     mcpEnabled: Boolean(row.mcp_enabled),
+    scoutPagesPerMonth: row.scout_pages_per_month === null || row.scout_pages_per_month === undefined
+      ? null
+      : Number(row.scout_pages_per_month),
   };
 }
 
@@ -67,7 +72,7 @@ export async function loadOrgPlan(env: Env, orgId: string): Promise<Plan | null>
 
 export async function loadUsage(env: Env, orgId: string, period = currentPeriod()): Promise<Usage> {
   const rows = await db(env, orgId)`
-    select period, documents_created, renders_count, llm_tokens
+    select period, documents_created, renders_count, llm_tokens, scout_pages
     from usage_counters where org_id = ${orgId} and period = ${period} limit 1`;
   const row = rows[0];
   return {
@@ -75,6 +80,7 @@ export async function loadUsage(env: Env, orgId: string, period = currentPeriod(
     documentsCreated: Number(row?.documents_created ?? 0),
     rendersCount: Number(row?.renders_count ?? 0),
     llmTokens: Number(row?.llm_tokens ?? 0),
+    scoutPages: Number(row?.scout_pages ?? 0),
   };
 }
 
@@ -131,5 +137,43 @@ export async function consumeRender(env: Env, orgId: string, limit: number | nul
     return { allowed: true, used: Number(rows[0]!.renders_count), limit, plan: '' };
   }
   const used = (await loadUsage(env, orgId, period)).rendersCount;
+  return { allowed: false, used, limit, plan: '' };
+}
+
+/**
+ * Count crawled pages against the org's monthly crawl quota.
+ *
+ * Same guard-in-the-upsert shape as documents: the counter is the source of
+ * truth, so two concurrent crawls cannot both slip past a read-then-write
+ * check. A crawl asks for `n` pages up front and is denied if the month cannot
+ * afford them, rather than being cut off mid-crawl.
+ */
+export async function consumeScoutPages(
+  env: Env,
+  orgId: string,
+  limit: number | null,
+  n: number,
+): Promise<QuotaDecision> {
+  const sql = db(env, orgId);
+  const period = currentPeriod();
+  const amount = Math.max(0, Math.floor(n));
+  if (limit === null) {
+    const [row] = await sql`
+      insert into usage_counters (org_id, period, scout_pages) values (${orgId}, ${period}, ${amount})
+      on conflict (org_id, period)
+      do update set scout_pages = usage_counters.scout_pages + ${amount}
+      returning scout_pages`;
+    return { allowed: true, used: Number(row?.scout_pages ?? amount), limit, plan: '' };
+  }
+  const rows = await sql`
+    insert into usage_counters (org_id, period, scout_pages) values (${orgId}, ${period}, ${amount})
+    on conflict (org_id, period)
+    do update set scout_pages = usage_counters.scout_pages + ${amount}
+    where usage_counters.scout_pages + ${amount} <= ${limit}
+    returning scout_pages`;
+  if (rows.length > 0) {
+    return { allowed: true, used: Number(rows[0]!.scout_pages), limit, plan: '' };
+  }
+  const used = (await loadUsage(env, orgId, period)).scoutPages;
   return { allowed: false, used, limit, plan: '' };
 }
