@@ -1,0 +1,115 @@
+/**
+ * The Durable Object that owns one crawl.
+ *
+ * A crawl outlives a single Worker request — politeness means waiting between
+ * pages, and a site can take minutes. A Durable Object gives us one actor per
+ * job: it holds the state between alarms, runs one batch at a time, and writes
+ * the finished model to Postgres.
+ *
+ * State lives in the object's SQLite storage rather than memory, because the
+ * object can be evicted between alarms and must resume exactly where it left
+ * off.
+ */
+import { createCrawl, crawlStatus, DEFAULT_BUDGET, type CrawlState, type CrawlBudget } from '@monarch/engine';
+import { runBatch } from './job.js';
+import { renderWithBrowser } from './render.js';
+
+interface PersistedState {
+  orgId: string;
+  jobId: string;
+  crawl: SerializedCrawl;
+  budget: CrawlBudget;
+  done: boolean;
+  pagesAi: number;
+}
+
+/** `CrawlState` with its `Set` flattened for storage. */
+interface SerializedCrawl {
+  seedUrls: string[];
+  frontier: CrawlState['frontier'];
+  visited: string[];
+  pages: CrawlState['pages'];
+  blocked: boolean;
+  errors: string[];
+}
+
+const serialize = (crawl: CrawlState): SerializedCrawl => ({
+  seedUrls: crawl.seedUrls,
+  frontier: crawl.frontier,
+  visited: [...crawl.visited],
+  pages: crawl.pages,
+  blocked: crawl.blocked,
+  errors: crawl.errors,
+});
+
+const deserialize = (saved: SerializedCrawl, budget: CrawlBudget): CrawlState => ({
+  seedUrls: saved.seedUrls,
+  budget,
+  frontier: saved.frontier,
+  visited: new Set(saved.visited),
+  pages: saved.pages,
+  blocked: saved.blocked,
+  errors: saved.errors,
+});
+
+const KEY = 'crawl';
+
+export class ScoutJob {
+  private state: DurableObjectState;
+  private env: unknown;
+
+  constructor(state: DurableObjectState, env: unknown) {
+    this.state = state;
+    this.env = env;
+  }
+
+  /** Seed a new crawl and schedule the first batch. */
+  async start(orgId: string, jobId: string, seedUrls: string[], budget: CrawlBudget = DEFAULT_BUDGET): Promise<void> {
+    const crawl = createCrawl(seedUrls, budget);
+    const persisted: PersistedState = {
+      orgId,
+      jobId,
+      crawl: serialize(crawl),
+      budget,
+      done: false,
+      pagesAi: 0,
+    };
+    await this.state.storage.put(KEY, persisted);
+    await this.state.storage.setAlarm(Date.now());
+  }
+
+  /** Progress for the API to poll. */
+  async status(): Promise<{ done: boolean; pages: number; visited: number; blocked: boolean }> {
+    const persisted = await this.state.storage.get<PersistedState>(KEY);
+    if (!persisted) return { done: true, pages: 0, visited: 0, blocked: false };
+    return {
+      done: persisted.done,
+      pages: persisted.crawl.pages.length,
+      visited: persisted.crawl.visited.length,
+      blocked: persisted.crawl.blocked,
+    };
+  }
+
+  /** Run one batch, persist, and either reschedule or finish. */
+  async alarm(): Promise<void> {
+    const persisted = await this.state.storage.get<PersistedState>(KEY);
+    if (!persisted || persisted.done) return;
+
+    const crawl = deserialize(persisted.crawl, persisted.budget);
+
+    const { state: next } = await runBatch(crawl, {
+      fetchImpl: fetch,
+      maxPagesPerBatch: 5,
+      robots: null,
+      browser: renderWithBrowser(undefined, persisted.budget.timeoutMs),
+    });
+
+    const status = crawlStatus(next);
+    const updated: PersistedState = { ...persisted, crawl: serialize(next), done: status.done };
+    await this.state.storage.put(KEY, updated);
+
+    if (!status.done) {
+      await this.state.storage.setAlarm(Date.now() + persisted.budget.delayMs);
+    }
+  }
+}

@@ -11,6 +11,10 @@ export interface Env {
   /** Legacy FCM server key. When absent, push is skipped and only the in-app feed is written. */
   FCM_SERVER_KEY?: string;
   R2?: R2Bucket;
+  /** One Durable Object per crawl job. */
+  SCOUT?: DurableObjectNamespace;
+  /** Cloudflare Browser Rendering binding; absent on plans or setups without it. */
+  BROWSER?: Fetcher;
 }
 
 export type Row = Record<string, any>;

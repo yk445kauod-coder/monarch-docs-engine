@@ -102,6 +102,17 @@ export function acceptPage(state: CrawlState, page: PageDoc, children: string[])
   return { ...state, frontier, visited, pages };
 }
 
+/**
+ * Record a URL as seen and dismissed: marked visited so it is never retried,
+ * but kept out of `pages` because it was not a page we can read (a non-HTML
+ * response, or a URL that was filtered out before fetching).
+ */
+export function skipUrl(state: CrawlState, url: string): CrawlState {
+  const visited = new Set(state.visited);
+  visited.add(url);
+  return { ...state, visited };
+}
+
 /** Whether the crawl is finished, and why. */
 export function crawlStatus(state: CrawlState): CrawlStatus {
   if (state.blocked) return { done: true, reason: 'blocked' };

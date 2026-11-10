@@ -1580,4 +1580,8 @@ app.route('/agent', agentRoutes);
  */
 app.notFound((c) => c.json({ error: 'not_found' }, 404));
 
+// Durable Object class must be exported from the Worker entry for the
+// `SCOUT` binding in wrangler.toml to resolve.
+export { ScoutJob } from './scout/durable.js';
+
 export default app;
