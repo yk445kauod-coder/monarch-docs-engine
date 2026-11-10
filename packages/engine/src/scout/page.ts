@@ -8,6 +8,8 @@
  */
 import { attr, text, type Doc } from './dom.js';
 import { extractLinks } from './urls.js';
+import { canonicalizeUrl } from './urls.js';
+import { Readability } from '@mozilla/readability';
 import type { PageRole } from './types.js';
 
 export interface PageMeta {
@@ -77,4 +79,102 @@ export function pageLinks(doc: Doc, url: string): string[] {
   const root = doc.documentElement as unknown as { outerHTML?: string };
   const html = root?.outerHTML ?? '';
   return extractLinks(html, url);
+}
+
+// -------------------------------------------------------------- main content
+
+const collapse = (value: string): string => value.replace(/\s+/g, ' ').trim();
+
+/**
+ * The readable text of the page, with navigation and footer chrome removed.
+ *
+ * Readability wants a real document; linkedom's is close enough. When it
+ * declines (a page with no article), fall back to the body text rather than
+ * returning nothing — a page of only headings still has something to say.
+ */
+export function mainText(doc: Doc, url: string): string {
+  try {
+    // Readability's types assume the DOM lib; linkedom's document is a
+    // structural match at runtime, so the cast is deliberate and local.
+    const cloned = doc.cloneNode(true) as unknown;
+    const article = new Readability(cloned as never, { charThreshold: 0 }).parse();
+    if (article?.textContent) return collapse(article.textContent);
+  } catch {
+    // fall through to the body text
+  }
+  void url;
+  const body = doc.querySelector('body');
+  return collapse(text(body));
+}
+
+// ------------------------------------------------------------------ contacts
+
+const EMAIL_RE = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
+const PHONE_RE = /\+?\d[\d\s().-]{7,}\d/;
+
+export function readContacts(doc: Doc): { email?: string; phone?: string; address?: string } {
+  const out: { email?: string; phone?: string; address?: string } = {};
+
+  const mailto = attr(doc.querySelector('a[href^="mailto:"]'), 'href');
+  if (mailto) out.email = mailto.slice('mailto:'.length).split('?')[0]?.trim() || undefined;
+
+  const tel = attr(doc.querySelector('a[href^="tel:"]'), 'href');
+  if (tel) out.phone = tel.slice('tel:'.length).trim() || undefined;
+
+  const address = text(doc.querySelector('address'));
+  if (address) out.address = address;
+
+  const body = text(doc.querySelector('body'));
+  if (!out.email) out.email = EMAIL_RE.exec(body)?.[0];
+  if (!out.phone) out.phone = PHONE_RE.exec(body)?.[0]?.trim();
+
+  return out;
+}
+
+// --------------------------------------------------------------------- logos
+
+// The `data:image/…;base64,` prefix is already specific enough; the tail just
+// needs to look like base64.
+const DATA_URI_RE = /data:image\/[a-z+]+;base64,[A-Za-z0-9+/=]{4,}/gi;
+
+const resolve = (value: string | null, base: string): string | null => {
+  if (!value) return null;
+  if (value.startsWith('data:')) return value;
+  const canonical = canonicalizeUrl(value, base);
+  if (canonical) return canonical;
+  try {
+    return new URL(value, base).toString();
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Logo candidates, best first.
+ *
+ * A logo in the header beats a favicon, which beats a social share image. A
+ * data-URI mined out of a script is a real logo too, and often the only one a
+ * JS-built site ships.
+ */
+export function logoCandidates(doc: Doc, url: string, scripts: string[] = []): string[] {
+  const out: string[] = [];
+  const push = (value: string | null) => {
+    if (value && !out.includes(value)) out.push(value);
+  };
+
+  for (const img of doc.querySelectorAll('header img, nav img, img[class*="logo" i], img[alt*="logo" i]')) {
+    push(resolve(attr(img, 'src'), url));
+  }
+
+  push(resolve(attr(doc.querySelector('link[rel="icon"]'), 'href'), url));
+  push(resolve(attr(doc.querySelector('link[rel="apple-touch-icon"]'), 'href'), url));
+
+  const og = attr(doc.querySelector('meta[property="og:image"]'), 'content');
+  push(resolve(og, url));
+
+  for (const body of scripts) {
+    for (const match of body.matchAll(DATA_URI_RE)) push(match[0]);
+  }
+
+  return out;
 }
