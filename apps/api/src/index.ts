@@ -15,10 +15,12 @@ import {
   mergeBrand,
   readTextFile,
   isAudioFile,
+  isImageFile,
   skillCatalog,
   renderDeckHtml,
   decideSend,
   type ExtractInput,
+  type BrandFetchResult,
 } from '@monarch/engine';
 import {
   ALL_FONTS,
@@ -28,6 +30,7 @@ import {
   DocumentSpecSchema,
   DeckPlanSchema,
   googleFontsUrl,
+  type BrandKit,
   type DeckDesign,
   type DocumentSpec,
   type AuditReport,
@@ -248,6 +251,8 @@ app.use('/clients/*', authMiddleware);
 app.use('/clients', authMiddleware);
 app.use('/price-lists/*', authMiddleware);
 app.use('/price-lists', authMiddleware);
+app.use('/templates/*', authMiddleware);
+app.use('/templates', authMiddleware);
 app.use('/documents/*', authMiddleware);
 app.use('/documents', authMiddleware);
 app.use('/files', authMiddleware);
@@ -658,8 +663,171 @@ app.put('/brands/:id', async (c) => {
   return c.json({ brand: row });
 });
 
-// ----------------------------------------------------------------- fonts
+/**
+ * Ingest a whole site. Pages are fetched in order and merged, so a brand kit
+ * can be assembled from a home page, an about page and a menu in one action.
+ * The first page that yields a brand creates/updates the kit; later pages only
+ * fill gaps, so nothing a human typed is overwritten.
+ */
+app.post('/brands/ingest', async (c) => {
+  const body = z
+    .object({ urls: z.array(z.string().min(1)).min(1).max(10) })
+    .safeParse(await c.req.json().catch(() => ({})));
+  if (!body.success) return c.json({ error: 'invalid_input' }, 400);
 
+  const pages: { url: string; brand: BrandFetchResult['brand']; warnings: string[] }[] = [];
+  const merged: Partial<BrandKit> = {};
+  for (const url of body.data.urls) {
+    const result = await fetchBrandFromWebsite(url);
+    pages.push({ url, brand: result.brand, warnings: result.warnings });
+    Object.assign(merged, mergeBrand(merged, result.brand));
+  }
+
+  const sql = db(c.env, c.get('orgId'));
+  const orgId = c.get('orgId');
+  const existingRows = await sql`
+    select id, name, website, colors from brands
+    where org_id = ${orgId} order by is_default desc, created_at desc limit 1`;
+  const existing = existingRows[0];
+  const colors = JSON.stringify({
+    primary: merged.primaryColor ?? '#0B1B3A',
+    accent: merged.accentColor ?? '#F59E0B',
+  });
+
+  if (!existing) {
+    const [created] = await sql`
+      insert into brands (org_id, name, website, logo_url, colors, source, fetched_at, is_default)
+      values (${orgId}, ${merged.name ?? 'Monarch'}, ${merged.website ?? body.data.urls[0]},
+              ${merged.logoUrl ?? null}, ${colors}::jsonb, 'website', now(), true)
+      returning id, name, website, logo_url, colors, source, fetched_at, is_default`;
+    return c.json({ applied: created, pages }, 201);
+  }
+
+  const [updated] = await sql`
+    update brands set
+      name = coalesce(nullif(${merged.name ?? ''}, ''), name),
+      website = coalesce(website, ${merged.website ?? null}),
+      logo_url = coalesce(logo_url, ${merged.logoUrl ?? null}),
+      colors = ${colors}::jsonb,
+      source = 'website', fetched_at = now(), updated_at = now()
+    where id = ${existing.id} and org_id = ${orgId}
+    returning id, name, website, logo_url, colors, source, fetched_at, is_default`;
+  return c.json({ applied: updated, pages });
+});
+
+/** Upload a logo image and store it, returning a URL the brand kit can use. */
+app.post('/brands/logo', async (c) => {
+  const form = await c.req.formData().catch(() => null);
+  if (!form) return c.json({ error: 'invalid_input' }, 400);
+  const file = asUpload(form.get('file'));
+  if (!file || file.size === 0) return c.json({ error: 'file_required' }, 400);
+  if (file.size > MAX_LOGO_BYTES) return c.json({ error: 'file_too_large' }, 413);
+  if (!isImageFile(file.name, file.type)) return c.json({ error: 'unsupported_image_type' }, 415);
+  const orgId = c.get('orgId');
+  const ext = (file.name.split('.').pop() ?? 'png').toLowerCase();
+  const key = `orgs/${orgId}/brand/logo-${Date.now()}.${ext}`;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  await blobStore(c.env, orgId).put(key, bytes, file.type || 'image/png');
+  return c.json({ url: `/files?key=${encodeURIComponent(key)}` }, 201);
+});
+
+// ------------------------------------------------------------- templates
+
+const templateInput = z.object({
+  name: z.string().min(1),
+  kind: z.enum(['quote', 'invoice', 'slides', 'sheet']).default('slides'),
+  plan: z.unknown().optional(),
+  source: z.enum(['manual', 'ai', 'upload']).default('manual'),
+  isDefault: z.boolean().default(false),
+});
+
+app.get('/templates', async (c) => {
+  const sql = db(c.env, c.get('orgId'));
+  const rows = await sql`
+    select id, name, kind, plan, source, is_default, created_at, updated_at
+    from templates where org_id = ${c.get('orgId')}
+    order by is_default desc, updated_at desc`;
+  return c.json({ templates: rows });
+});
+
+app.post('/templates', async (c) => {
+  const body = templateInput.safeParse(await c.req.json().catch(() => ({})));
+  if (!body.success) return c.json({ error: 'invalid_input', details: body.error.issues }, 400);
+  const sql = db(c.env, c.get('orgId'));
+  const orgId = c.get('orgId');
+  if (body.data.isDefault) await sql`update templates set is_default = false where org_id = ${orgId}`;
+  const [row] = await sql`
+    insert into templates (org_id, name, kind, plan, source, is_default)
+    values (${orgId}, ${body.data.name}, ${body.data.kind},
+            ${body.data.plan ? JSON.stringify(body.data.plan) : null}::jsonb,
+            ${body.data.source}, ${body.data.isDefault})
+    returning id, name, kind, plan, source, is_default, created_at, updated_at`;
+  return c.json({ template: row }, 201);
+});
+
+app.put('/templates/:id', async (c) => {
+  const body = templateInput.partial().safeParse(await c.req.json().catch(() => ({})));
+  if (!body.success) return c.json({ error: 'invalid_input' }, 400);
+  const sql = db(c.env, c.get('orgId'));
+  const orgId = c.get('orgId');
+  const id = c.req.param('id');
+  if (body.data.isDefault) await sql`update templates set is_default = false where org_id = ${orgId}`;
+  const [row] = await sql`
+    update templates set
+      name = coalesce(${body.data.name ?? null}, name),
+      kind = coalesce(${body.data.kind ?? null}, kind),
+      plan = coalesce(${body.data.plan ? JSON.stringify(body.data.plan) : null}::jsonb, plan),
+      source = coalesce(${body.data.source ?? null}, source),
+      is_default = coalesce(${body.data.isDefault ?? null}, is_default),
+      updated_at = now()
+    where id = ${id} and org_id = ${orgId}
+    returning id, name, kind, plan, source, is_default, created_at, updated_at`;
+  if (!row) return c.json({ error: 'not_found' }, 404);
+  return c.json({ template: row });
+});
+
+app.delete('/templates/:id', async (c) => {
+  const sql = db(c.env, c.get('orgId'));
+  await sql`delete from templates where id = ${c.req.param('id')} and org_id = ${c.get('orgId')}`;
+  return c.json({ ok: true });
+});
+
+/**
+ * Reverse-engineer a template from an uploaded file. The text is read locally
+ * and handed to the same design director that plans a live document, so an
+ * uploaded outline becomes a deck plan the studio can then be edited by hand.
+ */
+app.post('/templates/from-file', async (c) => {
+  const form = await c.req.formData().catch(() => null);
+  if (!form) return c.json({ error: 'invalid_input' }, 400);
+  const file = asUpload(form.get('file'));
+  if (!file || file.size === 0) return c.json({ error: 'file_required' }, 400);
+  if (file.size > MAX_FILE_BYTES) return c.json({ error: 'file_too_large' }, 413);
+  let text: string;
+  try {
+    text = readTextFile(file.name, file.type, new Uint8Array(await file.arrayBuffer()));
+  } catch {
+    return c.json({ error: 'unsupported_file_type', filename: file.name }, 415);
+  }
+  const language = ((form.get('language') as string) ?? 'ar') === 'en' ? 'en' : 'ar';
+  const spec = await extractDocument(
+    { kind: 'slides', language, currency: (form.get('currency') as string) ?? 'EGP', text },
+    extractionProvider(c.env),
+  );
+  const brand = await loadBrand(c.env, c.get('orgId'));
+  const providers = defaultDesignProviders(c.env);
+  const provider = providers.length > 0 ? chainDesignProvider(providers) : undefined;
+  const { plan } = await planDeckDetailed(spec, brand, { provider });
+  const name = (form.get('name') as string) || spec.title || 'قالب مرفوع';
+  const sql = db(c.env, c.get('orgId'));
+  const [row] = await sql`
+    insert into templates (org_id, name, kind, plan, source)
+    values (${c.get('orgId')}, ${name}, 'slides', ${JSON.stringify(plan)}::jsonb, 'upload')
+    returning id, name, kind, plan, source, is_default, created_at, updated_at`;
+  return c.json({ template: row }, 201);
+});
+
+// ----------------------------------------------------------------- fonts
 app.get('/fonts', (c) => {
   const script = c.req.query('script');
   const fonts = script === 'arabic' ? ARABIC_FONTS : script === 'latin' ? LATIN_FONTS : ALL_FONTS;
@@ -780,6 +948,7 @@ const extractSchema = z.object({
 /** Guard rails for uploads: a big file should fail fast, not time out. */
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
+const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 
 /**
  * A multipart part that is a file rather than a plain field. Duck-typed because
