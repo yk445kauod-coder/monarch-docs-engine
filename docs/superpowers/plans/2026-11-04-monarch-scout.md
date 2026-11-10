@@ -44,11 +44,11 @@
 **Interfaces:**
 - Produces: `PageRole`, `EntityType`, `RelationKind`, `CrawlBudget`, `FrontierEntry`, `PageDoc`, `Entity`, `Relation`, `SiteModel`, `DEFAULT_BUDGET`.
 
-- [ ] **Step 1: Add the dependencies**
+- [x] **Step 1: Add the dependencies**
 
 Run: `npm install --workspace @monarch/engine linkedom@^0.18.15 @mozilla/readability@^0.6.0 robots-parser@^3.0.1`
 
-- [ ] **Step 2: Write the failing test**
+- [x] **Step 2: Write the failing test**
 
 ```ts
 import { describe, expect, it } from 'vitest';
@@ -66,25 +66,25 @@ describe('scout types', () => {
 });
 ```
 
-- [ ] **Step 3: Run it and watch it fail**
+- [x] **Step 3: Run it and watch it fail**
 
 Run: `npx vitest run packages/engine/test/scout_types.test.ts`
 Expected: FAIL — cannot resolve `../src/scout/types.js`.
 
-- [ ] **Step 4: Implement `types.ts`**
+- [x] **Step 4: Implement `types.ts`**
 
 Define and export: `PageRole` (union of `'home'|'about'|'services'|'products'|'pricing'|'contact'|'blog'|'legal'|'other'`); `EntityType` (`'service'|'product'|'category'|'price'|'location'|'person'|'contact'|'brand'`); `RelationKind` (`'has_price'|'in_category'|'offers'|'located_at'|'works_at'|'part_of'|'mentions'`); `CrawlBudget` (fields matching the spec's budget table plus `maxAiPages`, `maxRenderPages`, `renderSeconds`); `DEFAULT_BUDGET: CrawlBudget`; `FrontierEntry { url: string; depth: number; parent?: string }`; `PageDoc { url; role; title; language?; text; textHash; links: string[]; brand: Partial<BrandKit>; structured: unknown[]; contacts: { email?; phone?; address? }; warnings: string[] }`; `Entity { type; name; attributes: Record<string, unknown>; sourceUrl; confidence }`; `Relation { from; to; kind; sourceUrl }`; `SiteModel { seedUrls: string[]; brand: Partial<BrandKit>; pages: PageDoc[]; entities: Entity[]; relations: Relation[]; notes: string[] }`. Import `BrandKit` from `@monarch/schema`.
 
-- [ ] **Step 5: Create `scout/index.ts`** re-exporting `./types.js` only for now.
+- [x] **Step 5: Create `scout/index.ts`** re-exporting `./types.js` only for now.
 
-- [ ] **Step 6: Add the barrel line to `packages/engine/src/index.ts`.**
+- [x] **Step 6: Add the barrel line to `packages/engine/src/index.ts`.**
 
-- [ ] **Step 7: Run the test and the typecheck**
+- [x] **Step 7: Run the test and the typecheck**
 
 Run: `npx vitest run packages/engine/test/scout_types.test.ts && npm run typecheck`
 Expected: PASS, typecheck clean.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add packages/engine/package.json package-lock.json packages/engine/src/scout packages/engine/src/index.ts packages/engine/test/scout_types.test.ts
@@ -103,7 +103,7 @@ git commit -m "feat(scout): types, budget, and package scaffolding"
 - Consumes: `normalizeUrl`, `isPrivateAddress` from `../brand.js`; `CrawlBudget`, `FrontierEntry` from `./types.js`.
 - Produces: `canonicalizeUrl(input: string, base?: string): string | null`; `isSameOrigin(a: string, b: string): boolean`; `isCrawlable(url: string): boolean`; `extractLinks(html: string, baseUrl: string): string[]`; `robotsFrom(txt: string): { isAllowed(url: string, ua?: string): boolean }`; `nextBatch(frontier: FrontierEntry[], visited: Set<string>, seedUrl: string, budget: CrawlBudget): FrontierEntry[]`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 import { describe, expect, it } from 'vitest';
@@ -175,21 +175,21 @@ describe('nextBatch', () => {
 });
 ```
 
-- [ ] **Step 2: Run and watch it fail**
+- [x] **Step 2: Run and watch it fail**
 
 Run: `npx vitest run packages/engine/test/scout_urls.test.ts`
 Expected: FAIL — cannot resolve `../src/scout/urls.js`.
 
-- [ ] **Step 3: Implement `urls.ts`**
+- [x] **Step 3: Implement `urls.ts`**
 
 `canonicalizeUrl` delegates to `normalizeUrl` (which already rejects private addresses and non-http schemes), then clears the fragment, strips tracking params (`utm_*`, `fbclid`, `gclid`), and lowercases the host. `isSameOrigin` compares hosts with a leading `www.` stripped. `isCrawlable` rejects file extensions (`.png .jpg .jpeg .gif .svg .webp .ico .css .js .pdf .zip .mp4 .woff .woff2`), and path segments (`logout`, `signin`, `signup`, `cart`, `checkout`, `wp-admin`, `wp-login`). `extractLinks` parses with a small regex over `href="..."` (no DOM dependency here, so the module stays cheap), canonicalises each, drops nulls, de-duplicates. `robotsFrom` wraps `robots-parser`'s `parseRobotsTxt`. `nextBatch` filters the frontier: canonical, crawlable, same origin, `depth <= maxDepth`, not already visited, and slices to `maxPages - visited.size`.
 
-- [ ] **Step 4: Run and watch it pass**
+- [x] **Step 4: Run and watch it pass**
 
 Run: `npx vitest run packages/engine/test/scout_urls.test.ts`
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add packages/engine/src/scout/urls.ts packages/engine/test/scout_urls.test.ts
@@ -208,7 +208,7 @@ git commit -m "feat(scout): URL canonicalisation, link filtering, and robots"
 - Consumes: `linkedom`.
 - Produces: `parsePage(html: string): Document`; `capBytes(html: string, maxBytes: number): { html: string; truncated: boolean }`; `text(el: unknown): string`; `attr(el: unknown, name: string): string | null`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 import { describe, expect, it } from 'vitest';
@@ -241,16 +241,16 @@ describe('parsePage', () => {
 });
 ```
 
-- [ ] **Step 2: Run and watch it fail**
+- [x] **Step 2: Run and watch it fail**
 
 Run: `npx vitest run packages/engine/test/scout_dom.test.ts`
 Expected: FAIL — cannot resolve `../src/scout/dom.js`.
 
-- [ ] **Step 3: Implement `dom.ts`**
+- [x] **Step 3: Implement `dom.ts`**
 
 `capBytes` slices the string to `maxBytes` (a character budget approximating bytes for ASCII-heavy markup) and reports `truncated`. `parsePage` calls `linkedom`'s `parseHTML`. `text` returns `(el as Element)?.textContent?.trim() ?? ''`. `attr` returns `(el as Element)?.getAttribute?.(name) ?? null`.
 
-- [ ] **Step 4: Run and watch it pass, then commit**
+- [x] **Step 4: Run and watch it pass, then commit**
 
 ```bash
 git add packages/engine/src/scout/dom.ts packages/engine/test/scout_dom.test.ts
@@ -269,7 +269,7 @@ git commit -m "feat(scout): DOM parsing and byte-capped reader"
 - Consumes: `parsePage`, `text`, `attr` from `./dom.js`; `canonicalizeUrl`, `extractLinks` from `./urls.js`.
 - Produces: `readMeta(doc: Document): { title: string; language?: string; og: Record<string, string>; themeColor?: string; canonical?: string }`; `readJsonLd(doc: Document): unknown[]`; `readStructured(doc: Document): unknown[]` (JSON-LD + microdata flattened); `pageLinks(doc: Document, url: string): string[]`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 import { describe, expect, it } from 'vitest';
@@ -327,13 +327,13 @@ describe('pageLinks', () => {
 });
 ```
 
-- [ ] **Step 2: Run and watch it fail.**
+- [x] **Step 2: Run and watch it fail.**
 
-- [ ] **Step 3: Implement `page.ts` (metadata half)**
+- [x] **Step 3: Implement `page.ts` (metadata half)**
 
 `readMeta` reads `<title>`, `<html lang>`, every `<meta property="og:*">` into a map, `<meta name="theme-color">`, and `<link rel="canonical">`. `readJsonLd` selects `script[type="application/ld+json"]`, `JSON.parse`s each inside a try/catch, and flattens arrays. `readStructured` returns JSON-LD plus microdata items (`[itemscope][itemtype]`) built from their `itemprop` children. `pageLinks` delegates to `extractLinks(doc.toString(), url)`.
 
-- [ ] **Step 4: Run and watch it pass, then commit**
+- [x] **Step 4: Run and watch it pass, then commit**
 
 ```bash
 git add packages/engine/src/scout/page.ts packages/engine/test/scout_page_meta.test.ts
@@ -352,7 +352,7 @@ git commit -m "feat(scout): page metadata, JSON-LD, and structured data"
 - Consumes: `@mozilla/readability`, `parsePage`.
 - Produces: `mainText(doc: Document, url: string): string`; `readContacts(doc: Document): { email?: string; phone?: string; address?: string }`; `logoCandidates(doc: Document, url: string, scripts: string[]): string[]`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 import { describe, expect, it } from 'vitest';
@@ -387,13 +387,13 @@ describe('logoCandidates', () => {
 });
 ```
 
-- [ ] **Step 2: Run and watch it fail.**
+- [x] **Step 2: Run and watch it fail.**
 
-- [ ] **Step 3: Implement the content half of `page.ts`**
+- [x] **Step 3: Implement the content half of `page.ts`**
 
 `mainText` runs Readability over the parsed document (`new Readability(doc).parse()`), falling back to `body.textContent` when Readability returns null, and collapses whitespace. `readContacts` scans `a[href^="mailto:"]`, `a[href^="tel:"]`, any `<address>`, and a loose email/phone regex over the body text. `logoCandidates` ranks: (1) an `<img>` inside `header`/`nav` whose src/class/alt mentions `logo`, (2) `<link rel="icon">`/`apple-touch-icon`, (3) `og:image`, (4) any `data:image/*;base64,…` found in the passed script bodies. All relative URLs resolve against `url`.
 
-- [ ] **Step 4: Run and watch it pass, then commit**
+- [x] **Step 4: Run and watch it pass, then commit**
 
 ```bash
 git add packages/engine/src/scout/page.ts packages/engine/test/scout_page_content.test.ts
@@ -412,7 +412,7 @@ git commit -m "feat(scout): main content, contacts, and logo candidates"
 - Consumes: `readMeta`, `readStructured`, `parsePage`.
 - Produces: `readColors(doc: Document, css: string[]): string[]`; `readFonts(doc: Document, css: string[]): string[]`; `classifyRole(url: string, doc: Document): PageRole`; `readPage(html: string, url: string): PageDoc`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 import { describe, expect, it } from 'vitest';
@@ -462,13 +462,13 @@ describe('readPage', () => {
 });
 ```
 
-- [ ] **Step 2: Run and watch it fail.**
+- [x] **Step 2: Run and watch it fail.**
 
-- [ ] **Step 3: Implement the remaining half of `page.ts`**
+- [x] **Step 3: Implement the remaining half of `page.ts`**
 
 `readColors` returns `theme-color` first, then every `#rrggbb` in the passed CSS (custom properties first, then all hex literals), de-duplicated and lowercased. `readFonts` parses `family=` out of every Google Fonts `<link>`, splitting on `&` and `:`, decoding `+` to space. `classifyRole` matches URL segments against a keyword table (English and Arabic: `services/خدمات`, `products/منتجات`, `pricing/أسعار/اسعار`, `contact/تواصل/اتصل`, `about/من-نحن`, `blog/مدونة`, `privacy|terms/سياسة|شروط`), then falls back to the title/`h1`. `readPage` composes all of the above into a `PageDoc`, computes `textHash` with a small FNV-1a over the text (no crypto dependency), and truncates text to 32 000 characters.
 
-- [ ] **Step 4: Run and watch it pass, then commit**
+- [x] **Step 4: Run and watch it pass, then commit**
 
 ```bash
 git add packages/engine/src/scout/page.ts packages/engine/test/scout_page_role.test.ts
@@ -487,7 +487,7 @@ git commit -m "feat(scout): colours, fonts, page roles, and readPage"
 - Consumes: `parsePage`, `attr`.
 - Produces: `scriptBodies(doc: Document): string[]`; `embeddedJson(doc: Document): unknown[]`; `inlineDataUris(bodies: string[]): string[]`; `candidateEndpoints(doc: Document, bodies: string[]): string[]`; `styleBlocks(doc: Document): string[]`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 import { describe, expect, it } from 'vitest';
@@ -544,13 +544,13 @@ describe('styleBlocks', () => {
 });
 ```
 
-- [ ] **Step 2: Run and watch it fail.**
+- [x] **Step 2: Run and watch it fail.**
 
-- [ ] **Step 3: Implement `scripts.ts`**
+- [x] **Step 3: Implement `scripts.ts`**
 
 `scriptBodies` selects `script:not([src])` and returns their `textContent`. `embeddedJson` collects: any `<script id="__NEXT_DATA__"|type="application/json">` parsed directly; and, from script bodies, the object literal following `__NUXT__`, `__remixContext`, `__APOLLO_STATE__`, `window.__INITIAL_STATE__`, `self.__next_f.push`, and Firebase config — each extracted with a brace-matching scan and `JSON.parse`d in a try/catch, never throwing. `inlineDataUris` regex-matches `data:image/[a-z+]+;base64,[A-Za-z0-9+/=]{40,}`. `candidateEndpoints` finds same-origin-ish absolute paths (`/api/...`, `*.json`, `graphql`) and any `https://*.firebaseio.com` host. `styleBlocks` returns `<style>` bodies.
 
-- [ ] **Step 4: Run and watch it pass, then commit**
+- [x] **Step 4: Run and watch it pass, then commit**
 
 ```bash
 git add packages/engine/src/scout/scripts.ts packages/engine/test/scout_scripts.test.ts
@@ -569,7 +569,7 @@ git commit -m "feat(scout): embedded-data mining and endpoint discovery"
 - Consumes: `nextBatch`, `isCrawlable`, `robotsFrom` from `./urls.js`; `PageDoc`, `FrontierEntry`, `CrawlBudget` from `./types.js`.
 - Produces: `createCrawl(seedUrls: string[], budget: CrawlBudget): CrawlState`; `planNext(state: CrawlState): FrontierEntry[]`; `acceptPage(state: CrawlState, page: PageDoc, children: string[]): CrawlState`; `crawlStatus(state: CrawlState): { done: boolean; reason: 'complete' | 'budget' | 'blocked' | 'error' }`. `CrawlState` is a plain object: `{ seedUrls; budget; frontier: FrontierEntry[]; visited: Set<string>; pages: PageDoc[]; blocked: boolean; errors: string[] }`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 import { describe, expect, it } from 'vitest';
@@ -627,13 +627,13 @@ describe('crawlStatus', () => {
 });
 ```
 
-- [ ] **Step 2: Run and watch it fail.**
+- [x] **Step 2: Run and watch it fail.**
 
-- [ ] **Step 3: Implement `crawl.ts`**
+- [x] **Step 3: Implement `crawl.ts`**
 
 `createCrawl` canonicalises the seeds into depth-0 frontier entries. `planNext` returns frontier entries not yet visited, capped by `nextBatch` semantics. `acceptPage` marks the page visited, pushes it to `pages`, canonicalises children, drops those that are not same-origin/crawlable/within depth, drops visited, and appends the rest at `depth + 1`. `crawlStatus` returns `done: true` with `blocked` when `state.blocked`, `budget` when `pages.length >= budget.maxPages`, `error` when the only remaining frontier is empty and `errors` is non-empty, else `complete` when the frontier holds nothing new.
 
-- [ ] **Step 4: Run and watch it pass, then commit**
+- [x] **Step 4: Run and watch it pass, then commit**
 
 ```bash
 git add packages/engine/src/scout/crawl.ts packages/engine/test/scout_crawl.test.ts
@@ -652,7 +652,7 @@ git commit -m "feat(scout): pure crawl frontier machine"
 - Consumes: `mergeBrand` from `../brand.js`; `PageDoc`, `SiteModel`, `Entity`, `Relation` from `./types.js`.
 - Produces: `mergeBrandFromPages(pages: PageDoc[]): Partial<BrandKit>`; `pageGraph(pages: PageDoc[]): Relation[]`; `assembleSite(seedUrls: string[], pages: PageDoc[], entities: Entity[], relations: Relation[], notes: string[]): SiteModel`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 import { describe, expect, it } from 'vitest';
@@ -701,13 +701,13 @@ describe('assembleSite', () => {
 });
 ```
 
-- [ ] **Step 2: Run and watch it fail.**
+- [x] **Step 2: Run and watch it fail.**
 
-- [ ] **Step 3: Implement `site.ts`**
+- [x] **Step 3: Implement `site.ts`**
 
 `mergeBrandFromPages` orders pages home-first, then folds each page's `brand` through `mergeBrand` (which only fills gaps). `pageGraph` emits a `mentions` relation for every link that resolves to a crawled page. `assembleSite` merges the brand, builds the page graph, appends caller-supplied entities and relations, and **drops any entity or relation whose `sourceUrl` is not in the set of crawled page URLs** — this is the honesty rule.
 
-- [ ] **Step 4: Run and watch it pass, then commit**
+- [x] **Step 4: Run and watch it pass, then commit**
 
 ```bash
 git add packages/engine/src/scout/site.ts packages/engine/test/scout_site.test.ts
@@ -726,7 +726,7 @@ git commit -m "feat(scout): site model assembly with citation validation"
 - Consumes: `AgentProvider` from `../agent_provider.js`; `Entity`, `Relation`, `PageDoc` from `./types.js`.
 - Produces: `buildEntityPrompt(pages: PageDoc[]): { system: string; user: string }`; `parseEntities(text: string, crawledUrls: Set<string>): { entities: Entity[]; relations: Relation[] }`; `extractEntities(provider: AgentProvider, pages: PageDoc[], maxPages: number): Promise<{ entities: Entity[]; relations: Relation[]; usedAi: number }>`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 import { describe, expect, it } from 'vitest';
@@ -775,13 +775,13 @@ describe('buildEntityPrompt', () => {
 });
 ```
 
-- [ ] **Step 2: Run and watch it fail.**
+- [x] **Step 2: Run and watch it fail.**
 
-- [ ] **Step 3: Implement `extract_entities.ts`**
+- [x] **Step 3: Implement `extract_entities.ts`**
 
 `buildEntityPrompt` produces a system instruction (return JSON with `entities[]` and `relations[]`, every item carrying a `sourceUrl` that must be one of the given URLs, and price entities must carry `unitPrice` and `currency`) and a user body listing each page as `URL: …\nTEXT: …` (text trimmed to 6 KB per page). `parseEntities` extracts the first `{…}` block, `JSON.parse`s it in a try/catch, validates each entity against the allowed types, drops any without a crawled `sourceUrl`, drops `price` entities missing `unitPrice`, normalises `confidence` to 1 when absent, and applies the same citation rule to relations. `extractEntities` takes at most `maxPages` pages (batched two per call), calls `provider.chat`, concatenates results, and returns `usedAi` as the number of pages actually sent.
 
-- [ ] **Step 4: Run and watch it pass, then commit**
+- [x] **Step 4: Run and watch it pass, then commit**
 
 ```bash
 git add packages/engine/src/scout/extract_entities.ts packages/engine/test/scout_entities.test.ts
@@ -803,11 +803,11 @@ git commit -m "feat(scout): AI entity extraction with citation enforcement"
 - Consumes: `db`, `Sql`, `Env` from `../db.js`.
 - Produces: `insertJob(sql, orgId, seedUrls, budget): Promise<{ id: string }>`; `updateJob(sql, jobId, patch): Promise<void>`; `savePages(sql, orgId, jobId, pages): Promise<void>`; `saveEntities(sql, orgId, jobId, entities, relations): Promise<void>`; `loadModel(sql, orgId, jobId): Promise<SiteModel | null>`; `importPricesToStaging(sql, orgId, jobId, items): Promise<{ listId: string; inserted: number }>`.
 
-- [ ] **Step 1: Write the migration `0013_scout.sql`**
+- [x] **Step 1: Write the migration `0013_scout.sql`**
 
 Tables `scout_jobs`, `site_pages`, `site_entities`, `site_relations` (columns exactly as the spec's data model), `alter table price_items add column if not exists source_url text`, `add column if not exists source_job_id uuid`, `alter table plans add column if not exists scout_pages_per_month integer`, and the three plan updates (`free` 300, `pro` 5000, `agency` null). Enable and force RLS on the four new tables with the migration-0010 `tenant_isolation` pattern.
 
-- [ ] **Step 2: Write the failing store test**
+- [x] **Step 2: Write the failing store test**
 
 ```ts
 import { describe, expect, it } from 'vitest';
@@ -831,15 +831,15 @@ describe('importPricesToStaging', () => {
 });
 ```
 
-- [ ] **Step 3: Run and watch it fail, then implement `store.ts`.**
+- [x] **Step 3: Run and watch it fail, then implement `store.ts`.**
 
 `importPricesToStaging` finds or creates a price list named `From your website` for the currency with `is_active = false`, inserts each item with `source_url` and `source_job_id`, and returns the count. The other functions are thin SQL wrappers over the new tables.
 
-- [ ] **Step 4: Add `consumeScoutPages(env, orgId, pages)` to `quota.ts`** mirroring `consumeDocument`: it reads `scout_pages_per_month` from the org's plan (null = unlimited), sums this month's `pages_done` across `scout_jobs`, and returns `{ allowed, used, limit }`.
+- [x] **Step 4: Add `consumeScoutPages(env, orgId, pages)` to `quota.ts`** mirroring `consumeDocument`: it reads `scout_pages_per_month` from the org's plan (null = unlimited), sums this month's `pages_done` across `scout_jobs`, and returns `{ allowed, used, limit }`.
 
-- [ ] **Step 5: Extend `apps/api/test/quota.test.ts`** with a case asserting a free-plan org is refused past 300 pages and an agency org is never refused.
+- [x] **Step 5: Extend `apps/api/test/quota.test.ts`** with a case asserting a free-plan org is refused past 300 pages and an agency org is never refused.
 
-- [ ] **Step 6: Run tests, then commit**
+- [x] **Step 6: Run tests, then commit**
 
 ```bash
 npx vitest run apps/api/test/scout_store.test.ts apps/api/test/quota.test.ts
@@ -862,7 +862,7 @@ git commit -m "feat(scout): storage, staging price import, and crawl quota"
 - Consumes: everything from `@monarch/engine` scout barrel; `store.ts`.
 - Produces: `ScoutJob` (Durable Object class with `start(seedUrls, budget)`, `status()`, and an `alarm()` that processes one batch); `renderWithBrowser(browser: Fetcher, url: string, timeoutMs: number): Promise<string>`.
 
-- [ ] **Step 1: Write the failing job test**
+- [x] **Step 1: Write the failing job test**
 
 Drive the pure state machine through one batch with a stub fetcher and assert that: a 200 page is parsed and recorded, a 429 sets `blocked`, and `status()` reports progress. Inject the fetcher and the browser adapter so the test needs no network.
 
@@ -889,17 +889,17 @@ describe('runBatch', () => {
 });
 ```
 
-- [ ] **Step 2: Run and watch it fail.**
+- [x] **Step 2: Run and watch it fail.**
 
-- [ ] **Step 3: Implement `runBatch(state, deps)`** — the pure-ish batch runner (I/O injected): fetch each planned URL with a timeout and a byte cap, skip non-HTML content types, parse with `readPage`, mine scripts for extra links, call `acceptPage`, and set `blocked` on 429/503. If a page yields no text and a `browser` adapter is present and the render budget allows, render it and re-read.
+- [x] **Step 3: Implement `runBatch(state, deps)`** — the pure-ish batch runner (I/O injected): fetch each planned URL with a timeout and a byte cap, skip non-HTML content types, parse with `readPage`, mine scripts for extra links, call `acceptPage`, and set `blocked` on 429/503. If a page yields no text and a `browser` adapter is present and the render budget allows, render it and re-read.
 
-- [ ] **Step 4: Implement `render.ts`** — `renderWithBrowser` calls the Cloudflare Browser Rendering REST endpoint via the `BROWSER` fetcher, returning the rendered HTML; refuses when `browser` is null.
+- [x] **Step 4: Implement `render.ts`** — `renderWithBrowser` calls the Cloudflare Browser Rendering REST endpoint via the `BROWSER` fetcher, returning the rendered HTML; refuses when `browser` is null.
 
-- [ ] **Step 5: Implement the `ScoutJob` Durable Object** wrapping `runBatch`: `start` seeds state in DO storage and sets an alarm; `alarm` loads state, runs one batch, persists, re-schedules with `delayMs`, and on completion calls `savePages`/`saveEntities`/`updateJob` in Postgres.
+- [x] **Step 5: Implement the `ScoutJob` Durable Object** wrapping `runBatch`: `start` seeds state in DO storage and sets an alarm; `alarm` loads state, runs one batch, persists, re-schedules with `delayMs`, and on completion calls `savePages`/`saveEntities`/`updateJob` in Postgres.
 
-- [ ] **Step 6: Wire `wrangler.toml`** with the `SCOUT` durable-object binding (SQLite class), a `new_sqlite_classes` migration, and the browser binding.
+- [x] **Step 6: Wire `wrangler.toml`** with the `SCOUT` durable-object binding (SQLite class), a `new_sqlite_classes` migration, and the browser binding.
 
-- [ ] **Step 7: Run tests, typecheck, then commit**
+- [x] **Step 7: Run tests, typecheck, then commit**
 
 ```bash
 npx vitest run apps/api/test/scout_job.test.ts && npm run typecheck
@@ -921,20 +921,20 @@ git commit -m "feat(scout): durable-object crawl job and browser adapter"
 - Consumes: `ScoutJob`, `store.ts`, `consumeScoutPages`, the existing `AGENT_TOOLS`/`isGated` machinery.
 - Produces: the four routes and three tools.
 
-- [ ] **Step 1: Write the failing route test** — `POST /scout/crawl` with a URL returns `{ jobId }` and enqueues; a free org past its page quota gets `403 quota_exceeded`; `GET /scout/model/:id` returns the assembled `SiteModel` shape.
+- [x] **Step 1: Write the failing route test** — `POST /scout/crawl` with a URL returns `{ jobId }` and enqueues; a free org past its page quota gets `403 quota_exceeded`; `GET /scout/model/:id` returns the assembled `SiteModel` shape.
 
-- [ ] **Step 2: Run and watch it fail, then implement the routes** (auth-scoped by `orgId`, quota-gated at start).
+- [x] **Step 2: Run and watch it fail, then implement the routes** (auth-scoped by `orgId`, quota-gated at start).
 
-- [ ] **Step 3: Add `scout.crawl` and `scout.model` to `mcp.ts`.**
+- [x] **Step 3: Add `scout.crawl` and `scout.model` to `mcp.ts`.**
 
-- [ ] **Step 4: Add the three agent tools.** `site.crawl` is gated (it spends quota and starts a network job); `site.entities` and `pricelist.import` are safe reads, with `pricelist.import` gated because it writes. Extend `apps/api/test/agent_tools.test.ts` to assert `site.crawl` and `pricelist.import` are gated and that `site.entities` returns the model.
+- [x] **Step 4: Add the three agent tools.** `site.crawl` is gated (it spends quota and starts a network job); `site.entities` and `pricelist.import` are safe reads, with `pricelist.import` gated because it writes. Extend `apps/api/test/agent_tools.test.ts` to assert `site.crawl` and `pricelist.import` are gated and that `site.entities` returns the model.
 
-- [ ] **Step 5: Run the whole suite and typecheck**
+- [x] **Step 5: Run the whole suite and typecheck**
 
 Run: `npx vitest run && npm run typecheck`
 Expected: all pass.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add apps/api/src/index.ts apps/api/src/mcp.ts apps/api/src/agent/tools.ts apps/api/test/scout_routes.test.ts apps/api/test/agent_tools.test.ts

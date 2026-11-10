@@ -96,8 +96,18 @@ The production DB (`ep-dark-cloud-bbyp4fr0`, Neon project **`gentle-dust-5769724
 - `chainProvider` now `console.warn`s on every fallback so degradation is visible in `wrangler tail`.
 - Gemini default alias is `gemini-flash-latest` (occasionally 503 under demand — transient; the chain moves to Groq). Groq model `openai/gpt-oss-120b`.
 
+## Scout (web crawl → business model)
+- `packages/engine/src/scout/*` is **pure, no I/O** (urls, dom, scripts, page, crawl, site, extract_entities); `apps/api/src/scout/*` is the shell (job.ts `runBatch`, render.ts, durable.ts `ScoutJob`, store.ts, routes.ts). Keep the split.
+- `runBatch(state, deps)` takes injected `fetchImpl`/`browser` so tests need no network. `skipUrl` marks a URL visited without adding a page (non-HTML, 404, filtered); 429/503 → `state.blocked`.
+- Reuse the guards: `isPrivateAddress` (brand.ts), `canonicalizeUrl`/`robotsFrom` (scout/urls). Seeds screened in `parseSeedUrls` before a job row exists.
+- `ScoutJob` DO (binding `SCOUT`, `new_sqlite_classes`) holds one crawl across alarms; reached via `stub.fetch('https://scout/start', …)` (a DO method is not callable cross-isolate). Must `export { ScoutJob }` from `apps/api/src/index.ts`.
+- Browser rendering (`BROWSER` Fetcher `/content`) is the **last rung only** — static-first, capped by `maxRenderPages`. Discovered prices land in an *inactive* "From your website" list (audit ignores them until approved).
+
+## Hono gotcha (whole-app 401)
+- A sub-router mounted at `app.route('/', router)` whose `router.use('*', authMiddleware)` guards **every** route in the app, not just its own. Scope it to its paths: `router.use('/scout/*', authMiddleware)`.
+
 ## Verify commands
-- Tests: `npx vitest run` (323 passing, 32 files). Typecheck: `npm run typecheck` (root `tsc -b`). Web build: `npx vite build` from `apps/web` (or `npm run build -w @monarch/web`); root `tsc -b` does NOT cover the web app.
+- Tests: `npx vitest run` (427 passing, 45 files). Typecheck: `npm run typecheck` (root `tsc -b`). Web build: `npx vite build` from `apps/web` (or `npm run build -w @monarch/web`); root `tsc -b` does NOT cover the web app.
 - Live API check: `wrangler dev --port 8787 --local` from `apps/api/` (needs `.dev.vars`); a stale server keeps serving old code, so kill it first.
 - API dry-run bundle: `npx wrangler deploy --dry-run --outdir /tmp/out --config apps/api/wrangler.toml`.
 
