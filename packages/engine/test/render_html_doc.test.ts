@@ -113,10 +113,109 @@ describe('renderDocumentPdf', () => {
         return new Response('nope', { status: 500 });
       },
     };
-    const out = await renderDocumentPdf(spec, calc(spec), brand, { browser });
+    const out = await renderDocumentPdf(spec, calc(spec), brand, {
+      browser,
+      retries: 0,
+    });
     expect(out.via).toBe('fallback');
     // A real PDF starts with the %PDF magic bytes.
     expect(new TextDecoder().decode(out.bytes.slice(0, 4))).toBe('%PDF');
+  });
+
+  it('retries a transient rate-limit and succeeds on the browser path', async () => {
+    const pdfBytes = new TextEncoder().encode('%PDF-1.7 from browser');
+    let calls = 0;
+    const browser = {
+      async fetch() {
+        calls += 1;
+        // 429 is Cloudflare Browser Rendering rate limiting; a later attempt
+        // must be allowed to win instead of silently degrading the PDF.
+        if (calls < 3) return new Response('slow down', { status: 429 });
+        return new Response(pdfBytes, { status: 200 });
+      },
+    };
+    const out = await renderDocumentPdf(spec, calc(spec), brand, {
+      browser,
+      retryDelayMs: 1,
+    });
+    expect(calls).toBe(3);
+    expect(out.via).toBe('browser');
+    expect(out.bytes.length).toBe(pdfBytes.length);
+  });
+
+  it('does not retry a permanent browser failure', async () => {
+    let calls = 0;
+    const browser = {
+      async fetch() {
+        calls += 1;
+        return new Response('bad request', { status: 400 });
+      },
+    };
+    const out = await renderDocumentPdf(spec, calc(spec), brand, {
+      browser,
+      retryDelayMs: 1,
+    });
+    expect(calls).toBe(1);
+    expect(out.via).toBe('fallback');
+  });
+
+  it('honours a Retry-After header before the next attempt', async () => {
+    const pdfBytes = new TextEncoder().encode('%PDF-1.7 after wait');
+    const waits: number[] = [];
+    let calls = 0;
+    const browser = {
+      async fetch() {
+        calls += 1;
+        if (calls === 1) {
+          return new Response('slow down', { status: 429, headers: { 'retry-after': '1' } });
+        }
+        return new Response(pdfBytes, { status: 200 });
+      },
+    };
+    const out = await renderDocumentPdf(spec, calc(spec), brand, {
+      browser,
+      sleep: async (ms) => {
+        waits.push(ms);
+      },
+    });
+    expect(out.via).toBe('browser');
+    expect(waits).toEqual([1000]);
+  });
+
+  it('falls back only after exhausting the retries', async () => {
+    let calls = 0;
+    const browser = {
+      async fetch() {
+        calls += 1;
+        return new Response('still down', { status: 503 });
+      },
+    };
+    const out = await renderDocumentPdf(spec, calc(spec), brand, {
+      browser,
+      retries: 2,
+      retryDelayMs: 1,
+    });
+    expect(calls).toBe(3);
+    expect(out.via).toBe('fallback');
+  });
+
+  it('does not retry a timeout that already spent the wall-clock budget', async () => {
+    let calls = 0;
+    const browser = {
+      async fetch() {
+        calls += 1;
+        const err = new Error('The operation was aborted due to timeout');
+        err.name = 'TimeoutError';
+        throw err;
+      },
+    };
+    const out = await renderDocumentPdf(spec, calc(spec), brand, {
+      browser,
+      retries: 2,
+      retryDelayMs: 1,
+    });
+    expect(calls).toBe(1);
+    expect(out.via).toBe('fallback');
   });
 
   it('falls back when no browser binding is present', async () => {

@@ -163,6 +163,21 @@ describe('Monarch MCP server', () => {
     await client.close();
   });
 
+  it('doc.audit names the failing field so a client can fix its spec', async () => {
+    const client = await connect(fakeServices());
+    // A line item without `uom` is the mistake a model makes most often; the
+    // error has to say *which* field, not just "invalid spec".
+    const res = await client.callTool({
+      name: 'doc.audit',
+      arguments: { spec: { ...spec, items: [{ description: 'بند', qty: 1, unitPrice: 10 }] } },
+    });
+    expect(res.isError).toBe(true);
+    const text = res.content[0] && (res.content[0] as { text: string }).text;
+    expect(text).toContain('items');
+    expect(text).toContain('uom');
+    await client.close();
+  });
+
   it('doc.list returns the org documents', async () => {
     const client = await connect(fakeServices());
     const body = payload(await client.callTool({ name: 'doc.list', arguments: { limit: 5 } }));

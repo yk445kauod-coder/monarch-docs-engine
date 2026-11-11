@@ -168,9 +168,22 @@ const asError = (message: string): CallToolResult => ({
 /** A loose record read from the tool call arguments. */
 type Args = Record<string, unknown>;
 
-function parseSpec(args: Args): DocumentSpec | null {
+/**
+ * Turn Zod issues into a short, model-readable list like
+ * `items.0.uom: Required`. A bare "invalid spec" leaves the caller guessing
+ * which field is wrong, so the path is always included.
+ */
+function describeIssues(issues: { path: (string | number)[]; message: string }[]): string {
+  return issues
+    .slice(0, 5)
+    .map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`)
+    .join('; ');
+}
+
+function parseSpec(args: Args): { spec: DocumentSpec } | { error: string } {
   const parsed = DocumentSpecSchema.safeParse(args.spec);
-  return parsed.success ? parsed.data : null;
+  if (parsed.success) return { spec: parsed.data };
+  return { error: `invalid spec — ${describeIssues(parsed.error.issues)}` };
 }
 
 /**
@@ -212,14 +225,15 @@ export function createMonarchMcpServer(services: McpServices, orgId: string): Se
           return asText({ spec, computed, audit });
         }
         case 'doc.audit': {
-          const spec = parseSpec(args);
-          if (!spec) return asError('spec is required and must be a valid DocumentSpec');
-          const { computed, audit } = await services.audit(orgId, spec);
+          const parsed = parseSpec(args);
+          if ('error' in parsed) return asError(parsed.error);
+          const { computed, audit } = await services.audit(orgId, parsed.spec);
           return asText({ computed, audit });
         }
         case 'doc.render': {
-          const spec = parseSpec(args);
-          if (!spec) return asError('spec is required and must be a valid DocumentSpec');
+          const parsed = parseSpec(args);
+          if ('error' in parsed) return asError(parsed.error);
+          const spec = parsed.spec;
           const format = args.format as RenderFormat;
           if (!['docx', 'pdf', 'pptx', 'xlsx', 'html'].includes(format)) {
             return asError('format must be one of docx, pdf, pptx, xlsx, html');
