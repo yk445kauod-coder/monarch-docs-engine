@@ -170,3 +170,17 @@ The production DB (`ep-dark-cloud-bbyp4fr0`, Neon project **`gentle-dust-5769724
 ## Agent / LLM providers
 
 - **Zero-cost primary = Cloudflare Workers AI `AI` binding** (free 10,000 neurons/day, no key). Model `@cf/qwen/qwen3-30b-a3b-fp8`. Tool results go as `{role:'tool', name, content}` alone.
+
+## Channels
+
+- **Telegram is the first channel door** — bot-token only, no Meta account. The
+  door is transport-free (`agent/channel.ts` `handleChannelTurn`): it maps an
+  external thread to a conversation by `(org, channel, channel_ref)` and turns a
+  bare "نعم"/"لا" reply into `confirmAction`. A transport module (`telegram.ts`)
+  and a public route are all that is added per channel.
+- **Public webhook routes must be registered before the `/channels/*`
+  authMiddleware** in `index.ts`. `POST /channels/telegram/:secret` sits above
+  the channels block on purpose; the secret path segment is the auth, and
+  `findChannelByWebhookSecret` looks it up across all orgs (adminDb).
+- `channelAllowed` gates create; `plan.telegramEnabled` must be true (pro/agency,
+  via `0014_telegram_channel.sql`). Env secret: `TELEGRAM_BOT_TOKEN`.
