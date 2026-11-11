@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { renderWithBrowser } from '../src/scout/render.js';
+import { renderWithBrowser, type BrowserBinding } from '../src/scout/render.js';
 
 /** A stand-in for the `BROWSER` binding; records the URL it was asked for. */
 function stubBinding(response: Response | (() => Promise<Response>)) {
@@ -9,7 +9,7 @@ function stubBinding(response: Response | (() => Promise<Response>)) {
       calls.push(String(input));
       return typeof response === 'function' ? response() : Promise.resolve(response);
     },
-  } as unknown as Fetcher;
+  } as unknown as BrowserBinding;
   return { binding, calls };
 }
 
@@ -34,6 +34,31 @@ describe('renderWithBrowser', () => {
     expect(await renderWithBrowser(binding, 5000)!.render('https://a.example/')).toBe('<html>ok</html>');
   });
 
+  it('accepts a raw HTML body (quickAction does not always wrap it in JSON)', async () => {
+    const { binding } = stubBinding(new Response('<html>raw</html>', { status: 200 }));
+    expect(await renderWithBrowser(binding, 5000)!.render('https://a.example/')).toBe('<html>raw</html>');
+  });
+
+  it('prefers the typed quickAction over the classic fetch path', async () => {
+    const actions: { action: string; params: Record<string, unknown> }[] = [];
+    let fetched = false;
+    const binding: BrowserBinding = {
+      fetch: async () => {
+        fetched = true;
+        return new Response('nope', { status: 404 });
+      },
+      quickAction: async (action, params) => {
+        actions.push({ action, params });
+        return new Response(JSON.stringify({ html: '<html>typed</html>' }), { status: 200 });
+      },
+    };
+    const html = await renderWithBrowser(binding, 5000)!.render('https://a.example/');
+    expect(html).toBe('<html>typed</html>');
+    expect(actions.map((a) => a.action)).toEqual(['content']);
+    expect(actions[0]!.params.url).toBe('https://a.example/');
+    expect(fetched).toBe(false);
+  });
+
   it('throws on a non-ok response', async () => {
     const { binding } = stubBinding(new Response('nope', { status: 429 }));
     await expect(renderWithBrowser(binding, 5000)!.render('https://a.example/')).rejects.toThrow(/429/);
@@ -46,7 +71,7 @@ describe('renderWithBrowser', () => {
         sawThis = this;
         return Promise.resolve(new Response(JSON.stringify({ html: 'x' }), { status: 200 }));
       },
-    } as unknown as Fetcher;
+    } as unknown as BrowserBinding;
     await renderWithBrowser(binding, 5000)!.render('https://a.example/');
     expect(sawThis).toBe(binding);
   });
