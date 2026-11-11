@@ -340,7 +340,9 @@ Working end to end in production, at zero running cost:
   even if the tab closes), gated `doc.send` / `doc.delete`, and a lean,
   progressively-revealed tool catalogue.
 - **Channels** — signed webhooks, WhatsApp / `wa.me`, Telegram, and an MCP
-  server (channel-key gated).
+  server (channel-key **or OAuth 2.1** gated — clients discover the
+  authorization server, register themselves, and get a token after a consent
+  page, so no key has to be pasted).
 - **Tenancy & billing** — row-level security in production, Free / Pro / Agency
   plans, InstaPay payment requests, and redeem codes.
 

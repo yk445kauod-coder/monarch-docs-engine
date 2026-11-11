@@ -45,6 +45,8 @@ import { clientIp, rateLimit } from './ratelimit.js';
 import { adminRoutes } from './admin.js';
 import { scoutRoutes } from './scout/routes.js';
 import { agentRoutes } from './agent/routes.js';
+import { oauthRoutes } from './oauth_routes.js';
+import { resolveOAuthToken } from './oauth.js';
 import { liveStore } from './agent/store.js';
 import { handleChannelTurn } from './agent/channel.js';
 import { parseTelegramUpdate, sendTelegramMessage } from './telegram.js';
@@ -517,6 +519,7 @@ app.post('/support/threads/:id/messages', async (c) => {
 
 app.route('/', adminRoutes);
 app.route('/', scoutRoutes);
+app.route('/', oauthRoutes);
 
 // ---------------------------------------------------------------- brands
 
@@ -890,10 +893,20 @@ app.all('/mcp', async (c) => {
   const header = c.req.header('Authorization') ?? '';
   const bearer = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : '';
   const key = bearer || c.req.header('X-Monarch-Key') || c.req.query('key') || '';
-  if (!key) return c.json({ error: 'missing_key' }, 401, MCP_HEADERS);
+  // Point keyless clients at the OAuth discovery document so they can start
+  // the authorization flow themselves and open a consent tab.
+  const unauthorized = (error: string) =>
+    c.json({ error }, 401, {
+      ...MCP_HEADERS,
+      'WWW-Authenticate': `Bearer resource_metadata="${new URL(c.req.url).origin}/.well-known/oauth-protected-resource"`,
+    });
+  if (!key) return unauthorized('missing_key');
 
-  const org = await resolveMcpOrg(c.env, key);
-  if (!org) return c.json({ error: 'invalid_key' }, 401, MCP_HEADERS);
+  // A key and an OAuth access token share the same header, so try the key
+  // first and fall back to the token table. Both resolve to an org whose plan
+  // must allow MCP.
+  const org = (await resolveMcpOrg(c.env, key)) ?? (await resolveOAuthToken(c.env, key));
+  if (!org) return unauthorized('invalid_key');
 
   // The standalone SSE stream. This server is stateless, so it never pushes a
   // server-initiated message; the stream exists only so clients that require
