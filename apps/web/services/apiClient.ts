@@ -142,6 +142,27 @@ export async function planDesign(spec: unknown, brand?: unknown): Promise<Design
   });
 }
 
+export interface DesignPreviewResponse {
+  html: string;
+  slideCount: number;
+  archetypes: string[];
+}
+
+/**
+ * Render the design studio's current (possibly hand-edited) plan to preview
+ * HTML. Stateless: no model call and nothing persisted, so it can run on every
+ * edit.
+ */
+export async function previewDesign(
+  plan: DesignPlan,
+  options: { language?: 'ar' | 'en'; brand?: unknown } = {},
+): Promise<DesignPreviewResponse> {
+  return request<DesignPreviewResponse>('/design/preview', {
+    method: 'POST',
+    body: JSON.stringify({ plan, language: options.language ?? 'ar', brand: options.brand }),
+  });
+}
+
 /** The font catalogue. Arabic and Latin faces come from one endpoint. */
 export async function listFonts(script?: 'arabic' | 'latin'): Promise<{ fonts: FontDef[]; stylesheetUrl: string }> {
   return request<{ fonts: FontDef[]; stylesheetUrl: string }>(`/fonts${script ? `?script=${script}` : ''}`);

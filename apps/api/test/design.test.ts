@@ -43,9 +43,61 @@ describe('POST /design/plan', () => {
     expect(body.plan).toBeDefined();
   });
 
-  it('rejects a malformed spec', async () => {
+  const brief = {
+    kind: 'slides',
+    language: 'ar',
+    currency: 'EGP',
+    title: 'قالب',
+    client: { name: '' },
+    items: [],
+    requirements: [],
+    assumptions: [],
+    slides: [],
+  };
+
+  it('plans a deck from a client-less design brief', async () => {
+    const res = await post({ spec: brief });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.source).toBe('rules');
+    expect((body.plan as { slides: unknown[] }).slides.length).toBeGreaterThan(0);
+  });
+
+  it('rejects a spec missing required fields', async () => {
     const res = await post({ spec: { kind: 'slides' } });
     expect(res.status).toBe(400);
     expect((await res.json()) as { error: string }).toMatchObject({ error: 'invalid_spec' });
+  });
+});
+
+describe('POST /design/preview', () => {
+  const preview = (body: unknown) =>
+    app.request(
+      '/design/preview',
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+      env,
+    );
+
+  const plan = {
+    direction: 'editorial',
+    rationale: 'سبب',
+    skills: ['layout'],
+    theme: { background: 'solid', titleWeight: 800, scale: 1, radius: 12, decoration: 'bar' },
+    slides: [{ title: 'الغلاف', bullets: ['نقطة أولى', 'نقطة ثانية'] }],
+  };
+
+  it('renders the edited plan to HTML without re-planning', async () => {
+    const res = await preview({ plan, language: 'ar', brand: { name: 'النور' } });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.html).toContain('dir="rtl"');
+    expect(body.html).toContain('الغلاف');
+    expect(body.slideCount).toBe(1);
+  });
+
+  it('rejects an empty plan (a deck needs at least one slide)', async () => {
+    const res = await preview({ plan: { ...plan, slides: [] } });
+    expect(res.status).toBe(400);
+    expect((await res.json()) as { error: string }).toMatchObject({ error: 'invalid_plan' });
   });
 });

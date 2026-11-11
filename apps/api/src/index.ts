@@ -1309,6 +1309,35 @@ app.post('/design/plan', async (c) => {
   });
 });
 
+/**
+ * Render an already-approved (and possibly hand-edited) plan to preview HTML.
+ *
+ * Stateless and free of model calls: the design studio edits the plan locally,
+ * so this turns the current edit into the deck the client would see without
+ * re-planning or persisting anything.
+ */
+app.post('/design/preview', async (c) => {
+  const body = z
+    .object({
+      plan: z.unknown(),
+      language: z.enum(['ar', 'en']).default('ar'),
+      brand: BrandKitSchema.partial().optional(),
+    })
+    .safeParse(await c.req.json().catch(() => ({})));
+  if (!body.success) return c.json({ error: 'invalid_input', details: body.error.issues }, 400);
+
+  const parsed = DeckPlanSchema.safeParse(body.data.plan);
+  if (!parsed.success) return c.json({ error: 'invalid_plan', details: parsed.error.issues }, 400);
+
+  const brand = BrandKitSchema.parse({ name: '', ...(body.data.brand ?? {}) });
+  const design = composeDesign(parsed.data, { rtl: body.data.language !== 'en' });
+  return c.json({
+    html: new TextDecoder().decode(renderDeckHtml(design, brand)),
+    slideCount: design.slides.length,
+    archetypes: design.slides.map((s) => s.archetype),
+  });
+});
+
 /** Plan a deck without rendering it, so a human can review the design first. */
 app.post('/documents/:id/design', async (c) => {
   const body = z

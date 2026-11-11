@@ -16,6 +16,7 @@ import {
   deleteTemplate,
   templateFromFile,
   planDesign,
+  previewDesign,
   listBrands,
   createBrand,
   updateBrand,
@@ -266,6 +267,35 @@ function BrandTab() {
   );
 }
 
+/**
+ * A live look at the deck the current plan produces. The HTML comes from the
+ * same brand-locked renderer that builds the real artifact, so what is previewed
+ * is what gets exported. It is a full document (scripts and all), so it is shown
+ * in a sandboxed frame: allow-same-origin so the deck's own Google Fonts and
+ * navigation work, but no top-navigation or forms.
+ */
+function DeckPreview({ html, onClose }: { html: string; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col bg-black/60 p-3 lg:p-6" dir="rtl">
+      <div className="mx-auto flex h-full w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-paper-card">
+        <div className="flex items-center justify-between border-b border-[#E5E0D6] px-4 py-3">
+          <span className="text-[13px] font-bold text-ink">معاينة القالب</span>
+          <button type="button" onClick={onClose} className="rounded-xl px-3 py-1.5 text-[13px] font-bold text-ink-muted hover:bg-paper-bubble">
+            إغلاق
+          </button>
+        </div>
+        <iframe
+          title="deck-preview"
+          srcDoc={html}
+          sandbox="allow-same-origin allow-scripts allow-popups"
+          className="h-full w-full flex-1 bg-white"
+        />
+      </div>
+    </div>
+  );
+}
+
+
 function TemplatesTab() {
   const [templates, setTemplates] = useState<TemplateRecord[]>([]);
   const [selected, setSelected] = useState<TemplateRecord | null>(null);
@@ -273,6 +303,8 @@ function TemplatesTab() {
   const [name, setName] = useState('');
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [previewing, setPreviewing] = useState(false);
   const fileInput = useRef<HTMLInputElement | null>(null);
 
   const load = useCallback(async () => {
@@ -301,7 +333,7 @@ function TemplatesTab() {
     setStatus(null);
     try {
       const out = await planDesign(
-        { kind: 'slides', language: 'ar', currency: 'EGP', title: name || 'قالب', items: [], requirements: [], assumptions: [], slides: [] },
+        { kind: 'slides', language: 'ar', currency: 'EGP', title: name || 'قالب', client: { name: '' }, items: [], requirements: [], assumptions: [], slides: [] },
       );
       setPlan(out.plan);
       setStatus(`اتولّد بـ${out.source === 'ai' ? 'الذكاء' : 'القواعد'}: ${out.direction}.`);
@@ -332,10 +364,21 @@ function TemplatesTab() {
     if (selected?.id === t.id) reset();
     await load();
   };
-
   const makeDefault = async (t: TemplateRecord) => {
     await updateTemplate(t.id, { isDefault: true }).catch(() => undefined);
     await load();
+  };
+
+  const previewDeck = async () => {
+    setPreviewing(true);
+    try {
+      const out = await previewDesign(plan);
+      setPreview(out.html);
+    } catch {
+      setStatus('تعذر توليد المعاينة.');
+    } finally {
+      setPreviewing(false);
+    }
   };
 
   const upload = async (file: File) => {
@@ -412,9 +455,14 @@ function TemplatesTab() {
       <section className="space-y-4 rounded-2xl border border-[#E5E0D6] bg-paper-card p-5">
         <div className="flex items-center justify-between">
           <h3 className="text-[15px] font-bold text-ink">{selected ? 'تعديل قالب' : 'قالب جديد'}</h3>
-          <button type="button" onClick={() => void generate()} disabled={busy} className={`${btnCls} bg-ink text-white hover:bg-clay-dark disabled:opacity-40`}>
-            {busy ? <ArrowPathIcon className="h-4 w-4 animate-spin" /> : <SparklesIcon className="h-4 w-4" />} ولّد بالذكاء
-          </button>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => void previewDeck()} disabled={previewing} className={`${btnCls} bg-paper-rail text-ink hover:bg-paper-bubble disabled:opacity-40`}>
+              {previewing ? <ArrowPathIcon className="h-4 w-4 animate-spin" /> : <PhotoIcon className="h-4 w-4" />} معاينة
+            </button>
+            <button type="button" onClick={() => void generate()} disabled={busy} className={`${btnCls} bg-ink text-white hover:bg-clay-dark disabled:opacity-40`}>
+              {busy ? <ArrowPathIcon className="h-4 w-4 animate-spin" /> : <SparklesIcon className="h-4 w-4" />} ولّد بالذكاء
+            </button>
+          </div>
         </div>
 
         <Field label="اسم القالب">
@@ -497,6 +545,8 @@ function TemplatesTab() {
           {status && <span className="text-[12px] text-ink-muted">{status}</span>}
         </div>
       </section>
+
+      {preview && <DeckPreview html={preview} onClose={() => setPreview(null)} />}
     </div>
   );
 }
