@@ -872,10 +872,12 @@ const MCP_HEADERS: Record<string, string> = {
  *
  * Two concessions to real clients, both learned the hard way:
  *
- * 1. GET is answered with 405, not an open SSE stream. The spec makes the
- *    standalone stream optional and every client treats 405 as "no stream
- *    here". Returning a 200 stream that never emits an event makes clients
- *    that probe GET wait forever — the "MCP timeout" people hit.
+ * 1. GET is answered with a live SSE stream that flushes a comment at once.
+ *    The spec makes the standalone stream optional, but real clients differ on
+ *    what "absent" means: the Node SDK treats a 405 as "no stream" and moves
+ *    on, while the Python SDK calls `raise_for_status()` and dies on the 405.
+ *    A stream that opens with no bytes also hangs clients that wait for the
+ *    first event. So: always 200, always flush immediately, then keep alive.
  * 2. A POST that omits `text/event-stream` from Accept is served as JSON
  *    instead of 406. `enableJsonResponse` already means responses are JSON, so
  *    the SDK's event-stream Accept requirement is stricter than we need, and
@@ -893,10 +895,37 @@ app.all('/mcp', async (c) => {
   const org = await resolveMcpOrg(c.env, key);
   if (!org) return c.json({ error: 'invalid_key' }, 401, MCP_HEADERS);
 
-  // Only POST carries JSON-RPC. GET would open a standalone SSE stream that
-  // emits nothing, so answer 405 and let the client move on to POST.
+  // The standalone SSE stream. This server is stateless, so it never pushes a
+  // server-initiated message; the stream exists only so clients that require
+  // one are satisfied. The opening comment is what stops them waiting.
   if (c.req.method === 'GET') {
-    return new Response(null, { status: 405, headers: { ...MCP_HEADERS, Allow: 'POST, DELETE, OPTIONS' } });
+    const encoder = new TextEncoder();
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode(': connected\n\n'));
+        timer = setInterval(() => {
+          try {
+            controller.enqueue(encoder.encode(': keepalive\n\n'));
+          } catch {
+            if (timer) clearInterval(timer);
+          }
+        }, 15_000);
+      },
+      cancel() {
+        if (timer) clearInterval(timer);
+      },
+    });
+    return new Response(stream, {
+      status: 200,
+      headers: {
+        ...MCP_HEADERS,
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache, no-transform',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      },
+    });
   }
 
   const transport = new WebStandardStreamableHTTPServerTransport({

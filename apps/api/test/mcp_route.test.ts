@@ -46,10 +46,16 @@ describe('MCP route transport', () => {
     expect(res.headers.get('access-control-allow-origin')).toBe('*');
   });
 
-  it('answers GET with 405 so clients do not wait on an empty SSE stream', async () => {
+  it('answers GET with a live SSE stream that flushes immediately', async () => {
     const res = await app.request('/mcp', { method: 'GET', headers: AUTH }, ENV as never);
-    expect(res.status).toBe(405);
-    expect(res.headers.get('allow')).toContain('POST');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/event-stream');
+    // The first chunk must arrive without waiting for a server-initiated
+    // message; clients hang on a stream that opens with no bytes.
+    const reader = res.body!.getReader();
+    const { value } = await reader.read();
+    expect(new TextDecoder().decode(value)).toContain(': connected');
+    await reader.cancel();
   });
 
   it('rejects a missing key with 401', async () => {
