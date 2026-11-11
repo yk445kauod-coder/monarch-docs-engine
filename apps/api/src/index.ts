@@ -273,6 +273,10 @@ app.use('/support/*', authMiddleware);
 app.use('/support', authMiddleware);
 app.use('/agent/*', authMiddleware);
 app.use('/agent', authMiddleware);
+// Design planning spends AI neurons (the free allowance) and renders the org's
+// brand, so both routes sit behind auth like every other tenant surface.
+app.use('/design/*', authMiddleware);
+app.use('/design', authMiddleware);
 
 app.get('/me', async (c) => {
   const sql = db(c.env, c.get('orgId'));

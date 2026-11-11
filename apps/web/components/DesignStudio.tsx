@@ -106,6 +106,7 @@ export default function DesignStudio() {
 
 function BrandTab() {
   const [brand, setBrand] = useState<BrandRecord | null>(null);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [ingestUrls, setIngestUrls] = useState('');
@@ -114,11 +115,18 @@ function BrandTab() {
 
   const load = useCallback(async () => {
     const { brands } = await listBrands();
-    setBrand(brands[0] ?? null);
+    // An org with no brand kit yet (e.g. onboarding skipped) still needs the
+    // form, so fall back to an unsaved draft instead of loading forever.
+    setBrand(brands[0] ?? { id: '', name: '' });
   }, []);
 
   useEffect(() => {
-    void load().catch(() => setStatus('تعذر تحميل الهوية.'));
+    void load()
+      .catch(() => {
+        setStatus('تعذر تحميل الهوية.');
+        setBrand({ id: '', name: '' });
+      })
+      .finally(() => setLoading(false));
   }, [load]);
 
   const patch = (updates: Partial<BrandRecord>) => setBrand((b) => (b ? { ...b, ...updates } : b));
@@ -173,7 +181,7 @@ function BrandTab() {
     }
   };
 
-  if (!brand) return <p className="text-[13px] text-ink-faint">…جارٍ التحميل</p>;
+  if (loading || !brand) return <p className="text-[13px] text-ink-faint">…جارٍ التحميل</p>;
 
   return (
     <div className="space-y-5">
