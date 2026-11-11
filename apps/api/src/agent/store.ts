@@ -17,11 +17,30 @@ export interface ConversationRow {
   channel_ref: string | null;
   title: string | null;
   status: string;
+  last_message_at?: string;
+  archived_at?: string | null;
+  created_at?: string;
 }
 
 export interface AgentStore {
   /** Find the caller's active web conversation, or create it. */
   getOrCreateConversation(orgId: string, userId: string | null, channel?: string, channelRef?: string | null): Promise<ConversationRow>;
+  /** Always create a fresh conversation — the console's "new chat". */
+  createConversation(orgId: string, userId: string | null, title?: string | null): Promise<ConversationRow>;
+  /** A user's live web threads, newest activity first. */
+  listConversations(orgId: string, userId: string | null, limit: number): Promise<ConversationRow[]>;
+  /** One conversation, scoped to the org, or null. */
+  getConversation(orgId: string, conversationId: string): Promise<ConversationRow | null>;
+  /** Rename a thread. Returns the updated row, or null when it is not the caller's. */
+  renameConversation(orgId: string, conversationId: string, title: string): Promise<ConversationRow | null>;
+  /** Soft-delete: hide from the list without losing the transcript. */
+  archiveConversation(orgId: string, conversationId: string): Promise<boolean>;
+  /** Set the title from the first user message, only while it is still unset. */
+  titleFromFirstMessage(conversationId: string, message: string): Promise<void>;
+  /** Mark a turn as running so the client can poll while it completes. */
+  beginTurn(conversationId: string): Promise<void>;
+  /** Clear the running flag after a turn finishes (ok or error). */
+  endTurn(conversationId: string, error?: string | null): Promise<void>;
   loadMessages(conversationId: string, limit: number): Promise<AgentMessage[]>;
   appendMessage(conversationId: string, message: AgentMessage & { pendingActionId?: string | null }): Promise<void>;
   getOpenPending(conversationId: string): Promise<PendingActionRow | null>;
@@ -54,11 +73,15 @@ export function liveStore(env: Env, orgId: string): AgentStore {
   return {
     async getOrCreateConversation(orgId, userId, channel = 'web', channelRef = null) {
       if (channel === 'web') {
+        // Several web threads per user are allowed now, so "the" web conversation
+        // is the most recently active one. Callers that want a brand-new thread
+        // call `createConversation` instead.
         const existing = await sql`
           select id, org_id, created_by, channel, channel_ref, title, status
           from agent_conversations
-          where org_id = ${orgId} and channel = 'web' and created_by = ${userId} and status = 'active'
-          limit 1`;
+          where org_id = ${orgId} and channel = 'web' and created_by = ${userId}
+            and status = 'active' and archived_at is null
+          order by last_message_at desc limit 1`;
         if (existing[0]) return existing[0] as unknown as ConversationRow;
         const [created] = await sql`
           insert into agent_conversations (org_id, created_by, channel)
@@ -77,6 +100,70 @@ export function liveStore(env: Env, orgId: string): AgentStore {
         values (${orgId}, ${channel}, ${channelRef})
         returning id, org_id, created_by, channel, channel_ref, title, status`;
       return created as unknown as ConversationRow;
+    },
+
+    async createConversation(orgId, userId, title = null) {
+      const [created] = await sql`
+        insert into agent_conversations (org_id, created_by, channel, title)
+        values (${orgId}, ${userId}, 'web', ${title})
+        returning id, org_id, created_by, channel, channel_ref, title, status, last_message_at, created_at`;
+      return created as unknown as ConversationRow;
+    },
+
+    async listConversations(orgId, userId, limit) {
+      const rows = await sql`
+        select id, title, status, last_message_at, created_at
+        from agent_conversations
+        where org_id = ${orgId} and channel = 'web' and created_by = ${userId} and archived_at is null
+        order by last_message_at desc limit ${limit}`;
+      return rows as unknown as ConversationRow[];
+    },
+
+    async getConversation(orgId, conversationId) {
+      const rows = await sql`
+        select id, org_id, created_by, channel, channel_ref, title, status, last_message_at, archived_at, created_at
+        from agent_conversations
+        where id = ${conversationId} and org_id = ${orgId} limit 1`;
+      return (rows[0] as unknown as ConversationRow) ?? null;
+    },
+
+    async renameConversation(orgId, conversationId, title) {
+      const rows = await sql`
+        update agent_conversations set title = ${title}
+        where id = ${conversationId} and org_id = ${orgId}
+        returning id, org_id, created_by, channel, channel_ref, title, status, last_message_at, created_at`;
+      return (rows[0] as unknown as ConversationRow) ?? null;
+    },
+
+    async archiveConversation(orgId, conversationId) {
+      const rows = await sql`
+        update agent_conversations set archived_at = now(), status = 'archived'
+        where id = ${conversationId} and org_id = ${orgId} and archived_at is null
+        returning id`;
+      return Boolean(rows[0]);
+    },
+
+    async titleFromFirstMessage(conversationId, message) {
+      // Only the first message titles a thread; `title is null` makes it a
+      // one-shot write, so a later message never overwrites a chosen name.
+      const title = message.replace(/\s+/g, ' ').trim().slice(0, 60);
+      await sql`
+        update agent_conversations set title = ${title}
+        where id = ${conversationId} and title is null`;
+    },
+
+    async beginTurn(conversationId) {
+      await sql`
+        update agent_conversations
+        set turn_state = 'running', turn_error = null, turn_started_at = now()
+        where id = ${conversationId}`;
+    },
+
+    async endTurn(conversationId, error = null) {
+      await sql`
+        update agent_conversations
+        set turn_state = ${error ? 'failed' : 'idle'}, turn_error = ${error}, turn_started_at = null
+        where id = ${conversationId}`;
     },
 
     async loadMessages(conversationId, limit) {
@@ -98,6 +185,9 @@ export function liveStore(env: Env, orgId: string): AgentStore {
         values (${conversationId}, ${message.role}, ${message.content ?? ''},
                 ${message.toolCalls ? JSON.stringify(message.toolCalls) : null}::jsonb,
                 ${message.toolCallId ?? null}, ${message.toolName ?? null}, ${message.pendingActionId ?? null})`;
+      // The session list orders by recency, so a new message moves the thread to
+      // the top. One extra statement, in the same request as the insert.
+      await sql`update agent_conversations set last_message_at = now() where id = ${conversationId}`;
     },
 
     async getOpenPending(conversationId) {

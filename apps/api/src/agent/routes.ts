@@ -2,42 +2,60 @@
  * Agent HTTP routes.
  *
  * Thin: validate the body, resolve the conversation, call the turn service.
- * The web panel and (later) the channels both go through `runTurn`, so there
- * is one place where a turn happens.
+ * The web panel and the channels both go through `runTurn`, so there is one
+ * place where a turn happens.
+ *
+ * A turn runs in the background: the route stores the user message, marks the
+ * thread `running`, hands the work to the Worker's `waitUntil`, and answers at
+ * once. The client polls the thread and renders the reply when it lands, so a
+ * turn finishes even if the tab is closed or the user switches away.
  */
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { transcribeAudio } from '@monarch/engine';
 import { db } from '../db.js';
 import type { AppEnv } from '../middleware.js';
-import { liveStore } from './store.js';
+import { liveStore, type AgentStore } from './store.js';
 import { turnDeps } from './deps.js';
 import { runTurn, confirmAction } from './service.js';
 
 export const agentRoutes = new Hono<AppEnv>();
 
-/** Create (or fetch) the caller's active web conversation. */
+/** Run `work` in the background when the runtime allows it, else inline. */
+function runInBackground(c: { executionCtx?: unknown }, work: Promise<unknown>): void {
+  let ctx: { waitUntil?: (p: Promise<unknown>) => void } | null = null;
+  try {
+    ctx = (c.executionCtx as { waitUntil?: (p: Promise<unknown>) => void } | undefined) ?? null;
+  } catch {
+    ctx = null;
+  }
+  const settled = work.catch((error) => {
+    console.warn('agent:turn_failed', error instanceof Error ? error.message : error);
+  });
+  if (typeof ctx?.waitUntil === 'function') ctx.waitUntil(settled);
+  else void settled;
+}
+
+/** Create a fresh conversation — the console's "new chat". */
 agentRoutes.post('/conversations', async (c) => {
   const store = liveStore(c.env, c.get('orgId'));
-  const conversation = await store.getOrCreateConversation(c.get('orgId'), c.get('userId'), 'web');
+  const conversation = await store.createConversation(c.get('orgId'), c.get('userId'));
   return c.json({ conversation }, 201);
 });
 
 agentRoutes.get('/conversations', async (c) => {
-  const sql = db(c.env, c.get('orgId'));
-  const rows = await sql`
-    select id, title, status, last_message_at, created_at
-    from agent_conversations
-    where org_id = ${c.get('orgId')} and channel = 'web' and status = 'active'
-    order by last_message_at desc limit 50`;
-  return c.json({ conversations: rows });
+  const store = liveStore(c.env, c.get('orgId'));
+  const conversations = await store.listConversations(c.get('orgId'), c.get('userId'), 100);
+  return c.json({ conversations });
 });
 
 agentRoutes.get('/conversations/:id', async (c) => {
   const orgId = c.get('orgId');
   const sql = db(c.env, orgId);
   const id = c.req.param('id');
-  const conv = await sql`select id, title, status from agent_conversations where id = ${id} and org_id = ${orgId} limit 1`;
+  const conv = await sql`
+    select id, title, status, turn_state, turn_error, last_message_at
+    from agent_conversations where id = ${id} and org_id = ${orgId} limit 1`;
   if (!conv[0]) return c.json({ error: 'not_found' }, 404);
   const messages = await sql`
     select id, role, content, tool_calls, tool_name, pending_action_id, created_at
@@ -48,11 +66,43 @@ agentRoutes.get('/conversations/:id', async (c) => {
   return c.json({ conversation: conv[0], messages, pendingAction: pending[0] ?? null });
 });
 
+agentRoutes.patch('/conversations/:id', async (c) => {
+  const body = z.object({ title: z.string().min(1).max(80) }).safeParse(await c.req.json().catch(() => ({})));
+  if (!body.success) return c.json({ error: 'invalid_input' }, 400);
+  const store = liveStore(c.env, c.get('orgId'));
+  const conversation = await store.renameConversation(c.get('orgId'), c.req.param('id'), body.data.title.trim());
+  if (!conversation) return c.json({ error: 'not_found' }, 404);
+  return c.json({ conversation });
+});
+
+agentRoutes.delete('/conversations/:id', async (c) => {
+  const store = liveStore(c.env, c.get('orgId'));
+  const ok = await store.archiveConversation(c.get('orgId'), c.req.param('id'));
+  return c.json({ ok }, ok ? 200 : 404);
+});
+
 agentRoutes.post('/conversations/:id/messages', async (c) => {
   const body = z.object({ message: z.string().min(1) }).safeParse(await c.req.json().catch(() => ({})));
   if (!body.success) return c.json({ error: 'invalid_input', details: body.error.issues }, 400);
-  const out = await runTurn(c.env, c.get('orgId'), c.get('userId'), c.req.param('id'), body.data.message, turnDeps(c.env, c.get("orgId")));
-  return c.json(out, out.status === 'error' ? 409 : 200);
+  const orgId = c.get('orgId');
+  const conversationId = c.req.param('id');
+  const store = liveStore(c.env, orgId);
+
+  const conv = await store.getConversation(orgId, conversationId);
+  if (!conv) return c.json({ error: 'not_found' }, 404);
+  if (conv.status === 'archived') return c.json({ error: 'archived' }, 409);
+
+  await store.titleFromFirstMessage(conversationId, body.data.message);
+  await store.beginTurn(conversationId);
+
+  const deps = turnDeps(c.env, orgId);
+  const work = runTurn(c.env, orgId, c.get('userId'), conversationId, body.data.message, deps)
+    .then((out) => store.endTurn(conversationId, out.status === 'error' ? out.reply : null))
+    .catch((error) => store.endTurn(conversationId, error instanceof Error ? error.message : 'turn failed'));
+  runInBackground(c, work);
+
+  // 202: the turn is accepted and running; the client polls for the reply.
+  return c.json({ status: 'running', conversationId }, 202);
 });
 
 const MAX_AUDIO_BYTES = 8 * 1024 * 1024;
@@ -81,6 +131,17 @@ agentRoutes.post('/conversations/:id/confirm', async (c) => {
     .object({ decision: z.enum(['approve', 'reject']) })
     .safeParse(await c.req.json().catch(() => ({})));
   if (!body.success) return c.json({ error: 'invalid_input' }, 400);
-  const out = await confirmAction(c.env, c.get('orgId'), c.get('userId'), c.req.param('id'), body.data.decision, turnDeps(c.env, c.get("orgId")));
-  return c.json(out, out.status === 'error' ? 409 : 200);
+  const orgId = c.get('orgId');
+  const conversationId = c.req.param('id');
+  const store = liveStore(c.env, orgId);
+  await store.beginTurn(conversationId);
+  const deps = turnDeps(c.env, orgId);
+  const work = confirmAction(c.env, orgId, c.get('userId'), conversationId, body.data.decision, deps)
+    .then((out) => store.endTurn(conversationId, out.status === 'error' ? out.reply : null))
+    .catch((error) => store.endTurn(conversationId, error instanceof Error ? error.message : 'confirm failed'));
+  runInBackground(c, work);
+  return c.json({ status: 'running', conversationId }, 202);
 });
+
+/** Exported for tests that want the store shape without the HTTP layer. */
+export type { AgentStore };

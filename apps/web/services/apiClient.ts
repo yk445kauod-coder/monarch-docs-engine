@@ -1058,34 +1058,56 @@ export interface AgentConversationRecord {
   id: string;
   title: string | null;
   status: string;
+  /** Present on a fetched thread: whether a turn is running in the background. */
+  turn_state?: 'idle' | 'running' | 'failed';
+  turn_error?: string | null;
   last_message_at?: string;
   created_at?: string;
 }
 
-/** Create or fetch the caller's active web conversation. */
-export async function agentOpenConversation(): Promise<{ conversation: AgentConversationRecord }> {
+/** Create a fresh conversation — the console's "new chat". */
+export async function agentNewConversation(): Promise<{ conversation: AgentConversationRecord }> {
   return request('/agent/conversations', { method: 'POST', body: '{}' });
 }
 
+/** The caller's live web threads, newest activity first. */
 export async function agentConversations(): Promise<{ conversations: AgentConversationRecord[] }> {
   return request('/agent/conversations');
 }
 
 export async function agentConversation(
   id: string,
-): Promise<{ conversation: AgentConversationRecord; messages: AgentMessageRecord[]; pendingAction: AgentPendingAction | null }> {
+): Promise<{
+  conversation: AgentConversationRecord;
+  messages: AgentMessageRecord[];
+  pendingAction: AgentPendingAction | null;
+}> {
   return request(`/agent/conversations/${id}`);
 }
 
-/** Send one user message; the response may carry a pending action to confirm. */
-export async function agentSend(id: string, message: string): Promise<AgentTurnResponse> {
+export async function agentRenameConversation(id: string, title: string): Promise<{ conversation: AgentConversationRecord }> {
+  return request(`/agent/conversations/${id}`, { method: 'PATCH', body: JSON.stringify({ title }) });
+}
+
+/** Soft-delete a thread: it leaves the list but the transcript is kept. */
+export async function agentArchiveConversation(id: string): Promise<{ ok: boolean }> {
+  return request(`/agent/conversations/${id}`, { method: 'DELETE' });
+}
+
+/**
+ * Send one user message. The turn runs in the background and the call returns
+ * `202 {status:'running'}` at once; the reply arrives on the thread, which the
+ * caller picks up by polling `agentConversation`.
+ */
+export async function agentSend(id: string, message: string): Promise<{ status: string; conversationId: string }> {
   return request(`/agent/conversations/${id}/messages`, {
     method: 'POST',
     body: JSON.stringify({ message }),
   });
 }
 
-export async function agentConfirm(id: string, decision: 'approve' | 'reject'): Promise<AgentTurnResponse> {
+/** Approve or reject the open pending action; the closing turn also runs in the background. */
+export async function agentConfirm(id: string, decision: 'approve' | 'reject'): Promise<{ status: string; conversationId: string }> {
   return request(`/agent/conversations/${id}/confirm`, {
     method: 'POST',
     body: JSON.stringify({ decision }),

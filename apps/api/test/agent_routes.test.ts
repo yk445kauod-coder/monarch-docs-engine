@@ -20,6 +20,11 @@ describe('agent routes', () => {
     expect((await post('/agent/conversations/abc/confirm', { decision: 'approve' })).status).toBe(401);
   });
 
+  it('requires auth on the session-management routes too', async () => {
+    expect((await app.request('/agent/conversations/abc', { method: 'PATCH' }, env)).status).toBe(401);
+    expect((await app.request('/agent/conversations/abc', { method: 'DELETE' }, env)).status).toBe(401);
+  });
+
   it('registers the routes (404 not 405 for a bad method)', async () => {
     // Without a token these are 401, which proves the route is mounted behind auth.
     const res = await get('/agent/conversations');
