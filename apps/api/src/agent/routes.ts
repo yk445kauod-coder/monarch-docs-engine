@@ -12,7 +12,7 @@
  */
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { transcribeAudio } from '@monarch/engine';
+import { transcribeAudio, readTextFile, UnsupportedFileError } from '@monarch/engine';
 import { db } from '../db.js';
 import type { AppEnv } from '../middleware.js';
 import { liveStore, type AgentStore } from './store.js';
@@ -106,6 +106,53 @@ agentRoutes.post('/conversations/:id/messages', async (c) => {
 });
 
 const MAX_AUDIO_BYTES = 8 * 1024 * 1024;
+const MAX_FILE_BYTES = 4 * 1024 * 1024;
+/** Cap the text a single attachment can add to a turn, to bound the prompt. */
+const MAX_FILE_CHARS = 40_000;
+
+/**
+ * Attach a requirements file to a thread. The file is decoded to text in code
+ * and submitted as an ordinary user message, so it travels the same turn path as
+ * a typed brief — no second pipeline, and the extractor still sees plain text.
+ */
+agentRoutes.post('/conversations/:id/attachments', async (c) => {
+  const orgId = c.get('orgId');
+  const conversationId = c.req.param('id');
+  const form = await c.req.formData().catch(() => null);
+  if (!form) return c.json({ error: 'invalid_input' }, 400);
+  const file = form.get('file') as File | null;
+  if (!file || typeof file.arrayBuffer !== 'function' || file.size === 0) {
+    return c.json({ error: 'file_required' }, 400);
+  }
+  if (file.size > MAX_FILE_BYTES) return c.json({ error: 'file_too_large' }, 413);
+
+  let text: string;
+  try {
+    text = readTextFile(file.name || 'requirements.txt', file.type || '', new Uint8Array(await file.arrayBuffer()));
+  } catch (error) {
+    const code = error instanceof UnsupportedFileError ? 'unsupported_file' : 'read_failed';
+    return c.json({ error: code }, 415);
+  }
+  if (!text.trim()) return c.json({ error: 'empty_file' }, 400);
+
+  const store = liveStore(c.env, orgId);
+  const conv = await store.getConversation(orgId, conversationId);
+  if (!conv) return c.json({ error: 'not_found' }, 404);
+  if (conv.status === 'archived') return c.json({ error: 'archived' }, 409);
+
+  // Name the thread after the file when it is still unnamed, so the session list
+  // reads sensibly before the agent has replied.
+  await store.titleFromFirstMessage(conversationId, `📎 ${file.name}`);
+  await store.beginTurn(conversationId);
+  const deps = turnDeps(c.env, orgId);
+  const message = `محتوى ملف المتطلبات "${file.name}":\n\n${text.slice(0, MAX_FILE_CHARS)}`;
+  const work = runTurn(c.env, orgId, c.get('userId'), conversationId, message, deps)
+    .then((out) => store.endTurn(conversationId, out.status === 'error' ? out.reply : null))
+    .catch((error) => store.endTurn(conversationId, error instanceof Error ? error.message : 'turn failed'));
+  runInBackground(c, work);
+
+  return c.json({ status: 'running', conversationId }, 202);
+});
 
 /** Turn a voice note into text so it can travel the ordinary message path. */
 agentRoutes.post('/transcribe', async (c) => {

@@ -18,6 +18,7 @@ import {
   isImageFile,
   skillCatalog,
   renderDeckHtml,
+  renderDocumentHtml,
   decideSend,
   type ExtractInput,
   type BrandFetchResult,
@@ -1394,7 +1395,7 @@ app.post('/documents/:id/render', async (c) => {
   const store = blobStore(c.env, orgId);
   const rendered: Record<string, Uint8Array> = {};
   for (const format of body.data.formats) {
-    rendered[format] = await renderOne(format, spec, computed, brand, design);
+    rendered[format] = await renderOne(format, spec, computed, brand, design, c.env.BROWSER);
   }
 
   const baseName = doc.serial ?? 'document';
@@ -1437,9 +1438,44 @@ app.post('/documents/:id/render', async (c) => {
   });
 });
 
-app.get('/documents/:id/files', async (c) => {
-  const sql = db(c.env, c.get('orgId'));
+/**
+ * The print-locked HTML for a document. This is the same markup the browser
+ * renderer turns into a PDF, exposed directly so a user can download it, open
+ * it, and print it from any browser — pagination and Arabic included, no
+ * server-side renderer required.
+ */
+app.get('/documents/:id/print', async (c) => {
   const orgId = c.get('orgId');
+  const sql = db(c.env, orgId);
+  const rows = await sql`
+    select id, kind, serial, spec, computed from documents
+    where id = ${c.req.param('id')} and org_id = ${orgId} limit 1`;
+  const doc = rows[0];
+  if (!doc) return c.json({ error: 'not_found' }, 404);
+  const brand = await loadBrand(c.env, orgId);
+  const spec: DocumentSpec & { serial?: string } = {
+    ...(doc.spec as DocumentSpec),
+    serial: (doc.serial as string) ?? undefined,
+  };
+  const html = renderDocumentHtml(spec, doc.computed as never, brand, {
+    direction: spec.language === 'en' ? 'ltr' : 'rtl',
+  });
+  return new Response(html, {
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Disposition': `inline; filename="${doc.serial ?? 'document'}.html"`,
+      // The document is generated from user data: forbid scripts and framing so
+      // an injected document cannot run in the API origin.
+      'Content-Security-Policy':
+        "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: https:; frame-ancestors 'self'",
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+});
+
+app.get('/documents/:id/files', async (c) => {
+  const orgId = c.get('orgId');
+  const sql = db(c.env, orgId);
   const rows = await sql`
     select f.id, f.r2_key, f.format, f.bytes, f.created_at
     from document_files f join documents d on d.id = f.document_id

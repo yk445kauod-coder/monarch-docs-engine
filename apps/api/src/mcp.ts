@@ -289,7 +289,7 @@ export function liveServices(env: Env): McpServices {
       const computed = calc(spec);
       const needsDesign = format === 'pptx' || format === 'html';
       const design = needsDesign ? (await resolveDesign(env, spec, kit)).design : emptyDesign();
-      return renderOne(format, spec, computed, kit, design);
+      return renderOne(format, spec, computed, kit, design, env.BROWSER);
     },
     async listDocuments(orgId, limit) {
       const rows = await db(env, orgId)`

@@ -23,6 +23,7 @@ describe('agent routes', () => {
   it('requires auth on the session-management routes too', async () => {
     expect((await app.request('/agent/conversations/abc', { method: 'PATCH' }, env)).status).toBe(401);
     expect((await app.request('/agent/conversations/abc', { method: 'DELETE' }, env)).status).toBe(401);
+    expect((await app.request('/agent/conversations/abc/attachments', { method: 'POST' }, env)).status).toBe(401);
   });
 
   it('registers the routes (404 not 405 for a bad method)', async () => {

@@ -11,6 +11,7 @@ import {
   TrashIcon,
   PencilSquareIcon,
   ChatBubbleLeftRightIcon,
+  PaperClipIcon,
 } from '@heroicons/react/24/outline';
 import {
   agentNewConversation,
@@ -21,6 +22,7 @@ import {
   agentSend,
   agentConfirm,
   agentTranscribe,
+  agentAttach,
   type AgentConversationRecord,
   type AgentMessageRecord,
   type AgentPendingAction,
@@ -44,6 +46,7 @@ export interface AgentClient {
   rename: (id: string, title: string) => Promise<{ conversation: AgentConversationRecord }>;
   archive: (id: string) => Promise<{ ok: boolean }>;
   transcribe?: (clip: Blob) => Promise<{ text: string }>;
+  attach?: (id: string, file: File) => Promise<{ status: string; conversationId: string }>;
 }
 
 const defaultClient: AgentClient = {
@@ -55,6 +58,7 @@ const defaultClient: AgentClient = {
   rename: (id, title) => agentRenameConversation(id, title),
   archive: (id) => agentArchiveConversation(id),
   transcribe: (clip) => agentTranscribe(clip),
+  attach: (id, file) => agentAttach(id, file),
 };
 
 const toView = (action: AgentPendingAction): PendingActionView => ({
@@ -129,6 +133,7 @@ export function AgentConsole({
   const [renameDraft, setRenameDraft] = useState('');
   const endRef = useRef<HTMLDivElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -369,6 +374,35 @@ export function AgentConsole({
     setRecording(false);
   };
 
+  /**
+   * Send a requirements file. The file's text becomes the next turn, so it takes
+   * the same background path as a typed brief.
+   */
+  const onFilePicked = async (file: File | undefined) => {
+    if (!file || busy) return;
+    setError(null);
+    let conversationId = activeId;
+    if (!conversationId) {
+      try {
+        const { conversation } = await client.newConversation();
+        conversationId = conversation.id;
+        setActiveId(conversation.id);
+      } catch (e) {
+        setError(friendlyError(e));
+        return;
+      }
+    }
+    setMessages((prev) => [...prev, { role: 'user', content: `📎 ${file.name}` }]);
+    setBusy(true);
+    try {
+      await (client.attach ?? agentAttach)(conversationId, file);
+      void refreshList();
+    } catch (e) {
+      setError(friendlyError(e));
+      setBusy(false);
+    }
+  };
+
   const visible = messages.filter((m) => m.role === 'user' || m.role === 'assistant');
 
   const sidebar = (
@@ -578,6 +612,25 @@ export function AgentConsole({
               >
                 {recording ? <StopIcon className="h-4 w-4" /> : <MicrophoneIcon className="h-5 w-5" />}
               </button>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={busy || recording || transcribing}
+                aria-label="إرفاق ملف متطلبات"
+                className="flex size-8 shrink-0 items-center justify-center rounded-md text-ink-faint transition-colors hover:bg-paper-bubble disabled:opacity-40"
+              >
+                <PaperClipIcon className="h-5 w-5" />
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".txt,.md,.markdown,.csv,.tsv,.json,.html,.xml"
+                className="hidden"
+                onChange={(e) => {
+                  void onFilePicked(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
               <textarea
                 ref={composerRef}
                 value={draft}

@@ -13,6 +13,7 @@ import {
 import {
   getDocument,
   renderDocument,
+  renderDocumentPrint,
   sendDocument,
   updateDocument,
   whatsappLink,
@@ -90,6 +91,24 @@ export default function DocumentViewer({
       URL.revokeObjectURL(url);
     } catch (e) {
       setNotice(e instanceof Error ? e.message : 'تعذر التصدير');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const print = async () => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      // Open the print-locked HTML in a new tab; the browser paginates it and
+      // the user can print or "Save as PDF" with real page breaks.
+      const blob = await renderDocumentPrint(documentId);
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank', 'noopener');
+      // Give the tab a moment to load before releasing the URL.
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : 'تعذر فتح نسخة الطباعة');
     } finally {
       setBusy(false);
     }
@@ -283,6 +302,14 @@ export default function DocumentViewer({
                 <ArrowDownTrayIcon className="h-4 w-4" /> {f.label}
               </button>
             ))}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void print()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCD4C2] bg-white px-3.5 py-2.5 text-[13px] font-bold text-ink transition-colors hover:border-clay/50 disabled:opacity-40"
+            >
+              <ArrowPathIcon className="h-4 w-4" /> نسخة طباعة
+            </button>
             {doc.status !== 'blocked' && (
               <button
                 type="button"

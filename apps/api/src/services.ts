@@ -11,6 +11,8 @@ import {
   extractDocument,
   renderQuoteDocx,
   renderQuotePdf,
+  renderDocumentPdf,
+  type BrowserFetcher,
   renderDeckPptx,
   renderSheetXlsx,
   renderDeckHtml,
@@ -189,10 +191,16 @@ export function renderOne(
   computed: ComputedDoc,
   brand: BrandKit,
   design: DeckDesign,
+  browser?: BrowserFetcher | null,
 ): Promise<Uint8Array> {
   switch (format) {
     case 'pdf':
-      return renderQuotePdf(spec, computed, brand, { direction: spec.language === 'en' ? 'ltr' : 'rtl' });
+      // Prefer the browser print engine (real pagination, correct Arabic); the
+      // hand-rolled pdf-lib renderer is the fallback when no binding is present.
+      return renderDocumentPdf(spec, computed, brand, {
+        direction: spec.language === 'en' ? 'ltr' : 'rtl',
+        browser: browser ?? null,
+      }).then((r) => r.bytes);
     case 'pptx':
       return Promise.resolve(renderDeckPptx(design, brand));
     case 'xlsx':

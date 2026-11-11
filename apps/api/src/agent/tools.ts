@@ -527,7 +527,7 @@ export function agentServices(env: Env, orgId: string): AgentServices {
       const spec: DocumentSpec & { serial?: string } = { ...doc.spec, serial: doc.serial ?? undefined };
       const needsDesign = format === 'pptx' || format === 'html';
       const design = needsDesign ? (await resolveDesign(env, spec, brand)).design : emptyDesign();
-      const bytes = await renderOne(format, spec, computed, brand, design);
+      const bytes = await renderOne(format, spec, computed, brand, design, env.BROWSER);
       if (!persist) return { ok: true, bytes: bytes.length, key: null };
 
       // Persist like POST /documents/:id/render does: a blob plus a

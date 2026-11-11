@@ -933,6 +933,24 @@ export async function renderDocument(id: string, format: 'docx' | 'pdf' | 'pptx'
 }
 
 /**
+ * The print-locked HTML for a document, fetched with the bearer token so it can
+ * be opened as a blob URL (a plain navigation cannot carry the header). The
+ * browser's own print engine then paginates it — the same markup the PDF export
+ * uses server-side.
+ */
+export async function renderDocumentPrint(id: string): Promise<Blob> {
+  const token = getToken();
+  const res = await fetch(`${BASE}/documents/${id}/print`, {
+    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new ApiError(res.status, body.error ?? 'print_failed');
+  }
+  return res.blob();
+}
+
+/**
  * Extraction goes through the API so the audit gate runs server-side.
  * The model never returns totals; the server computes and audits them.
  *
@@ -1128,4 +1146,20 @@ export async function agentTranscribe(clip: Blob): Promise<{ text: string }> {
     throw new ApiError(res.status, body.error ?? 'transcribe_failed', body.error);
   }
   return (await res.json()) as { text: string };
+}
+
+/** Attach a requirements file to a thread; its text becomes the next turn. */
+export async function agentAttach(id: string, file: File): Promise<{ status: string; conversationId: string }> {
+  const form = new FormData();
+  form.append('file', file, file.name);
+  const res = await fetch(`${BASE}/agent/conversations/${id}/attachments`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: form,
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, body.error ?? 'attach_failed', body.error);
+  }
+  return (await res.json()) as { status: string; conversationId: string };
 }
