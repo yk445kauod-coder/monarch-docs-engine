@@ -33,7 +33,7 @@ export interface AgentStore {
    * transition. Null means it was already claimed or decided, so the caller
    * must not execute. This is what makes confirmation idempotent.
    */
-  claimPending(id: string, userId: string): Promise<PendingActionRow | null>;
+  claimPending(id: string, userId: string | null): Promise<PendingActionRow | null>;
   /** Record the final status/result of a claimed action (approved or rejected). */
   finishPending(id: string, status: 'approved' | 'rejected', result: unknown): Promise<void>;
   /** Short lease so two overlapping turns cannot interleave. False when busy. */

@@ -43,6 +43,9 @@ import { clientIp, rateLimit } from './ratelimit.js';
 import { adminRoutes } from './admin.js';
 import { scoutRoutes } from './scout/routes.js';
 import { agentRoutes } from './agent/routes.js';
+import { liveStore } from './agent/store.js';
+import { handleChannelTurn } from './agent/channel.js';
+import { parseTelegramUpdate, sendTelegramMessage } from './telegram.js';
 import {
   attachProof,
   createPaymentRequest,
@@ -89,6 +92,7 @@ import {
   createChannel,
   deleteChannel,
   findChannelBySource,
+  findChannelByWebhookSecret,
   claimDelivery,
   completeDelivery,
   touchChannel,
@@ -1458,6 +1462,65 @@ app.get('/files', async (c) => {
   });
 });
 
+/**
+ * Telegram webhook. Unauthenticated by design: Telegram cannot sign a payload,
+ * so the channel is identified by a secret path segment (its `webhookSecret`).
+ * The update is acknowledged immediately and the turn runs in the background,
+ * because Telegram retries a webhook that does not answer within a few seconds
+ * and a turn takes longer than that.
+ */
+app.post('/channels/telegram/:secret', async (c) => {
+  const secret = c.req.param('secret');
+  const channel = await findChannelByWebhookSecret(c.env, secret);
+  if (!channel) return c.json({ error: 'unknown_channel' }, 404);
+
+  const update = await c.req.json().catch(() => null);
+  const inbound = parseTelegramUpdate(update);
+  // A non-text update (edit, join, sticker) is acknowledged and ignored.
+  if (!inbound) return c.json({ ok: true });
+
+  const orgId = channel.org_id as string;
+  const channelId = channel.id as string;
+
+  // Idempotency: Telegram retries a delivery with the same update id.
+  const deliveryId = await claimDelivery(c.env, orgId, channelId, `tg:${inbound.updateId}`);
+  if (!deliveryId) return c.json({ ok: true, duplicate: true });
+
+  const botToken = c.env.TELEGRAM_BOT_TOKEN;
+  if (!botToken) {
+    await completeDelivery(c.env, orgId, deliveryId, 'failed', 'TELEGRAM_BOT_TOKEN not set');
+    return c.json({ ok: true, error: 'not_configured' });
+  }
+
+  const store = liveStore(c.env, orgId);
+  const work = handleChannelTurn(c.env, store, {
+    orgId,
+    channel: 'telegram',
+    channelRef: inbound.chatId,
+    message: inbound.text,
+  }).then(async (reply) => {
+    await sendTelegramMessage(botToken, inbound.chatId, reply);
+    await completeDelivery(c.env, orgId, deliveryId, 'sent', 'agent reply');
+    await touchChannel(c.env, orgId, channelId);
+  });
+
+  const onError = (error: unknown) => {
+    console.warn('telegram:turn_failed', error instanceof Error ? error.message : error);
+    return completeDelivery(c.env, orgId, deliveryId, 'failed', 'turn failed').catch(() => {});
+  };
+  // Hono throws when reading `executionCtx` outside a real Worker request, so
+  // probe it rather than assume it exists (tests call the route directly).
+  let ctx: { waitUntil?: (p: Promise<unknown>) => void } | null = null;
+  try {
+    ctx = c.executionCtx ?? null;
+  } catch {
+    ctx = null;
+  }
+  if (typeof ctx?.waitUntil === 'function') ctx.waitUntil(work.catch(onError));
+  else await work.catch(onError);
+  return c.json({ ok: true });
+});
+
 // -------------------------------------------------------------- channels
 
 app.use('/channels', authMiddleware);
@@ -1470,6 +1533,7 @@ async function channelAllowed(env: Env, orgId: string, type: ChannelType): Promi
   if (type === 'webhook') return plan.webhooksEnabled;
   if (type === 'whatsapp') return plan.whatsappEnabled;
   if (type === 'mcp') return plan.mcpEnabled;
+  if (type === 'telegram') return plan.telegramEnabled;
   return false;
 }
 
@@ -1481,7 +1545,7 @@ app.get('/channels', async (c) => {
 app.post('/channels', async (c) => {
   const body = z
     .object({
-      type: z.enum(['webhook', 'whatsapp', 'mcp']),
+      type: z.enum(['webhook', 'whatsapp', 'mcp', 'telegram']),
       label: z.string().optional(),
       source: z.string().min(1).optional(),
     })

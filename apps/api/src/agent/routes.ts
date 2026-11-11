@@ -7,25 +7,12 @@
  */
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { chainAgentProvider, defaultAgentProviders, transcribeAudio } from '@monarch/engine';
-import { db, type Env } from '../db.js';
+import { transcribeAudio } from '@monarch/engine';
+import { db } from '../db.js';
 import type { AppEnv } from '../middleware.js';
-import { agentServices } from './tools.js';
 import { liveStore } from './store.js';
-import { runTurn, confirmAction, type TurnDeps } from './service.js';
-
-function deps(env: Env, orgId: string): TurnDeps {
-  const providers = defaultAgentProviders(env);
-  const provider = providers.length
-    ? chainAgentProvider(providers, (name, error) => console.warn('agent:fallback', name, String(error)))
-    : {
-        name: 'none',
-        async chat() {
-          return { text: 'المساعد غير مهيّأ (لا يوجد مفتاح نموذج).', toolCalls: [] };
-        },
-      };
-  return { provider, store: liveStore(env, orgId), services: agentServices(env, orgId) };
-}
+import { turnDeps } from './deps.js';
+import { runTurn, confirmAction } from './service.js';
 
 export const agentRoutes = new Hono<AppEnv>();
 
@@ -64,7 +51,7 @@ agentRoutes.get('/conversations/:id', async (c) => {
 agentRoutes.post('/conversations/:id/messages', async (c) => {
   const body = z.object({ message: z.string().min(1) }).safeParse(await c.req.json().catch(() => ({})));
   if (!body.success) return c.json({ error: 'invalid_input', details: body.error.issues }, 400);
-  const out = await runTurn(c.env, c.get('orgId'), c.get('userId'), c.req.param('id'), body.data.message, deps(c.env, c.get('orgId')));
+  const out = await runTurn(c.env, c.get('orgId'), c.get('userId'), c.req.param('id'), body.data.message, turnDeps(c.env, c.get("orgId")));
   return c.json(out, out.status === 'error' ? 409 : 200);
 });
 
@@ -94,6 +81,6 @@ agentRoutes.post('/conversations/:id/confirm', async (c) => {
     .object({ decision: z.enum(['approve', 'reject']) })
     .safeParse(await c.req.json().catch(() => ({})));
   if (!body.success) return c.json({ error: 'invalid_input' }, 400);
-  const out = await confirmAction(c.env, c.get('orgId'), c.get('userId'), c.req.param('id'), body.data.decision, deps(c.env, c.get('orgId')));
+  const out = await confirmAction(c.env, c.get('orgId'), c.get('userId'), c.req.param('id'), body.data.decision, turnDeps(c.env, c.get("orgId")));
   return c.json(out, out.status === 'error' ? 409 : 200);
 });

@@ -17,6 +17,7 @@ export interface Plan {
   whatsappEnabled: boolean;
   webhooksEnabled: boolean;
   mcpEnabled: boolean;
+  telegramEnabled: boolean;
   scoutPagesPerMonth: number | null;
 }
 
@@ -53,6 +54,7 @@ function toPlan(row: Row | undefined): Plan | null {
     whatsappEnabled: Boolean(row.whatsapp_enabled),
     webhooksEnabled: Boolean(row.webhooks_enabled),
     mcpEnabled: Boolean(row.mcp_enabled),
+    telegramEnabled: Boolean(row.telegram_enabled),
     scoutPagesPerMonth: row.scout_pages_per_month === null || row.scout_pages_per_month === undefined
       ? null
       : Number(row.scout_pages_per_month),

@@ -14,7 +14,7 @@ const toHex = (buf: ArrayBuffer): string =>
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
 
-export type ChannelType = 'webhook' | 'whatsapp' | 'mcp';
+export type ChannelType = 'webhook' | 'whatsapp' | 'mcp' | 'telegram';
 
 export interface Channel {
   id: string;
@@ -26,6 +26,8 @@ export interface Channel {
   lastUsedAt: string | null;
   /** Present only on creation; never returned by the list endpoint. */
   secret?: string;
+  /** Telegram only, present only on creation: the path token for the webhook URL. */
+  webhookSecret?: string;
 }
 
 export function generateChannelSecret(): string {
@@ -68,7 +70,7 @@ export function waLink(phone: string, text: string): string {
 }
 
 function toChannel(row: Row, includeSecret = false): Channel {
-  const config = (row.config ?? {}) as { source?: string; signingSecret?: string };
+  const config = (row.config ?? {}) as { source?: string; signingSecret?: string; webhookSecret?: string };
   return {
     id: row.id as string,
     type: row.type as ChannelType,
@@ -78,6 +80,7 @@ function toChannel(row: Row, includeSecret = false): Channel {
     createdAt: String(row.created_at),
     lastUsedAt: row.last_used_at ? String(row.last_used_at) : null,
     ...(includeSecret && config.signingSecret ? { secret: config.signingSecret } : {}),
+    ...(includeSecret && config.webhookSecret ? { webhookSecret: config.webhookSecret } : {}),
   };
 }
 
@@ -95,10 +98,14 @@ export async function createChannel(
 ): Promise<Channel> {
   const secret = generateChannelSecret();
   const source = input.source ?? `${input.type}-${secret.slice(0, 8)}`;
-  const config = JSON.stringify({ source, signingSecret: secret });
+  // Telegram authenticates its webhook with a secret token in the path, not an
+  // HMAC over the body (Telegram cannot sign). So it gets its own random path
+  // segment, which is what the webhook URL is built from.
+  const config: Record<string, string> = { source, signingSecret: secret };
+  if (input.type === 'telegram') config.webhookSecret = generateChannelSecret();
   const [row] = await db(env, orgId)`
     insert into channels (org_id, type, label, config, secret_hash, enabled)
-    values (${orgId}, ${input.type}, ${input.label ?? null}, ${config}::jsonb,
+    values (${orgId}, ${input.type}, ${input.label ?? null}, ${JSON.stringify(config)}::jsonb,
             ${await sha256Hex(secret)}, true)
     returning id, type, label, config, enabled, created_at, last_used_at`;
   return toChannel(row!, true);
@@ -123,6 +130,19 @@ export async function findChannelBySource(env: Env, source: string): Promise<Row
   const rows = await adminDb(env)`
     select id, org_id, type, label, config, enabled, last_used_at
     from channels where config->>'source' = ${source} and enabled = true limit 1`;
+  return rows[0] ?? null;
+}
+
+/**
+ * Resolve a Telegram webhook by its path secret. Like `findChannelBySource`,
+ * the caller is unauthenticated, so the lookup runs across all orgs and the
+ * secret is the only thing that maps the request to an org.
+ */
+export async function findChannelByWebhookSecret(env: Env, secret: string): Promise<Row | null> {
+  const rows = await adminDb(env)`
+    select id, org_id, type, label, config, enabled, last_used_at
+    from channels
+    where type = 'telegram' and config->>'webhookSecret' = ${secret} and enabled = true limit 1`;
   return rows[0] ?? null;
 }
 

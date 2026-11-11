@@ -139,7 +139,8 @@ through.
   turn. They become a pending action the owner approves, and the approval card
   is rendered from the validated arguments, never from model prose.
 - **Multi-channel intake** — typed text, transcribed voice notes, requirements
-  files, signed webhooks, WhatsApp, and a `wa.me` link.
+  files, signed webhooks, WhatsApp, a `wa.me` link, and a Telegram bot. A
+  messaging thread is a conversation: reply «نعم» to approve a gated send.
 - **MCP server** — the engine is exposed to external agents as tools.
 - **Multi-tenant with row-level security** — every tenant query runs as a
   non-bypassing role scoped to the org, and an unscoped transaction sees zero
@@ -163,9 +164,12 @@ qoutes/
 │   │   │   ├── agent/       # the conversational employee
 │   │   │   │   ├── tools.ts     # tool registry + dispatch
 │   │   │   │   ├── service.ts   # turn + confirm state machine
+│   │   │   │   ├── channel.ts   # the channel door (a thread is a conversation)
+│   │   │   │   ├── deps.ts      # one turn-deps builder for both doors
 │   │   │   │   └── store.ts     # conversation persistence + lock
 │   │   │   ├── admin.ts     # platform-owner routes
-│   │   │   ├── channels.ts  # webhook / WhatsApp
+│   │   │   ├── channels.ts  # webhook / WhatsApp / Telegram channels
+│   │   │   ├── telegram.ts  # Telegram Bot API: update parsing + send
 │   │   │   ├── mcp.ts       # MCP server
 │   │   │   ├── db.ts        # db() scoped · adminDb() unscoped
 │   │   │   └── services.ts  # the shared extract→calc→audit→render pipeline

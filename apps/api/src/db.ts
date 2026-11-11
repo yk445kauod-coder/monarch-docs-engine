@@ -16,6 +16,11 @@ export interface Env {
    * daily neuron allowance, so it is the zero-cost primary when present.
    */
   AI?: Ai;
+  /**
+   * Telegram Bot API token. One bot serves every org; the channel row decides
+   * which org a chat belongs to. Absent means Telegram channels are inert.
+   */
+  TELEGRAM_BOT_TOKEN?: string;
   ENVIRONMENT: string;
   DEFAULT_TAX_RATE: string;
   APP_ORIGIN?: string;

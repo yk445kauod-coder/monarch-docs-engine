@@ -337,6 +337,7 @@ export interface SessionUser {
     whatsappEnabled?: boolean;
     webhooksEnabled?: boolean;
     mcpEnabled?: boolean;
+    telegramEnabled?: boolean;
   };
 }
 
@@ -358,6 +359,7 @@ export interface PlanRecord {
   whatsappEnabled: boolean;
   webhooksEnabled: boolean;
   mcpEnabled: boolean;
+  telegramEnabled: boolean;
 }
 
 export async function listPlans(): Promise<{ plans: PlanRecord[] }> {
@@ -654,7 +656,7 @@ export async function adminSupportStatus(id: string, status: 'open' | 'closed'):
 
 export interface ChannelRecord {
   id: string;
-  type: 'webhook' | 'whatsapp' | 'mcp';
+  type: 'webhook' | 'whatsapp' | 'mcp' | 'telegram';
   label: string | null;
   source: string | null;
   enabled: boolean;
@@ -662,6 +664,8 @@ export interface ChannelRecord {
   lastUsedAt: string | null;
   /** Returned only by the create call, and only once. */
   secret?: string;
+  /** Telegram only, returned once: the secret segment of the webhook URL. */
+  webhookSecret?: string;
 }
 
 export async function listChannels(): Promise<{ channels: ChannelRecord[] }> {
@@ -669,7 +673,7 @@ export async function listChannels(): Promise<{ channels: ChannelRecord[] }> {
 }
 
 export async function createChannel(input: {
-  type: 'webhook' | 'whatsapp' | 'mcp';
+  type: 'webhook' | 'whatsapp' | 'mcp' | 'telegram';
   label?: string;
   source?: string;
 }): Promise<{ channel: ChannelRecord }> {

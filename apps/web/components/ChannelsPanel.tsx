@@ -11,14 +11,14 @@ import {
 } from '../services/apiClient';
 import {
   BoltIcon, ClipboardDocumentIcon, ClipboardDocumentCheckIcon, LinkIcon, PlusIcon,
-  ServerStackIcon, TrashIcon, ChatBubbleLeftRightIcon, ArrowPathIcon,
+  ServerStackIcon, TrashIcon, ChatBubbleLeftRightIcon, ArrowPathIcon, PaperAirplaneIcon,
 } from '@heroicons/react/24/outline';
 
 type ChannelType = ChannelRecord['type'];
 
 interface Props {
   /** Feature flags for the org's plan; missing flags are treated as off. */
-  plan: { webhooksEnabled?: boolean; whatsappEnabled?: boolean; mcpEnabled?: boolean } | null;
+  plan: { webhooksEnabled?: boolean; whatsappEnabled?: boolean; mcpEnabled?: boolean; telegramEnabled?: boolean } | null;
   /** Sends the user to the pricing page when a channel is locked. */
   onUpgrade?: () => void;
 }
@@ -28,6 +28,7 @@ interface Props {
 const TYPE_LABEL: Record<ChannelType, string> = {
   webhook: 'ربط الأنظمة',
   whatsapp: 'واتساب',
+  telegram: 'تليجرام',
   mcp: 'أدوات ذكية',
 };
 
@@ -35,18 +36,21 @@ const TYPE_LABEL: Record<ChannelType, string> = {
 const TYPE_TECH: Record<ChannelType, string> = {
   webhook: 'Webhook',
   whatsapp: 'wa.me',
+  telegram: 'Bot API',
   mcp: 'MCP',
 };
 
 const TYPE_HINT: Record<ChannelType, string> = {
   webhook: 'أنظمة خارجية تبعت طلب عرض سعر موقّع بـ HMAC فيتحول لمستند.',
   whatsapp: 'رابط واتساب يفتح برسالة جاهزة — للإرسال السريع للعميل.',
+  telegram: 'بوت تليجرام: العميل يكلّم البوت، والمساعد يرد ويعمل المستند.',
   mcp: 'وصّل محرك Monarch بأي عميل MCP (Claude، وكيل IDE، وكيل تاني) عبر ست أدوات.',
 };
 
 const TYPE_ICON: Record<ChannelType, React.ComponentType<{ className?: string }>> = {
   webhook: BoltIcon,
   whatsapp: ChatBubbleLeftRightIcon,
+  telegram: PaperAirplaneIcon,
   mcp: ServerStackIcon,
 };
 
@@ -106,10 +110,11 @@ export default function ChannelsPanel({ plan, onUpgrade }: Props) {
   const allowed: Record<ChannelType, boolean> = {
     webhook: plan?.webhooksEnabled ?? false,
     whatsapp: plan?.whatsappEnabled ?? false,
+    telegram: plan?.telegramEnabled ?? false,
     mcp: plan?.mcpEnabled ?? false,
   };
 
-  const hasAny = allowed.webhook || allowed.whatsapp || allowed.mcp;
+  const hasAny = allowed.webhook || allowed.whatsapp || allowed.telegram || allowed.mcp;
 
   const add = async (type: ChannelType) => {
     setBusy(type);
@@ -172,7 +177,7 @@ export default function ChannelsPanel({ plan, onUpgrade }: Props) {
         <p className="text-xs font-bold text-white/50 leading-relaxed mt-3">
           كل قناة ليها مفتاح خاص. المفتاح بيظهر مرة واحدة بس وقت الإنشاء — انسخه واحفظه في مكان آمن.
         </p>
-        <div className="grid grid-cols-3 gap-2 mt-6">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-6">
           {(Object.keys(TYPE_LABEL) as ChannelType[]).map((type) => {
             const Icon = TYPE_ICON[type];
             const enabled = allowed[type];
@@ -249,6 +254,24 @@ export default function ChannelsPanel({ plan, onUpgrade }: Props) {
                     <span key={t} className="text-[10px] font-mono bg-white px-2 py-1 rounded-lg text-emerald-800 border border-emerald-200">{t}</span>
                   ))}
                 </div>
+              </div>
+            </>
+          ) : created.type === 'telegram' ? (
+            <>
+              <div className="space-y-2">
+                <span className="text-[10px] font-black uppercase tracking-widest text-emerald-800/60">عنوان الويب هوك (سجّله عند تليجرام)</span>
+                <CodeLine>{`POST ${apiBaseUrl}/channels/telegram/${created.webhookSecret}`}</CodeLine>
+              </div>
+              <div className="space-y-2">
+                <span className="text-[10px] font-black uppercase tracking-widest text-emerald-800/60">تسجيل الويب هوك</span>
+                <CodeLine>{`curl "https://api.telegram.org/bot<TOKEN>/setWebhook" \\
+  -d "url=${apiBaseUrl}/channels/telegram/${created.webhookSecret}"`}</CodeLine>
+              </div>
+              <p className="text-[11px] font-bold text-emerald-800/70 leading-relaxed">
+                العميل يكلّم البوت، والمساعد يرد ويعمل المستندات. الموافقة على الإرسال بترد بكلمة «نعم» في الشات.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <CopyButton value={`${apiBaseUrl}/channels/telegram/${created.webhookSecret}`} label="نسخ رابط الويب هوك" />
               </div>
             </>
           ) : created.type === 'webhook' ? (

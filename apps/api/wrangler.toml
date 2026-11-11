@@ -29,6 +29,8 @@ APP_ORIGIN = "https://monarchapp.pages.dev,*.monarchapp.pages.dev"
 
 # Secrets (set with: wrangler secret put NAME):
 #   NEON_DATABASE_URL, SESSION_SECRET, GEMINI_API_KEY, GROQ_API_KEY
+#   TELEGRAM_BOT_TOKEN — required to serve Telegram channels; absent means the
+#   Telegram webhook acknowledges updates but sends nothing.
 #   FCM_SERVER_KEY — optional; when absent, push is skipped and the in-app
 #   notification feed still works.
 

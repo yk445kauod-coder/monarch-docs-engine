@@ -185,7 +185,7 @@ async function findingsFor(services: AgentServices, orgId: string, proposal: Gat
 export async function confirmAction(
   env: Env,
   orgId: string,
-  userId: string,
+  userId: string | null,
   conversationId: string,
   decision: 'approve' | 'reject',
   deps: TurnDeps,
@@ -208,7 +208,7 @@ export async function confirmAction(
 async function decidePendingAction(
   env: Env,
   orgId: string,
-  userId: string,
+  userId: string | null,
   conversationId: string,
   decision: 'approve' | 'reject',
   deps: TurnDeps,
