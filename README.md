@@ -7,7 +7,7 @@
 محرك مستندات أعمال مقفول على هوية الشركة — من نص أو صوت أو ملف متطلبات إلى عرض سعر
 مضبوط الحساب ومراجَع، ثم إلى سلايدات وشيتات وفواتير.
 
-[![tests](https://img.shields.io/badge/tests-340%20passing-10B981)](#testing)
+[![tests](https://img.shields.io/badge/tests-499%20passing-10B981)](#testing)
 [![types](https://img.shields.io/badge/TypeScript-strict-3178C6)](#project-conventions)
 [![runtime](https://img.shields.io/badge/runtime-Cloudflare%20Workers-F38020)](#deployment)
 
@@ -65,6 +65,10 @@ so Monarch never lets one touch a total.
                      │
                      ▼
           DOCX / PDF / PPTX / XLSX / HTML
+          PDF is laid out by the browser print engine
+          (render_html_doc → render_pdf_browser), with a
+          pdf-lib fallback; a print-locked HTML route gives
+          Save-as-PDF in any browser.
 ```
 
 Every money value is a **decimal string**, never a float. `calc` is the only
@@ -184,11 +188,13 @@ qoutes/
 │   │       ├── audit.ts         # the rule engine
 │   │       ├── brand.ts         # website → brand kit (SSRF-hardened)
 │   │       ├── render_*.ts      # docx · pdf · pptx · xlsx · html
+│   │       ├── render_html_doc.ts    # A4/RTL HTML — the PDF layout source
+│   │       ├── render_pdf_browser.ts # browser print engine → PDF (pdf-lib fallback)
 │   │       ├── design.ts        # the deck design director
 │   │       ├── agent_loop.ts    # the pure turn loop
 │   │       └── agent_provider.ts # Workers AI · Gemini · Groq · text-protocol
 │   └── schema/              # zod schemas + types, shared by all
-└── migrations/              # 0001 … 0011, additive and idempotent
+└── migrations/              # 0001 … 0015, additive and idempotent
 ```
 
 The rule that keeps the codebase honest: **the agent talks, the engine
@@ -252,10 +258,11 @@ npm run dev:web      # http://localhost:5173
 npm test
 ```
 
-**340 tests across 32 files.** They cover the parts where a mistake is
+**499 tests across 53 files.** They cover the parts where a mistake is
 expensive: decimal arithmetic, every audit rule, tolerant normalisation of model
-output, Arabic shaping and bidi, all five renderers, the agent loop's gating,
-the scraper's SSRF guards, and the send gate's asymmetry.
+output, Arabic shaping and bidi, all five renderers, the HTML→PDF export engine,
+the agent loop's gating and sessions, the scraper's SSRF guards, and the send
+gate's asymmetry.
 
 ## Deployment
 
@@ -323,8 +330,21 @@ configuration lives in `apps/api/wrangler.toml` — `DEFAULT_TAX_RATE` and the
 
 ## Status
 
-Working end to end in production. The near-term backlog is broader MCP and
-channel integration.
+Working end to end in production, at zero running cost:
+
+- **Documents** — text / voice / requirements-file intake → extract → `calc` →
+  `audit` → DOCX · PDF · PPTX · XLSX · HTML, plus a print-locked HTML route for
+  Save-as-PDF. PDFs are laid out by the Cloudflare browser print engine, with a
+  pdf-lib fallback.
+- **The agent** — a multi-session console with background turns (a turn finishes
+  even if the tab closes), gated `doc.send` / `doc.delete`, and a lean,
+  progressively-revealed tool catalogue.
+- **Channels** — signed webhooks, WhatsApp / `wa.me`, Telegram, and an MCP
+  server (channel-key gated).
+- **Tenancy & billing** — row-level security in production, Free / Pro / Agency
+  plans, InstaPay payment requests, and redeem codes.
+
+The near-term backlog is broader MCP and channel integration.
 
 ## License
 
