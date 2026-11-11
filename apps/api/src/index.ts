@@ -856,20 +856,48 @@ app.get('/skills', (c) => c.json({ skills: skillCatalog() }));
 
 // ------------------------------------------------------------------- MCP
 
+/** Headers every MCP response carries, including errors. */
+const MCP_HEADERS: Record<string, string> = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Monarch-Key, MCP-Protocol-Version, Mcp-Session-Id, Last-Event-ID',
+  'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+  'Access-Control-Expose-Headers': 'Mcp-Session-Id',
+};
+
 /**
  * MCP over Streamable HTTP. Stateless: a fresh server and transport per request,
  * and the org is resolved from the key the client presents. The key may arrive
  * as `Authorization: Bearer`, `X-Monarch-Key`, or a `?key=` query parameter, so
  * the same endpoint works for desktop clients and simple scripts alike.
+ *
+ * Two concessions to real clients, both learned the hard way:
+ *
+ * 1. GET is answered with 405, not an open SSE stream. The spec makes the
+ *    standalone stream optional and every client treats 405 as "no stream
+ *    here". Returning a 200 stream that never emits an event makes clients
+ *    that probe GET wait forever — the "MCP timeout" people hit.
+ * 2. A POST that omits `text/event-stream` from Accept is served as JSON
+ *    instead of 406. `enableJsonResponse` already means responses are JSON, so
+ *    the SDK's event-stream Accept requirement is stricter than we need, and
+ *    Claude Desktop, Cursor and the raw curl examples do send a bare
+ *    `Accept: application/json`.
  */
 app.all('/mcp', async (c) => {
+  if (c.req.method === 'OPTIONS') return new Response(null, { status: 204, headers: MCP_HEADERS });
+
   const header = c.req.header('Authorization') ?? '';
   const bearer = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : '';
   const key = bearer || c.req.header('X-Monarch-Key') || c.req.query('key') || '';
-  if (!key) return c.json({ error: 'missing_key' }, 401);
+  if (!key) return c.json({ error: 'missing_key' }, 401, MCP_HEADERS);
 
   const org = await resolveMcpOrg(c.env, key);
-  if (!org) return c.json({ error: 'invalid_key' }, 401);
+  if (!org) return c.json({ error: 'invalid_key' }, 401, MCP_HEADERS);
+
+  // Only POST carries JSON-RPC. GET would open a standalone SSE stream that
+  // emits nothing, so answer 405 and let the client move on to POST.
+  if (c.req.method === 'GET') {
+    return new Response(null, { status: 405, headers: { ...MCP_HEADERS, Allow: 'POST, DELETE, OPTIONS' } });
+  }
 
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
@@ -877,7 +905,24 @@ app.all('/mcp', async (c) => {
   });
   const server = createMonarchMcpServer(liveServices(c.env), org.orgId);
   await server.connect(transport);
-  return transport.handleRequest(c.req.raw);
+
+  // Rewrite a missing/partial Accept so the SDK accepts the request; the
+  // response is JSON regardless because of enableJsonResponse.
+  const raw = c.req.raw;
+  const accept = raw.headers.get('accept') ?? '';
+  if (!accept.includes('application/json') || !accept.includes('text/event-stream')) {
+    const headers = new Headers(raw.headers);
+    headers.set('Accept', 'application/json, text/event-stream');
+    const response = await transport.handleRequest(new Request(raw, { headers }));
+    const out = new Headers(response.headers);
+    for (const [k, v] of Object.entries(MCP_HEADERS)) out.set(k, v);
+    return new Response(response.body, { status: response.status, headers: out });
+  }
+
+  const response = await transport.handleRequest(raw);
+  const out = new Headers(response.headers);
+  for (const [k, v] of Object.entries(MCP_HEADERS)) out.set(k, v);
+  return new Response(response.body, { status: response.status, headers: out });
 });
 
 // --------------------------------------------------------------- clients
