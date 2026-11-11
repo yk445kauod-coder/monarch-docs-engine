@@ -192,3 +192,8 @@ The production DB (`ep-dark-cloud-bbyp4fr0`, Neon project **`gentle-dust-5769724
   `findChannelByWebhookSecret` looks it up across all orgs (adminDb).
 - `channelAllowed` gates create; `plan.telegramEnabled` must be true (pro/agency,
   via `0014_telegram_channel.sql`). Env secret: `TELEGRAM_BOT_TOKEN`.
+
+## Design studio (`DesignStudio.tsx` + `/design/*`)
+- **`/design/plan` requires a full `DocumentSpec`** (`DocumentSpecSchema`), including `client` — a brief without `client` is `400 invalid_spec`. The studio's "ولّد بالذكاء" silently failed for this reason until fixed; when wiring any plan call, pass `client:{name:''}` at minimum.
+- **`POST /design/preview`** renders an already-approved/hand-edited `DeckPlan` to the brand-locked deck HTML with **no model call and no persistence** — the right call for live editing previews (as opposed to `/design/plan`, which re-plans). Body: `{plan, language?, brand?}`.
+- Both `/design/plan` and `/design/preview` already return `html` (full self-contained presentation, `dir="rtl"`). The web shows it in a sandboxed `<iframe srcDoc>` (`DeckPreview`) — the deck's own nav/keyboard/fonts work inside.
