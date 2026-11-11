@@ -36,19 +36,21 @@ interface NavItem {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   adminOnly?: boolean;
+  /** Section heading rendered before this item in the sidebar. */
+  group?: string;
 }
 
 const NAV: NavItem[] = [
-  { id: 'agent', label: 'المحادثة', icon: SparklesIcon },
+  { id: 'agent', label: 'المحادثة', icon: SparklesIcon, group: 'الشغل' },
   { id: 'documents', label: 'المستندات', icon: FolderIcon },
   { id: 'archive', label: 'الأرشيف', icon: ArchiveBoxIcon },
   { id: 'templates', label: 'القوالب', icon: SwatchIcon },
   { id: 'scout', label: 'فحص الموقع', icon: GlobeAltIcon },
   { id: 'channels', label: 'القنوات', icon: ShareIcon },
-  { id: 'billing', label: 'الاشتراك', icon: CreditCardIcon },
-  { id: 'brand', label: 'هوية الشركة', icon: SparklesIcon },
+  { id: 'brand', label: 'هوية الشركة', icon: SparklesIcon, group: 'الإعدادات' },
   { id: 'personalization', label: 'التخصيص', icon: SwatchIcon },
   { id: 'memory', label: 'الذاكرة', icon: ChatBubbleLeftRightIcon },
+  { id: 'billing', label: 'الاشتراك', icon: CreditCardIcon },
   { id: 'privacy', label: 'الخصوصية', icon: ShieldCheckIcon },
   { id: 'account', label: 'الحساب', icon: Cog6ToothIcon },
   { id: 'contact', label: 'تواصل معنا', icon: ChatBubbleLeftRightIcon },
@@ -93,17 +95,24 @@ export function AppShell({
     const active = section === item.id;
     const Icon = item.icon;
     return (
-      <button
-        type="button"
-        onClick={() => go(item.id)}
-        aria-current={active ? 'page' : undefined}
-        className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-right text-[14px] font-semibold transition-colors ${
-          active ? 'bg-clay text-white shadow-[0_10px_24px_-14px_rgba(201,100,66,.7)]' : 'text-ink-muted hover:bg-paper-bubble'
-        }`}
-      >
-        <Icon className={`h-5 w-5 shrink-0 ${active ? 'text-white' : 'text-ink-faint'}`} />
-        <span className="truncate">{item.label}</span>
-      </button>
+      <>
+        {item.group && (
+          <p className="px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-widest text-ink-faint first:pt-1">
+            {item.group}
+          </p>
+        )}
+        <button
+          type="button"
+          onClick={() => go(item.id)}
+          aria-current={active ? 'page' : undefined}
+          className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-right text-[14px] font-semibold transition-colors ${
+            active ? 'bg-clay text-white shadow-[0_10px_24px_-14px_rgba(201,100,66,.7)]' : 'text-ink-muted hover:bg-paper-bubble'
+          }`}
+        >
+          <Icon className={`h-5 w-5 shrink-0 ${active ? 'text-white' : 'text-ink-faint'}`} />
+          <span className="truncate">{item.label}</span>
+        </button>
+      </>
     );
   };
 

@@ -9,6 +9,7 @@ import {
   type AgentMessageRecord,
   type AgentPendingAction,
   type AgentQuestion,
+  ApiError,
 } from '../services/apiClient';
 import { PendingActionCard, type PendingActionView } from './PendingActionCard';
 import { QuestionCard } from './QuestionCard';
@@ -41,6 +42,29 @@ const toView = (action: AgentPendingAction): PendingActionView => ({
   status: action.status,
 });
 
+const STARTERS = [
+  'اعمل عرض سعر لصيانة 3 مكيفات لشركة النور، المكيف 500 جنيه، ضريبة 14%',
+  'اعمل فاتورة لمؤسسة الأمل: توريد 20 كرتونة ورق بسعر 350 للكرتونة',
+  'اعمل عرض سعر لتركيب كاميرات مراقبة 8 كاميرات بسعر 1200 للكاميرا',
+];
+
+/**
+ * Turn a failed turn into something a non-technical user can act on. The raw
+ * error code (`request_failed (409)`) means nothing to the person typing, so it
+ * is mapped to a plain sentence; the code is kept for support.
+ */
+function friendlyError(e: unknown): string {
+  if (e instanceof ApiError) {
+    if (e.status === 401 || e.status === 403) return 'انتهت الجلسة. سجّل الدخول تاني.';
+    if (e.status === 402) return 'الميزة دي مش متاحة في باقتك الحالية.';
+    if (e.status === 429) return 'في رسايل كتير بسرعة. استنى شوية وجرّب تاني.';
+    if (e.status >= 500) return 'في مشكلة عندنا مش من عندك. جرّب تاني بعد شوية.';
+    return `مش قادر أكمّل الطلب دلوقتي (${e.code}). جرّب تاني.`;
+  }
+  if (e instanceof Error && e.message) return e.message;
+  return 'حصل خطأ غير متوقع. جرّب تاني.';
+}
+
 /**
  * The main view: a conversation with the AI employee.
  *
@@ -65,6 +89,7 @@ export function AgentConsole({
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
 
@@ -84,7 +109,7 @@ export function AgentConsole({
         setMessages(state.messages);
         setPending(state.pendingAction);
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : 'تعذر فتح المحادثة');
+        if (!cancelled) setError(friendlyError(e));
       }
     })();
     return () => {
@@ -95,6 +120,15 @@ export function AgentConsole({
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, pending]);
+
+  // Grow the composer with its content so a pasted multi-line brief is visible
+  // instead of scrolling out of a one-line box.
+  useEffect(() => {
+    const el = composerRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 288)}px`;
+  }, [draft]);
 
   const submit = async (text?: string) => {
     const value = (text ?? draft).trim();
@@ -110,7 +144,7 @@ export function AgentConsole({
       setPending(out.pendingAction ?? null);
       setQuestion(out.question ?? null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'تعذر الإرسال');
+      setError(friendlyError(e));
     } finally {
       setBusy(false);
     }
@@ -125,7 +159,7 @@ export function AgentConsole({
       if (out.reply) appendLocal({ role: 'assistant', content: out.reply });
       setPending(out.pendingAction ?? null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'تعذر التنفيذ');
+      setError(friendlyError(e));
     } finally {
       setBusy(false);
     }
@@ -206,6 +240,31 @@ export function AgentConsole({
               </div>
             ))}
 
+          {messages.filter((m) => m.role === 'user' || m.role === 'assistant').length === 0 && !busy && (
+            <div className="pt-4">
+              <p className="font-serif text-2xl leading-relaxed text-ink">
+                أهلاً 👋 أنا Monarch، موظف المستندات بتاعك.
+              </p>
+              <p className="mt-2 text-[14px] leading-relaxed text-ink-muted">
+                اكتب طلبك بجملة واحدة أو ابعت فويس نوت، وأنا أجهّز عرض السعر بهوية شركتك وأراجعه قبل الإرسال.
+                مش محتاج تفتح برنامج تاني.
+              </p>
+              <p className="mt-6 text-[11px] font-bold uppercase tracking-widest text-ink-faint">جرّب واحدة من دول</p>
+              <div className="mt-2 flex flex-col gap-2">
+                {STARTERS.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => void submit(s)}
+                    className="rounded-xl border border-[#E5E0D6] bg-white px-4 py-3 text-right text-[14px] text-ink transition-colors hover:border-clay/50 hover:bg-paper-card"
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {question && !busy && (
             <QuestionCard question={question} onAnswer={(answer) => void submit(answer)} busy={busy} />
           )}
@@ -266,6 +325,7 @@ export function AgentConsole({
               {recording ? <StopIcon className="h-4 w-4" /> : <MicrophoneIcon className="h-5 w-5" />}
             </button>
             <textarea
+              ref={composerRef}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
@@ -276,7 +336,7 @@ export function AgentConsole({
               }}
               rows={1}
               placeholder={recording ? 'بسجّل… دوس الميكروفون تاني لما تخلص' : transcribing ? 'بفرّغ التسجيل…' : 'اكتب هدفك… مثلاً: اعمل عرض سعر لصيانة مكيفات لشركة النور'}
-              className="block max-h-72 min-h-6 w-full flex-grow resize-none bg-transparent text-[15px] text-ink outline-none placeholder:text-[#9a9893]"
+              className="block max-h-72 min-h-6 w-full flex-grow resize-none overflow-y-auto bg-transparent text-[15px] leading-6 text-ink outline-none placeholder:text-[#9a9893]"
             />
             <button
               type="button"

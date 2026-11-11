@@ -19,17 +19,28 @@ type ChannelType = ChannelRecord['type'];
 interface Props {
   /** Feature flags for the org's plan; missing flags are treated as off. */
   plan: { webhooksEnabled?: boolean; whatsappEnabled?: boolean; mcpEnabled?: boolean } | null;
+  /** Sends the user to the pricing page when a channel is locked. */
+  onUpgrade?: () => void;
 }
 
+/** Primary label in Arabic; the English term is kept as a small hint so a
+ * technical user still recognises what the channel is. */
 const TYPE_LABEL: Record<ChannelType, string> = {
+  webhook: 'ربط الأنظمة',
+  whatsapp: 'واتساب',
+  mcp: 'أدوات ذكية',
+};
+
+/** The vendor/protocol name, shown small under the Arabic label. */
+const TYPE_TECH: Record<ChannelType, string> = {
   webhook: 'Webhook',
-  whatsapp: 'WhatsApp',
+  whatsapp: 'wa.me',
   mcp: 'MCP',
 };
 
 const TYPE_HINT: Record<ChannelType, string> = {
   webhook: 'أنظمة خارجية تبعت طلب عرض سعر موقّع بـ HMAC فيتحول لمستند.',
-  whatsapp: 'رابط wa.me يفتح واتساب بالرسالة جاهزة — للإرسال السريع للعميل.',
+  whatsapp: 'رابط واتساب يفتح برسالة جاهزة — للإرسال السريع للعميل.',
   mcp: 'وصّل محرك Monarch بأي عميل MCP (Claude، وكيل IDE، وكيل تاني) عبر ست أدوات.',
 };
 
@@ -67,7 +78,7 @@ function CodeLine({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function ChannelsPanel({ plan }: Props) {
+export default function ChannelsPanel({ plan, onUpgrade }: Props) {
   const [channels, setChannels] = useState<ChannelRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -97,6 +108,8 @@ export default function ChannelsPanel({ plan }: Props) {
     whatsapp: plan?.whatsappEnabled ?? false,
     mcp: plan?.mcpEnabled ?? false,
   };
+
+  const hasAny = allowed.webhook || allowed.whatsapp || allowed.mcp;
 
   const add = async (type: ChannelType) => {
     setBusy(type);
@@ -166,20 +179,36 @@ export default function ChannelsPanel({ plan }: Props) {
             return (
               <button
                 key={type}
-                onClick={() => void add(type)}
-                disabled={!enabled || busy !== null}
-                title={enabled ? TYPE_HINT[type] : 'غير متاح في باقتك الحالية'}
-                className={`flex flex-col items-center gap-2 py-4 rounded-2xl text-[10px] font-black transition-all ${
-                  enabled ? 'bg-white/10 hover:bg-white/20 active:scale-95' : 'bg-white/5 opacity-40 cursor-not-allowed'
+                onClick={() => (enabled ? void add(type) : onUpgrade?.())}
+                disabled={busy !== null}
+                title={enabled ? TYPE_HINT[type] : 'متاح في الباقة المدفوعة — اضغط للترقية'}
+                className={`flex flex-col items-center gap-1.5 py-4 rounded-2xl text-[11px] font-black transition-all ${
+                  enabled ? 'bg-white/10 hover:bg-white/20 active:scale-95' : 'bg-white/5 text-white/60 hover:bg-white/10'
                 }`}
               >
                 {busy === type ? <ArrowPathIcon className="h-6 w-6 animate-spin" /> : <Icon className="h-6 w-6" />}
-                {TYPE_LABEL[type]}
-                {!enabled && <span className="text-[8px] text-clay/80">ترقية مطلوبة</span>}
+                <span>{TYPE_LABEL[type]}</span>
+                <span className="text-[8px] font-bold tracking-wider text-white/40" dir="ltr">{TYPE_TECH[type]}</span>
+                {!enabled && <span className="text-[9px] text-clay/90">ترقية</span>}
               </button>
             );
           })}
         </div>
+        {!hasAny && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/5 px-4 py-3">
+            <p className="text-[11px] font-bold leading-relaxed text-white/60">
+              القنوات دي بتربط Monarch بأنظمتك (واتساب، موقعك، أدواتك). مش متاحة في الباقة المجانية.
+            </p>
+            {onUpgrade && (
+              <button
+                onClick={onUpgrade}
+                className="shrink-0 rounded-xl bg-clay px-4 py-2 text-[12px] font-black text-white transition-all hover:bg-clay-dark active:scale-95"
+              >
+                شوف الباقات
+              </button>
+            )}
+          </div>
+        )}
       </section>
 
       {error === 'plan_feature_unavailable' && (

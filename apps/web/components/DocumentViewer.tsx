@@ -8,12 +8,14 @@ import {
   PencilSquareIcon,
   XMarkIcon,
   ArrowPathIcon,
+  ChatBubbleLeftRightIcon,
 } from '@heroicons/react/24/outline';
 import {
   getDocument,
   renderDocument,
   sendDocument,
   updateDocument,
+  whatsappLink,
   SendBlockedError,
   type DocumentDetail,
   type DocumentRecord,
@@ -107,6 +109,26 @@ export default function DocumentViewer({
       } else {
         setNotice(e instanceof Error ? e.message : 'تعذر الإرسال');
       }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const shareOnWhatsApp = async () => {
+    const s = (doc?.spec ?? {}) as { title?: string; client?: { phone?: string } };
+    const phone = s.client?.phone ?? '';
+    if (!phone) {
+      setNotice('مفيش رقم موبايل للعميل على المستند. ضيفه الأول (أو قوله للموظف يضيفه).');
+      return;
+    }
+    setBusy(true);
+    setNotice(null);
+    try {
+      const text = `عرض سعر ${doc?.serial ?? ''} من ${s.title ?? ''} — الإجمالي ${doc?.computed.total ?? ''}`;
+      const { url } = await whatsappLink(phone, text);
+      window.open(url, '_blank', 'noopener');
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : 'تعذر تجهيز رابط واتساب');
     } finally {
       setBusy(false);
     }
@@ -239,6 +261,16 @@ export default function DocumentViewer({
 
         {/* Actions */}
         <section className="fixed inset-x-0 bottom-0 border-t border-[#E5E0D6] bg-paper-rail/95 px-4 py-3 backdrop-blur lg:static lg:rounded-2xl lg:border lg:bg-paper-card">
+          <p className={`mb-2.5 flex items-center gap-1.5 text-[12px] font-bold ${verdict.cls} rounded-lg px-3 py-2`}>
+            <verdict.Icon className="h-3.5 w-3.5" />
+            {doc.status === 'blocked'
+              ? 'المستند مش هينفع يتبعت قبل ما تصلّح الأخطاء اللي فوق.'
+              : doc.status === 'review'
+                ? 'راجع التحذيرات اللي فوق، وبعدين ابعت.'
+                : doc.status === 'sent'
+                  ? 'تم إرسال المستند.'
+                  : 'المستند سليم وجاهز للإرسال.'}
+          </p>
           <div className="mx-auto flex max-w-2xl flex-wrap items-center gap-2">
             {FORMATS.map((f) => (
               <button
@@ -251,6 +283,15 @@ export default function DocumentViewer({
                 <ArrowDownTrayIcon className="h-4 w-4" /> {f.label}
               </button>
             ))}
+            {doc.status !== 'blocked' && (
+              <button
+                type="button"
+                onClick={shareOnWhatsApp}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] px-3.5 py-2.5 text-[13px] font-bold text-white transition-colors hover:bg-[#1da851]"
+              >
+                <ChatBubbleLeftRightIcon className="h-4 w-4" /> ابعت واتساب
+              </button>
+            )}
             {doc.status === 'review' && (
               <label className="inline-flex items-center gap-1.5 text-[12px] text-ink-muted">
                 <input type="checkbox" checked={acknowledged} onChange={(e) => setAcknowledged(e.target.checked)} className="accent-clay" />

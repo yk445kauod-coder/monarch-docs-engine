@@ -5,6 +5,7 @@ import {
   ArrowUturnLeftIcon,
   ArrowPathIcon,
   DocumentTextIcon,
+  PlusIcon,
 } from '@heroicons/react/24/outline';
 import { listDocuments, archiveDocument, type DocumentRecord, type DocumentScope } from '../services/apiClient';
 
@@ -21,10 +22,13 @@ export function DocumentsLibrary({
   scope,
   onOpen,
   onCount,
+  onCreate,
 }: {
   scope: DocumentScope;
   onOpen: (doc: DocumentRecord) => void;
   onCount?: (n: number) => void;
+  /** Opens the agent so an empty library still has a way forward. */
+  onCreate?: () => void;
 }) {
   const [docs, setDocs] = useState<DocumentRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -88,7 +92,19 @@ export function DocumentsLibrary({
         <div className="rounded-2xl border border-dashed border-[#DCD4C2] bg-paper-card/60 p-10 text-center">
           <DocumentTextIcon className="mx-auto h-8 w-8 text-ink-faint" />
           <p className="mt-2 text-[14px] font-semibold text-ink-muted">{archived ? 'الأرشيف فاضي' : 'لسه مفيش مستندات'}</p>
-          <p className="mt-1 text-[12px] text-ink-faint">{archived ? 'المستندات اللي تأرشفها هتظهر هنا.' : 'ابدأ محادثة مع Monarch وهو يجهّز أول مستند.'}</p>
+          <p className="mt-1 text-[12px] text-ink-faint">
+            {archived ? 'المستندات اللي تأرشفها هتظهر هنا.' : 'Monarch يجهّز أول مستند لك من جملة واحدة.'}
+          </p>
+          {!archived && onCreate && (
+            <button
+              type="button"
+              onClick={onCreate}
+              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-clay px-4 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-clay-dark"
+            >
+              <PlusIcon className="h-4 w-4" />
+              اعمل أول مستند
+            </button>
+          )}
         </div>
       ) : (
         <ul className="space-y-2">

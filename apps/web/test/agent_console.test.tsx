@@ -50,4 +50,10 @@ describe('AgentConsole', () => {
     expect(html).toContain('Monarch');
     expect(html).toContain('textarea');
   });
+
+  it('welcomes a first-time user with tappable starter prompts', () => {
+    const html = render(createElement(AgentConsole, { onOpenDocument: () => {} }));
+    expect(html).toContain('أنا Monarch');
+    expect(html).toContain('اعمل عرض سعر لصيانة 3 مكيفات لشركة النور');
+  });
 });

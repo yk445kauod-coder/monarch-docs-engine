@@ -165,9 +165,15 @@ export default function App() {
       notifications={<NotificationsBell onUnreadChange={setUnread} />}
     >
       {section === 'agent' && <AgentConsole onOpenDocument={setCurrentDocId} />}
-      {section === 'documents' && <DocumentsLibrary scope="active" onOpen={(doc) => setCurrentDocId(doc.id)} />}
+      {section === 'documents' && (
+        <DocumentsLibrary scope="active" onOpen={(doc) => setCurrentDocId(doc.id)} onCreate={() => navigate('agent')} />
+      )}
       {section === 'archive' && <DocumentsLibrary scope="archived" onOpen={(doc) => setCurrentDocId(doc.id)} />}
-      {section === 'channels' && <div className="h-full overflow-y-auto custom-scroll"><ChannelsPanel plan={currentPlan} /></div>}
+      {section === 'channels' && (
+        <div className="h-full overflow-y-auto custom-scroll">
+          <ChannelsPanel plan={currentPlan} onUpgrade={() => navigate('billing')} />
+        </div>
+      )}
       {section === 'billing' && (
         <div className="h-full overflow-y-auto custom-scroll">
           <BillingPanel currentPlan={session.plan ?? 'free'} onPlanChanged={() => void refreshUsage()} />

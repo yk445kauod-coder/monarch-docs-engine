@@ -47,7 +47,7 @@ so Monarch never lets one touch a total.
                      │
                      ▼
    packages/engine/src/extract.ts
-   ── Gemini / Groq tool use, or a rule-based fallback
+   ── Workers AI / Gemini / Groq tool use, or a rule-based fallback
                      │        returns JSON only — no arithmetic
                      ▼
             Quote JSON  (single source of truth)
@@ -182,7 +182,7 @@ qoutes/
 │   │       ├── render_*.ts      # docx · pdf · pptx · xlsx · html
 │   │       ├── design.ts        # the deck design director
 │   │       ├── agent_loop.ts    # the pure turn loop
-│   │       └── agent_provider.ts # Gemini · Groq · text-protocol
+│   │       └── agent_provider.ts # Workers AI · Gemini · Groq · text-protocol
 │   └── schema/              # zod schemas + types, shared by all
 └── migrations/              # 0001 … 0011, additive and idempotent
 ```
@@ -190,6 +190,21 @@ qoutes/
 The rule that keeps the codebase honest: **the agent talks, the engine
 guarantees.** The agent decides *what* to do; `calc`, `audit` and the renderers
 decide *what is true*.
+
+**Workers AI is the primary model, and it costs nothing.** The `AI` binding in
+`wrangler.toml` needs no API key and bills the account's free daily neuron
+allowance (10,000/day), so the whole engine runs at zero cost with no key at all.
+`@cf/qwen/qwen3-30b-a3b-fp8` is the cheapest model that still does native
+function calling — a whole turn costs a few neurons. `GEMINI_API_KEY` and
+`GROQ_API_KEY` are optional fallbacks behind it, used only if the binding is
+absent or a call fails.
+
+**The agent runs on a lean tool catalogue.** The provider bills for the whole
+catalogue on *every* step, and a turn is several steps — so the catalogue, not
+the transcript, dominates the request. The first step offers the nine common
+tools plus `list_tools`; the remaining tools are revealed on demand once
+`list_tools` runs. That keeps a whole turn cheap, and on a metered provider under
+the free-tier per-minute token budget, without removing any capability.
 
 ## Getting started
 
@@ -202,8 +217,10 @@ npm install
 cat > apps/api/.dev.vars <<'EOF'
 NEON_DATABASE_URL="postgresql://…"
 SESSION_SECRET="a-long-random-string"
-GEMINI_API_KEY="…"   # optional — the rule-based fallback runs without it
-GROQ_API_KEY="…"     # optional
+# Optional. The Workers AI binding is the primary model and needs no key;
+# these are fallbacks, and the rule-based extractor runs if none is set.
+GEMINI_API_KEY="…"
+GROQ_API_KEY="…"
 EOF
 
 # Apply the schema.
@@ -223,6 +240,7 @@ npm run dev:web      # http://localhost:5173
 | `npm run typecheck` | `tsc -b --force` plus the web app |
 | `npm run dev:api` | Run the Worker locally |
 | `npm run dev:web` | Run the web app locally |
+| `npm run deploy` | Migrate → deploy Worker → build + publish web (see below) |
 
 ## Testing
 
@@ -237,16 +255,31 @@ the scraper's SSRF guards, and the send gate's asymmetry.
 
 ## Deployment
 
-The API and the web app are deployed separately.
+The API and the web app are deployed separately, but `npm run deploy` does the
+whole chain in order, so a migration can never ship without its Worker:
+
+```bash
+npm run deploy                    # migrate → Worker → web build → Pages
+npm run deploy -- --skip-migrate  # schema already applied
+npm run deploy -- --only web      # just rebuild + publish the web app
+```
+
+It reads `NEON_DATABASE_URL` from the repo-root `.dev.vars` (the same file
+`wrangler deploy` reads) and bakes `VITE_API_URL` into the web bundle. The
+individual steps, if you need them by hand:
 
 ```bash
 # API Worker
-cd apps/api && npx wrangler deploy
+cd apps/api && node scripts/migrate.mjs --all && npx wrangler deploy
 
 # Web app → Cloudflare Pages
 VITE_API_URL="https://monarch-api.example.workers.dev" npm run build -w @monarch/web
 npx wrangler pages deploy apps/web/dist --project-name monarchapp --branch main
 ```
+
+`migrate.mjs` records applied files in `schema_migrations`, so `--all` is safe to
+run again: applied files are skipped, and a database that predates the ledger is
+baselined on first run.
 
 Worker secrets: `NEON_DATABASE_URL`, `SESSION_SECRET`, `GEMINI_API_KEY`,
 `GROQ_API_KEY`, and optionally `FCM_SERVER_KEY` for push. Non-secret
@@ -264,8 +297,10 @@ configuration lives in `apps/api/wrangler.toml` — `DEFAULT_TAX_RATE` and the
 |---|---|---|
 | `NEON_DATABASE_URL` | Worker secret | Postgres connection string |
 | `SESSION_SECRET` | Worker secret | Signs session material |
-| `GEMINI_API_KEY` | Worker secret | Primary agent + extraction provider |
-| `GROQ_API_KEY` | Worker secret | Fallback provider and Whisper transcription |
+| `AI` | `wrangler.toml` binding | Primary agent + extraction model; bills free neurons, no key |
+| `WORKERS_AI_MODEL` | `wrangler.toml` | Workers AI model (default `@cf/qwen/qwen3-30b-a3b-fp8`) |
+| `GEMINI_API_KEY` | Worker secret, optional | Fallback agent + extraction provider |
+| `GROQ_API_KEY` | Worker secret, optional | Fallback provider and Whisper transcription |
 | `FCM_SERVER_KEY` | Worker secret, optional | Push notifications |
 | `DEFAULT_TAX_RATE` | `wrangler.toml` | Default tax rate used by the audit |
 | `APP_ORIGIN` | `wrangler.toml` | CORS allow-list for browser callers |
