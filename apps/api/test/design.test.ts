@@ -2,8 +2,19 @@ import { describe, expect, it, vi } from 'vitest';
 
 // The design routes are behind auth, and planning spends AI neurons. The DB is
 // mocked so the session check is deterministic and no Postgres is involved.
+// The brands query returns one row so the org-brand fallback can be asserted.
+const brandRow = {
+  name: 'شركة النور',
+  colors: { primary: '#0B1B3A', accent: '#F59E0B' },
+  logo_url: null,
+  source: 'manual',
+};
 vi.mock('../src/db.js', () => ({
-  db: () => () => Promise.resolve([]),
+  db: () => (strings: TemplateStringsArray) => {
+    const sql = strings.join(' ');
+    if (sql.includes('from brands')) return Promise.resolve([brandRow]);
+    return Promise.resolve([]);
+  },
   adminDb: () => () =>
     Promise.resolve([{ user_id: 'u1', org_id: 'o1', expires_at: new Date(Date.now() + 3_600_000).toISOString() }]),
   type: {},
@@ -84,6 +95,19 @@ describe('POST /design/plan', () => {
     expect(res.status).toBe(400);
     expect((await res.json()) as { error: string }).toMatchObject({ error: 'invalid_spec' });
   });
+
+  it("falls back to the org's saved brand when the caller sends none", async () => {
+    const res = await post({ spec });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.html).toContain('--primary: #0B1B3A');
+  });
+
+  it('lets an explicit brand override the org default', async () => {
+    const res = await post({ spec, brand: { name: 'مخصص', primaryColor: '#123456' } });
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.html).toContain('--primary: #123456');
+  });
 });
 
 describe('POST /design/preview', () => {
@@ -120,5 +144,12 @@ describe('POST /design/preview', () => {
     const res = await preview({ plan: { ...plan, slides: [] } });
     expect(res.status).toBe(400);
     expect((await res.json()) as { error: string }).toMatchObject({ error: 'invalid_plan' });
+  });
+
+  it("renders with the org's saved brand when the caller sends none", async () => {
+    const res = await preview({ plan });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.html).toContain('--primary: #0B1B3A');
   });
 });

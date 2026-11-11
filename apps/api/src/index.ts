@@ -1292,9 +1292,12 @@ app.post('/design/plan', async (c) => {
   if (!parsed.success) return c.json({ error: 'invalid_spec', details: parsed.error.issues }, 400);
 
   const spec = parsed.data;
-  // A brand is optional here: an unsaved draft has no kit yet, so fall back to
-  // the schema defaults for everything the caller did not supply.
-  const brand = BrandKitSchema.parse({ name: '', ...(body.data.brand ?? {}) });
+  // A brand is optional here: an unsaved draft may have no kit yet. When the
+  // caller sends none, fall back to the org's saved brand so the preview is
+  // brand-locked instead of using the schema defaults.
+  const brand = body.data.brand
+    ? BrandKitSchema.parse({ name: '', ...body.data.brand })
+    : await loadBrand(c.env, c.get('orgId'));
   const providers = defaultDesignProviders(c.env);
   const provider = providers.length > 0 ? chainDesignProvider(providers) : undefined;
   const { plan, source, skills } = await planDeckDetailed(spec, brand, { provider });
@@ -1333,7 +1336,11 @@ app.post('/design/preview', async (c) => {
   const parsed = DeckPlanSchema.safeParse(body.data.plan);
   if (!parsed.success) return c.json({ error: 'invalid_plan', details: parsed.error.issues }, 400);
 
-  const brand = BrandKitSchema.parse({ name: '', ...(body.data.brand ?? {}) });
+  // Same fallback as /design/plan: an explicit kit wins, otherwise render with
+  // the org's saved brand so the studio preview matches the real document.
+  const brand = body.data.brand
+    ? BrandKitSchema.parse({ name: '', ...body.data.brand })
+    : await loadBrand(c.env, c.get('orgId'));
   const design = composeDesign(parsed.data, { rtl: body.data.language !== 'en' });
   return c.json({
     html: new TextDecoder().decode(renderDeckHtml(design, brand)),
