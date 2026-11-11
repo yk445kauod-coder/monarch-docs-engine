@@ -293,6 +293,47 @@ describe('MCP OAuth flow', () => {
     expect((await mcp.json()).result.serverInfo.name).toBe('monarch');
   });
 
+  it('accepts a decision with no state (clients like OpenHands send none)', async () => {
+    const redirect = 'https://app.all-hands.dev/api/v1/mcp/oauth/callback';
+    const reg = await app.request(
+      '/oauth/register',
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_name: 'NoState', redirect_uris: [redirect] }) },
+      ENV,
+    );
+    const client_id = (await reg.json()).client_id;
+    const sessionToken = 'session-token-nostate';
+    db.sessions.set(
+      await (await import('../src/auth.js')).sha256Hex(sessionToken),
+      { user_id: 'u1', expires_at: new Date(Date.now() + 3_600_000).toISOString() },
+    );
+
+    // The consent page forwards the parsed query verbatim, so an absent state
+    // arrives as JSON null rather than being omitted.
+    const decision = await app.request(
+      '/oauth/authorize/decision',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          approve: true,
+          session_token: sessionToken,
+          client_id,
+          redirect_uri: redirect,
+          state: null,
+          code_challenge: 'abc',
+          code_challenge_method: 'S256',
+          scope: 'mcp',
+        }),
+      },
+      ENV,
+    );
+    expect(decision.status).toBe(200);
+    const { redirect: back } = await decision.json();
+    const url = new URL(back);
+    expect(url.searchParams.get('code')).toBeTruthy();
+    expect(url.searchParams.has('state')).toBe(false);
+  });
+
   it('rejects a code exchanged with the wrong PKCE verifier', async () => {
     const redirect = 'https://client2.example/cb';
     const reg = await app.request(

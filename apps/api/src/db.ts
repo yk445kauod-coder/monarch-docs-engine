@@ -23,6 +23,12 @@ export interface Env {
   TELEGRAM_BOT_TOKEN?: string;
   ENVIRONMENT: string;
   DEFAULT_TAX_RATE: string;
+  /**
+   * While true, every new sign-up is placed on Pro instead of Free. Used
+   * pre-launch so the whole system can be tested without hand-editing the
+   * database. Set to "false" at launch — no code change needed.
+   */
+  TESTING_ALL_PRO?: string;
   APP_ORIGIN?: string;
   /** Legacy FCM server key. When absent, push is skipped and only the in-app feed is written. */
   FCM_SERVER_KEY?: string;

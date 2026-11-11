@@ -15,6 +15,10 @@ enabled = true
 [vars]
 ENVIRONMENT = "production"
 DEFAULT_TAX_RATE = "14"
+# Pre-launch switch: while "true" every new sign-up starts on Pro so the whole
+# system can be tested without hand-editing the database. Set to "false" at
+# launch. Existing orgs were moved to Pro by migration 0017.
+TESTING_ALL_PRO = "true"
 # Workers AI is the primary model: the `AI` binding needs no API key and bills
 # the account's free daily neuron allowance (10,000/day), which is what keeps the
 # whole thing at zero cost. The `qwen3-30b-a3b-fp8` model is the cheapest that

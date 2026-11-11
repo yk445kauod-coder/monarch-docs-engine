@@ -193,7 +193,14 @@ app.post('/auth/register', async (c) => {
   const existing = await sql`select id from users where email = ${email} limit 1`;
   if (existing.length > 0) return c.json({ error: 'email_taken' }, 409);
 
-  const [org] = await sql`insert into orgs (name) values (${orgName}) returning id, name, plan`;
+  const [org] = await sql`
+    insert into orgs (name, plan, plan_started_at)
+    values (
+      ${orgName},
+      ${c.env.TESTING_ALL_PRO === 'true' ? 'pro' : 'free'},
+      ${c.env.TESTING_ALL_PRO === 'true' ? new Date().toISOString() : null}
+    )
+    returning id, name, plan`;
   const passwordHash = await hashPassword(password);
   const [user] = await sql`
     insert into users (org_id, email, password_hash, role)

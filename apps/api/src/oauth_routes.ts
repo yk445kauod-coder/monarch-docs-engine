@@ -91,7 +91,9 @@ const decisionSchema = z.object({
   session_token: z.string().min(1),
   client_id: z.string().min(1),
   redirect_uri: z.string().url(),
-  state: z.string().optional(),
+  // `null` when the client sent no `state`; the page passes the parsed query
+  // through as-is, so null has to be accepted alongside a string.
+  state: z.string().nullish(),
   code_challenge: z.string().min(1),
   code_challenge_method: z.string().default('S256'),
   scope: z.string().default('mcp'),
@@ -305,9 +307,11 @@ function consentPage(
            method:'POST', headers:{'Content-Type':'application/json'},
            body: JSON.stringify(Object.assign({}, PARAMS, { approve: approve, session_token: token }))
          });
-         var data = await res.json();
+         var data = {};
+         try { data = await res.json(); } catch (e) {}
          if (data.redirect) { window.location.href = data.redirect; return; }
-         errBox.textContent = 'تعذّر إكمال الطلب. جرّب تاني.';
+         errBox.textContent = 'تعذّر إكمال الطلب (' + res.status + (data.error ? ': ' + data.error : '') + '). جرّب تاني.';
+         if (data.details) console.warn('oauth decision rejected', data.details);
        }
 
        document.getElementById('loginBtn').addEventListener('click', async function () {
