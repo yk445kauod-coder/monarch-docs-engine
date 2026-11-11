@@ -86,6 +86,27 @@ describe('renderDocumentPdf', () => {
     expect(called).toContain('browser-rendering/pdf');
   });
 
+  it('prefers the typed quickAction when the binding exposes it', async () => {
+    const calls: { action: string; params: Record<string, unknown> }[] = [];
+    let fetched = false;
+    const browser = {
+      fetch: async () => {
+        fetched = true;
+        return new Response(new Uint8Array([1, 2, 3]), { status: 200 });
+      },
+      quickAction: async (action: string, params: Record<string, unknown>) => {
+        calls.push({ action, params });
+        return new Response(new Uint8Array([4, 5, 6]), { status: 200 });
+      },
+    };
+    const out = await renderDocumentPdf(spec, calc(spec), brand, { browser });
+    expect(out.via).toBe('browser');
+    expect(calls.map((c) => c.action)).toEqual(['pdf']);
+    expect(typeof calls[0]!.params.html).toBe('string');
+    // The typed path wins: the raw fetch must not be used when quickAction exists.
+    expect(fetched).toBe(false);
+  });
+
   it('falls back to the pdf-lib renderer when the browser fails', async () => {
     const browser = {
       async fetch() {

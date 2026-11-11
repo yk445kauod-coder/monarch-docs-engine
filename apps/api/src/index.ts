@@ -1394,8 +1394,9 @@ app.post('/documents/:id/render', async (c) => {
 
   const store = blobStore(c.env, orgId);
   const rendered: Record<string, Uint8Array> = {};
+  const engineMeta: { via?: 'browser' | 'fallback' } = {};
   for (const format of body.data.formats) {
-    rendered[format] = await renderOne(format, spec, computed, brand, design, c.env.BROWSER);
+    rendered[format] = await renderOne(format, spec, computed, brand, design, c.env.BROWSER, engineMeta);
   }
 
   const baseName = doc.serial ?? 'document';
@@ -1420,6 +1421,7 @@ app.post('/documents/:id/render', async (c) => {
       'X-Monarch-Storage': store.kind,
     };
     if (plan) headers['X-Monarch-Direction'] = plan.direction;
+    if (format === 'pdf' && engineMeta.via) headers['X-Monarch-Pdf-Engine'] = engineMeta.via;
     if (inline) {
       // The deck is generated from user data: forbid scripts and framing so an
       // injected document cannot run in the API origin.

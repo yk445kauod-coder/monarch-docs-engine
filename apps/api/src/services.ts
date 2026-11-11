@@ -192,6 +192,8 @@ export function renderOne(
   brand: BrandKit,
   design: DeckDesign,
   browser?: BrowserFetcher | null,
+  /** Filled for `pdf` with the engine that produced it, for diagnostics. */
+  meta?: { via?: 'browser' | 'fallback' },
 ): Promise<Uint8Array> {
   switch (format) {
     case 'pdf':
@@ -200,7 +202,10 @@ export function renderOne(
       return renderDocumentPdf(spec, computed, brand, {
         direction: spec.language === 'en' ? 'ltr' : 'rtl',
         browser: browser ?? null,
-      }).then((r) => r.bytes);
+      }).then((r) => {
+        if (meta) meta.via = r.via;
+        return r.bytes;
+      });
     case 'pptx':
       return Promise.resolve(renderDeckPptx(design, brand));
     case 'xlsx':

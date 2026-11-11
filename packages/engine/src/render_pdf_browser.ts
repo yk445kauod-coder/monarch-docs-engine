@@ -17,6 +17,8 @@ import { renderQuotePdf } from './render_pdf.js';
 /** The slice of the Browser Run binding this module needs. */
 export interface BrowserFetcher {
   fetch(input: string | Request, init?: RequestInit): Promise<Response>;
+  /** Typed quick action (compat date ≥ 2026-03-24). Preferred when present. */
+  quickAction?(action: string, params: Record<string, unknown>): Promise<Response>;
 }
 
 export interface RenderDocumentPdfOptions extends DocumentHtmlOptions {
@@ -46,15 +48,15 @@ export async function renderDocumentPdf(
   if (browser) {
     try {
       const html = new TextDecoder().decode(renderDocumentHtml(spec, computed, brand, htmlOptions));
-      // Bind, so the call is not a method invocation: Workers' `fetch` rejects
-      // an unexpected `this` ("Illegal invocation").
-      const doFetch = browser.fetch.bind(browser);
-      const response = await doFetch('https://browser-rendering/pdf', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ html, gotoOptions: { waitUntil: 'networkidle0' } }),
-        signal: AbortSignal.timeout(timeoutMs),
-      });
+      const response =
+        typeof browser.quickAction === 'function'
+          ? await browser.quickAction('pdf', { html, gotoOptions: { waitUntil: 'networkidle0' } })
+          : await browser.fetch.bind(browser)('https://browser-rendering/pdf', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ html, gotoOptions: { waitUntil: 'networkidle0' } }),
+              signal: AbortSignal.timeout(timeoutMs),
+            });
       if (!response.ok) throw new Error(`browser rendering failed: ${response.status}`);
       const bytes = new Uint8Array(await response.arrayBuffer());
       // Guard against an empty body being stored as a "successful" render.
