@@ -24,7 +24,7 @@ import {
   type SiteModel,
 } from '@monarch/engine';
 import { db, type Env } from '../db.js';
-import { consumeDocument, consumeScoutPages, loadOrgPlan } from '../quota.js';
+import { consumeDocument, releaseDocument, consumeScoutPages, loadOrgPlan } from '../quota.js';
 import { importPricesToStaging, insertJob, loadModel, type StagedPrice } from '../scout/store.js';
 import { blobStore } from '../storage.js';
 import {
@@ -102,27 +102,27 @@ function clampLimit(value: unknown, fallback: number, max = 100): number {
   return Math.max(1, Math.min(max, Math.floor(n)));
 }
 
-export const AGENT_TOOLS: AgentToolDef[] = [
-  { name: 'brand.get', description: 'Get the organisation brand kit (colours, fonts, logo, company details).', parameters: { type: 'object', properties: { brandId: { type: 'string' } } } },
-  { name: 'pricelist.search', description: 'Search the active price list by description; returns matching items with unit prices.', parameters: { type: 'object', properties: { query: { type: 'string' } } } },
-  { name: 'client.list', description: 'List the organisation clients, optionally filtered by a name fragment. Use it to disambiguate a client before creating a new one.', parameters: { type: 'object', properties: { query: { type: 'string' }, limit: { type: 'number' } } } },
+export const ALL_AGENT_TOOLS: AgentToolDef[] = [
+  { name: 'brand.get', description: 'Get the org brand kit (colours, fonts, logo, company details).', parameters: { type: 'object', properties: { brandId: { type: 'string' } } } },
+  { name: 'pricelist.search', description: 'Search the active price list; returns matching items with unit prices.', parameters: { type: 'object', properties: { query: { type: 'string' } } } },
+  { name: 'client.list', description: 'List clients, optionally filtered by name fragment. Use before creating a client.', parameters: { type: 'object', properties: { query: { type: 'string' }, limit: { type: 'number' } } } },
   { name: 'client.find', description: 'Find one existing client by exact name.', parameters: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] } },
-  { name: 'client.create', description: 'Create a client record. Check client.list first to avoid a duplicate.', parameters: { type: 'object', properties: { name: { type: 'string' }, address: { type: 'string' }, email: { type: 'string' }, phone: { type: 'string' } }, required: ['name'] } },
-  { name: 'doc.extract', description: 'Extract a document spec from text and return the spec, computed totals and audit report. Never returns a file.', parameters: { type: 'object', properties: { text: { type: 'string' }, kind: { type: 'string', enum: [...DOC_KINDS] }, language: { type: 'string', enum: ['ar', 'en'] }, currency: { type: 'string' } }, required: ['text'] } },
-  { name: 'doc.create', description: 'Create a draft document from a spec (counts against the plan quota). Returns the new id and serial.', parameters: { type: 'object', properties: { spec: { type: 'object' } }, required: ['spec'] } },
+  { name: 'client.create', description: 'Create a client record. Check client.list first to avoid duplicates.', parameters: { type: 'object', properties: { name: { type: 'string' }, address: { type: 'string' }, email: { type: 'string' }, phone: { type: 'string' } }, required: ['name'] } },
+  { name: 'doc.extract', description: 'Extract a document spec from text; returns the spec, computed totals and audit. Never returns a file.', parameters: { type: 'object', properties: { text: { type: 'string' }, kind: { type: 'string', enum: [...DOC_KINDS] }, language: { type: 'string', enum: ['ar', 'en'] }, currency: { type: 'string' } }, required: ['text'] } },
+  { name: 'doc.create', description: 'Create a draft document from a spec (counts against the plan quota). Returns id and serial.', parameters: { type: 'object', properties: { spec: { type: 'object' } }, required: ['spec'] } },
   { name: 'doc.get', description: 'Get a document by id, including its spec.', parameters: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
-  { name: 'doc.list', description: 'List documents, newest first. Optionally filter by a text fragment (serial or client), kind, or status.', parameters: { type: 'object', properties: { limit: { type: 'number' }, query: { type: 'string' }, kind: { type: 'string', enum: [...DOC_KINDS] }, status: { type: 'string' } } } },
-  { name: 'doc.update', description: 'Replace a document spec. Recomputes totals and re-audits. A sent document is immutable — duplicate it instead.', parameters: { type: 'object', properties: { id: { type: 'string' }, spec: { type: 'object' } }, required: ['id', 'spec'] } },
-  { name: 'doc.duplicate', description: 'Copy a document into a new draft — the way to re-issue a sent document or reuse an old one. Returns the new id and serial.', parameters: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
-  { name: 'doc.audit', description: 'Compute totals and run the audit rules for a spec. The verdict is derived by code, never by a model.', parameters: { type: 'object', properties: { spec: { type: 'object' } }, required: ['spec'] } },
-  { name: 'doc.render', description: 'Render a stored document to a file and save it against the document. Formats: docx, pdf, pptx, xlsx, html. Returns the format and byte size, not the file body.', parameters: { type: 'object', properties: { id: { type: 'string' }, format: { type: 'string', enum: [...RENDER_FORMATS] } }, required: ['id', 'format'] } },
-  { name: 'doc.archive', description: 'Archive or restore a document (soft delete). Archived documents are hidden from the active list and cannot be sent.', parameters: { type: 'object', properties: { id: { type: 'string' }, archived: { type: 'boolean' } }, required: ['id'] } },
+  { name: 'doc.list', description: 'List documents, newest first. Optionally filter by text fragment (serial or client), kind, or status.', parameters: { type: 'object', properties: { limit: { type: 'number' }, query: { type: 'string' }, kind: { type: 'string', enum: [...DOC_KINDS] }, status: { type: 'string' } } } },
+  { name: 'doc.update', description: 'Replace a document spec; recomputes and re-audits. A sent document is immutable — duplicate it instead.', parameters: { type: 'object', properties: { id: { type: 'string' }, spec: { type: 'object' } }, required: ['id', 'spec'] } },
+  { name: 'doc.duplicate', description: 'Copy a document into a new draft. Returns the new id and serial.', parameters: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
+  { name: 'doc.audit', description: 'Compute totals and run audit rules for a spec. The verdict is derived by code, never by a model.', parameters: { type: 'object', properties: { spec: { type: 'object' } }, required: ['spec'] } },
+  { name: 'doc.render', description: 'Render a stored document to a file (docx, pdf, pptx, xlsx, html) and save it. Returns format and byte size.', parameters: { type: 'object', properties: { id: { type: 'string' }, format: { type: 'string', enum: [...RENDER_FORMATS] } }, required: ['id', 'format'] } },
+  { name: 'doc.archive', description: 'Archive or restore a document (soft delete). Archived documents are hidden and cannot be sent.', parameters: { type: 'object', properties: { id: { type: 'string' }, archived: { type: 'boolean' } }, required: ['id'] } },
   { name: 'doc.send', description: 'Send a document to a client. Requires human confirmation. Run doc.audit first.', parameters: { type: 'object', properties: { id: { type: 'string' }, to: { type: 'string' }, acknowledge: { type: 'boolean' } }, required: ['id'] } },
   { name: 'doc.delete', description: 'Permanently delete a document. Requires human confirmation. Prefer doc.archive.', parameters: { type: 'object', properties: { id: { type: 'string' }, serial: { type: 'string' } }, required: ['id'] } },
   {
     name: 'site.crawl',
     description:
-      'Crawl the business website into a structured model (services, products, prices, contacts). Requires human confirmation: it spends the plan crawl budget and starts a network job. Returns a job id.',
+      'Crawl the business website into a structured model (services, products, prices, contacts). Requires human confirmation. Returns a job id.',
     parameters: {
       type: 'object',
       properties: { urls: { type: 'array', items: { type: 'string' }, description: 'Up to five site URLs.' } },
@@ -131,8 +131,7 @@ export const AGENT_TOOLS: AgentToolDef[] = [
   },
   {
     name: 'site.entities',
-    description:
-      'Read a finished crawl as a site model: brand, pages, entities and relations, each citing the page it came from.',
+    description: 'Read a finished crawl: brand, pages, entities and relations, each citing its page.',
     parameters: {
       type: 'object',
       properties: { jobId: { type: 'string' } },
@@ -142,7 +141,7 @@ export const AGENT_TOOLS: AgentToolDef[] = [
   {
     name: 'pricelist.import',
     description:
-      'Import prices discovered by a crawl into the inactive "From your website" price list, for human review. Requires human confirmation: it writes to the database.',
+      'Import crawl prices into the inactive "From your website" price list for review. Requires human confirmation.',
     parameters: {
       type: 'object',
       properties: {
@@ -168,12 +167,12 @@ export const AGENT_TOOLS: AgentToolDef[] = [
   {
     name: 'ask_user',
     description:
-      'Ask the owner a clarifying question instead of guessing, when a required detail is missing or ambiguous (client, quantity, tax, dates). Provide 2-4 concrete answer options; the UI also lets them type a custom answer. Pauses the turn until they answer.',
+      'Ask a clarifying question when a required detail is missing or ambiguous (client, quantity, tax, dates). Provide 2-4 concrete options. Pauses the turn.',
     parameters: {
       type: 'object',
       properties: {
-        question: { type: 'string', description: 'The question, in the user\'s language.' },
-        header: { type: 'string', description: 'A very short label for the question (2-4 words).' },
+        question: { type: 'string', description: "The question, in the user's language." },
+        header: { type: 'string', description: 'Short label (2-4 words).' },
         options: {
           type: 'array',
           description: 'Ready-made answers.',
@@ -181,7 +180,7 @@ export const AGENT_TOOLS: AgentToolDef[] = [
             type: 'object',
             properties: {
               label: { type: 'string' },
-              description: { type: 'string', description: 'Optional one-line explanation.' },
+              description: { type: 'string' },
             },
             required: ['label'],
           },
@@ -192,6 +191,47 @@ export const AGENT_TOOLS: AgentToolDef[] = [
     },
   },
 ];
+
+/**
+ * The tools offered on the first step of a turn.
+ *
+ * The provider is billed for the whole tool catalogue on *every* step, and a
+ * turn runs several steps — so the catalogue, not the transcript, dominates the
+ * request. A four-step turn with all twenty tools bills roughly 8.7k tokens,
+ * which is the entire free-tier per-minute budget and a guaranteed 429. This
+ * lean set covers the common document flow; `list_tools` exposes the rest on
+ * demand, so no capability is lost.
+ */
+const CORE_TOOL_NAMES: ReadonlySet<string> = new Set([
+  'ask_user',
+  'client.find',
+  'client.create',
+  'pricelist.search',
+  'doc.extract',
+  'doc.audit',
+  'doc.create',
+  'doc.get',
+  'doc.list',
+]);
+
+export const CORE_TOOLS: AgentToolDef[] = ALL_AGENT_TOOLS.filter((t) => CORE_TOOL_NAMES.has(t.name));
+
+/** Tools held back from the first step; reachable via `list_tools`. */
+const EXTRA_TOOLS: AgentToolDef[] = ALL_AGENT_TOOLS.filter((t) => !CORE_TOOL_NAMES.has(t.name));
+
+/** The meta-tool that reveals the held-back tools, described so they are discoverable. */
+export const LIST_TOOLS_TOOL: AgentToolDef = {
+  name: 'list_tools',
+  description:
+    'List the other tools you can call, beyond the ones already available. Use it when the request needs something not listed, e.g. rendering or sending a document, editing or duplicating one, archiving, crawling the website, or importing prices.',
+  parameters: { type: 'object', properties: {} },
+};
+
+/** The catalogue offered on the first step: the core tools plus the meta-tool. */
+export const AGENT_TOOLS: AgentToolDef[] = [...CORE_TOOLS, LIST_TOOLS_TOOL];
+
+/** Full definitions for the held-back tools, for `list_tools` to describe. */
+export const EXTRA_TOOL_DEFS: AgentToolDef[] = EXTRA_TOOLS;
 
 export const GATED_TOOLS: ReadonlySet<string> = new Set([
   'doc.send',
@@ -255,6 +295,14 @@ export async function executeTool(
   const a = (args ?? {}) as Record<string, unknown>;
   try {
     switch (tool) {
+      case 'list_tools':
+        // Reveal the held-back tools as a compact catalogue the model can then
+        // call directly. Only the name and description are needed to choose one;
+        // the full parameter schema follows when the model calls the tool.
+        return {
+          ok: true,
+          result: EXTRA_TOOLS.map((t) => ({ name: t.name, description: t.description })),
+        };
       case 'brand.get':
         return { ok: true, result: await services.getBrand(orgId, a.brandId as string | undefined) };
       case 'pricelist.search':
@@ -434,8 +482,15 @@ export function agentServices(env: Env, orgId: string): AgentServices {
       const plan = await loadOrgPlan(env, orgId);
       const decision = await consumeDocument(env, orgId, plan?.documentsPerMonth ?? null);
       if (!decision.allowed) throw new Error('quota_exceeded');
-      const { document } = await insertDocument(env, orgId, spec, { createdBy: createdBy || null });
-      return { id: document!.id as string, serial: document!.serial as string };
+      try {
+        const { document } = await insertDocument(env, orgId, spec, { createdBy: createdBy || null });
+        return { id: document!.id as string, serial: document!.serial as string };
+      } catch (error) {
+        // The credit was spent but the document did not land; give it back so a
+        // transient insert failure does not silently eat the owner's quota.
+        await releaseDocument(env, orgId).catch(() => {});
+        throw error;
+      }
     },
     getDocument: (_orgId, id) => loadDoc(id),
     async updateDocument(orgId, id, spec) {

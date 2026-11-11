@@ -5,6 +5,17 @@ export interface Env {
   SESSION_SECRET: string;
   GEMINI_API_KEY?: string;
   GROQ_API_KEY?: string;
+  /** Override the Gemini model for both extraction and the agent. */
+  GEMINI_MODEL?: string;
+  /** Override the Groq model for both extraction and the agent. */
+  GROQ_MODEL?: string;
+  /** Override the Workers AI model (extraction and the agent) when the binding is present. */
+  WORKERS_AI_MODEL?: string;
+  /**
+   * Cloudflare Workers AI binding. Needs no API key and bills the account's free
+   * daily neuron allowance, so it is the zero-cost primary when present.
+   */
+  AI?: Ai;
   ENVIRONMENT: string;
   DEFAULT_TAX_RATE: string;
   APP_ORIGIN?: string;

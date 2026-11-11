@@ -8,7 +8,7 @@
  * returns something unparseable is skipped by the chain, never half-used.
  */
 import type { AgentMessage, AgentReply, AgentToolCall, AgentToolDef } from '@monarch/schema';
-import { postJson } from './providers.js';
+import { postJson, ProviderError, retryDelayFrom, type WorkersAiBinding } from './providers.js';
 
 export interface AgentProvider {
   readonly name: string;
@@ -23,7 +23,9 @@ export interface AgentProviderOptions {
 }
 
 export const DEFAULT_GROQ_AGENT_MODEL = 'openai/gpt-oss-120b';
-export const DEFAULT_GEMINI_AGENT_MODEL = 'gemini-flash-latest';
+export const DEFAULT_GEMINI_AGENT_MODEL = 'gemini-flash-lite-latest';
+/** Cheapest tool-capable Workers AI text model, used when the binding is present. */
+export const DEFAULT_WORKERS_AI_AGENT_MODEL = '@cf/qwen/qwen3-30b-a3b-fp8';
 
 let callSeq = 0;
 const nextCallId = (): string => `call_${Date.now().toString(36)}_${++callSeq}`;
@@ -53,23 +55,56 @@ export function parseTextProtocol(text: string): AgentReply {
 
 function toGeminiContents(messages: AgentMessage[]) {
   const contents: Record<string, unknown>[] = [];
+  // Gemini requires a `thoughtSignature` on every replayed functionCall, and a
+  // call turn must follow a user turn or a function response. History can carry
+  // calls without a signature — messages written before signatures were stored,
+  // or produced by the Groq fallback (which returns none). Replaying one makes
+  // Gemini reject the whole request with 400, which would send every later turn
+  // to the rate-limited fallback. So an unsigned call is dropped, together with
+  // its response, keeping the transcript valid at the cost of that one exchange.
+  let callQueue: boolean[] = [];
   for (const m of messages) {
     if (m.role === 'system') continue;
+
+    // A tool result is only ever a function response — never a text part too.
+    // It must follow its call, so it is kept only when the preceding assistant
+    // turn queued a matching *signed* call. An orphan result (the transcript was
+    // windowed mid-exchange) or one whose call was dropped is skipped, or Gemini
+    // rejects the whole request.
+    if (m.role === 'tool') {
+      if (callQueue.shift() !== true) continue;
+      const turn = { role: 'user', parts: [{ functionResponse: { name: m.toolName ?? '', response: { result: m.content } } }] };
+      const last = contents[contents.length - 1];
+      if (last && last.role === 'user') (last.parts as unknown[]).push(...turn.parts);
+      else contents.push(turn);
+      continue;
+    }
+
     const parts: Record<string, unknown>[] = [];
     if (m.content) parts.push({ text: m.content });
-    if (m.toolCalls) {
-      for (const call of m.toolCalls) {
-        parts.push({
-          functionCall: { name: call.name, args: call.args ?? {} },
-          ...(call.signature ? { thoughtSignature: call.signature } : {}),
-        });
+    if (m.role === 'assistant') {
+      callQueue = [];
+      for (const call of m.toolCalls ?? []) {
+        const signed = typeof call.signature === 'string' && call.signature.length > 0;
+        callQueue.push(signed);
+        if (signed) {
+          parts.push({ functionCall: { name: call.name, args: call.args ?? {} }, thoughtSignature: call.signature });
+        }
       }
     }
-    if (m.role === 'tool') {
-      parts.push({ functionResponse: { name: m.toolName ?? '', response: { result: m.content } } });
-    }
     if (parts.length === 0) continue;
-    contents.push({ role: m.role === 'assistant' ? 'model' : 'user', parts });
+    const role = m.role === 'assistant' ? 'model' : 'user';
+    // Merge into the previous turn when the role repeats. Dropping an unsigned
+    // call can leave two model turns back to back (its text, then the next
+    // call), and Gemini rejects a functionCall that does not follow a user turn
+    // or a function response. Merging keeps the call inside one model turn that
+    // does follow a user turn.
+    const last = contents[contents.length - 1];
+    if (last && last.role === role) {
+      (last.parts as unknown[]).push(...parts);
+    } else {
+      contents.push({ role, parts });
+    }
   }
   return contents;
 }
@@ -106,7 +141,10 @@ export function geminiAgentProvider(options: AgentProviderOptions): AgentProvide
         {},
         options.timeoutMs ?? 30_000,
       );
-      if (!res.ok) throw new Error(`gemini ${res.status}: ${(await res.text().catch(() => '')).slice(0, 300)}`);
+      if (!res.ok) {
+        const body = await res.text().catch(() => '');
+        throw new ProviderError('gemini', res.status, body, retryDelayFrom(res, body));
+      }
       const json = (await res.json()) as {
         candidates?: { content?: { parts?: Record<string, any>[] } }[];
       };
@@ -121,6 +159,93 @@ export function geminiAgentProvider(options: AgentProviderOptions): AgentProvide
           ...(typeof p.thoughtSignature === 'string' ? { signature: p.thoughtSignature } : {}),
         }));
       return { text: text || undefined, toolCalls };
+    },
+  };
+}
+
+/**
+ * Map the agent transcript to the Workers AI message shape.
+ *
+ * Workers AI pairs a tool result to its call by `name`, not by an id, and its
+ * models ignore a replayed assistant `tool_calls` message (a malformed one is
+ * rejected outright). So a tool result is sent on its own as
+ * `{role:'tool', name, content}`, and the assistant's call turn is dropped —
+ * the same shape Cloudflare's own tool-calling demo uses.
+ */
+export function toWorkersAiMessages(
+  messages: AgentMessage[],
+): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
+  for (const m of messages) {
+    if (m.role === 'tool') {
+      out.push({ role: 'tool', name: m.toolName ?? '', content: m.content });
+    } else if (m.role === 'assistant' && m.toolCalls?.length && !m.content) {
+      continue; // call turn with no prose: the result alone carries the exchange
+    } else if (m.role === 'system' || m.role === 'user' || m.role === 'assistant') {
+      out.push({ role: m.role, content: m.content });
+    }
+  }
+  return out;
+}
+
+/** Normalize a Workers AI tool call, whether legacy `{name,args}` or OpenAI-style. */
+function workersAiToolCall(raw: Record<string, any>): AgentToolCall | null {
+  const fn = raw.function ?? raw;
+  const name = typeof fn.name === 'string' ? fn.name : undefined;
+  if (!name) return null;
+  let args: unknown = fn.arguments ?? raw.arguments ?? {};
+  if (typeof args === 'string') {
+    try {
+      args = JSON.parse(args);
+    } catch {
+      args = {};
+    }
+  }
+  return { id: typeof raw.id === 'string' ? raw.id : nextCallId(), name, args };
+}
+
+/**
+ * Cloudflare Workers AI, using the `AI` binding's native function calling.
+ *
+ * The binding needs no API key and bills the account's free daily neuron
+ * allowance, which is what makes a zero-cost deployment possible.
+ */
+export function workersAiAgentProvider(options: {
+  ai: WorkersAiBinding;
+  model?: string;
+  timeoutMs?: number;
+}): AgentProvider {
+  const model = options.model ?? DEFAULT_WORKERS_AI_AGENT_MODEL;
+  return {
+    name: 'workers-ai',
+    async chat(messages, tools) {
+      const timeoutMs = options.timeoutMs ?? 30_000;
+      const timeout = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new ProviderError('workers-ai', 504, 'timed out')), timeoutMs),
+      );
+      const out = (await Promise.race([
+        options.ai.run(model, {
+          messages: toWorkersAiMessages(messages),
+          ...(tools.length
+            ? { tools: tools.map((t) => ({ name: t.name, description: t.description, parameters: t.parameters })) }
+            : {}),
+        }),
+        timeout,
+      ])) as {
+        response?: unknown;
+        tool_calls?: Record<string, any>[];
+        choices?: { message?: { content?: unknown; tool_calls?: Record<string, any>[] } }[];
+      };
+      const choiceMessage = out.choices?.[0]?.message;
+      const text =
+        (typeof out.response === 'string' && out.response) ||
+        (typeof choiceMessage?.content === 'string' && choiceMessage.content) ||
+        '';
+      const rawCalls = out.tool_calls ?? choiceMessage?.tool_calls ?? [];
+      const toolCalls = rawCalls
+        .map(workersAiToolCall)
+        .filter((c): c is AgentToolCall => c !== null);
+      return { text: text.trim() || undefined, toolCalls };
     },
   };
 }
@@ -165,7 +290,10 @@ export function groqAgentProvider(options: AgentProviderOptions): AgentProvider 
         { Authorization: `Bearer ${options.apiKey}` },
         options.timeoutMs ?? 20_000,
       );
-      if (!res.ok) throw new Error(`groq ${res.status}: ${(await res.text().catch(() => '')).slice(0, 300)}`);
+      if (!res.ok) {
+        const body = await res.text().catch(() => '');
+        throw new ProviderError('groq', res.status, body, retryDelayFrom(res, body));
+      }
       const json = (await res.json()) as {
         choices?: { message?: { content?: string | null; tool_calls?: { id: string; function: { name: string; arguments: string } }[] } }[];
       };
@@ -227,22 +355,62 @@ export function textProtocolAgentProvider(options: AgentProviderOptions): AgentP
  * or returns an unparseable reply is skipped, so one vendor's bad day degrades
  * to the next provider instead of failing the turn.
  */
+export interface ChainOptions {
+  /** Total wall-clock budget for waiting out transient provider errors. */
+  retryBudgetMs?: number;
+  /** Upper bound on a single wait, so one long `Retry-After` cannot eat it all. */
+  maxWaitMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
+}
+
+const DEFAULT_RETRY_BUDGET_MS = 30_000;
+const DEFAULT_MAX_WAIT_MS = 30_000;
+/** Used when a transient error gives no delay; grows linearly per attempt. */
+const DEFAULT_BACKOFF_MS = 1_500;
+
+/**
+ * Try each provider in order. A provider that fails permanently is skipped at
+ * once. A provider that fails *transiently* (429/503) is retried after the
+ * delay the vendor asked for — the whole point is that the same provider will
+ * usually succeed a few seconds later, and a free-tier key spends its life near
+ * the rate limit. The shared budget bounds how long a turn may wait, so a
+ * stubbornly rate-limited provider cannot hang the request.
+ */
 export function chainAgentProvider(
   providers: AgentProvider[],
   onFallback?: (name: string, error: unknown) => void,
+  options: ChainOptions = {},
 ): AgentProvider {
   if (providers.length === 0) throw new Error('chainAgentProvider needs at least one provider');
+  const budgetMs = options.retryBudgetMs ?? DEFAULT_RETRY_BUDGET_MS;
+  const maxWaitMs = options.maxWaitMs ?? DEFAULT_MAX_WAIT_MS;
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const now = options.now ?? Date.now;
   return {
     name: providers.map((p) => p.name).join('->'),
     async chat(messages, tools) {
+      const deadline = now() + budgetMs;
       let lastError: unknown;
+      let attempt = 0;
       for (const provider of providers) {
-        try {
-          return await provider.chat(messages, tools);
-        } catch (error) {
-          lastError = error;
-          console.warn(`agent: ${provider.name} failed`, String(error));
-          onFallback?.(provider.name, error);
+        for (;;) {
+          attempt += 1;
+          try {
+            return await provider.chat(messages, tools);
+          } catch (error) {
+            lastError = error;
+            const retryable = error instanceof ProviderError && error.retryable;
+            const suggested = error instanceof ProviderError ? error.retryAfterMs : undefined;
+            const wait = Math.min(suggested ?? DEFAULT_BACKOFF_MS * attempt, maxWaitMs);
+            if (!retryable || now() + wait > deadline) {
+              console.warn(`agent: ${provider.name} failed`, String(error));
+              onFallback?.(provider.name, error);
+              break;
+            }
+            console.warn(`agent: ${provider.name} transient, retrying in ${wait}ms`, String(error));
+            await sleep(wait);
+          }
         }
       }
       throw lastError ?? new Error('all agent providers failed');
@@ -254,9 +422,26 @@ export function chainAgentProvider(
 export function defaultAgentProviders(env: {
   GEMINI_API_KEY?: string;
   GROQ_API_KEY?: string;
+  GEMINI_MODEL?: string;
+  GROQ_MODEL?: string;
+  WORKERS_AI_MODEL?: string;
+  AI?: WorkersAiBinding;
 }): AgentProvider[] {
   const providers: AgentProvider[] = [];
-  if (env.GEMINI_API_KEY) providers.push(geminiAgentProvider({ apiKey: env.GEMINI_API_KEY }));
-  if (env.GROQ_API_KEY) providers.push(groqAgentProvider({ apiKey: env.GROQ_API_KEY }));
+  // Workers AI first when bound: no key, and it bills the free neuron allowance,
+  // so it is the zero-cost primary. A configured key is then the fallback.
+  if (env.AI) {
+    providers.push(
+      workersAiAgentProvider({ ai: env.AI, model: env.WORKERS_AI_MODEL ?? DEFAULT_WORKERS_AI_AGENT_MODEL }),
+    );
+  }
+  if (env.GEMINI_API_KEY) {
+    providers.push(
+      geminiAgentProvider({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL ?? DEFAULT_GEMINI_AGENT_MODEL }),
+    );
+  }
+  if (env.GROQ_API_KEY) {
+    providers.push(groqAgentProvider({ apiKey: env.GROQ_API_KEY, model: env.GROQ_MODEL }));
+  }
   return providers;
 }

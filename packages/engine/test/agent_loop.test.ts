@@ -30,6 +30,33 @@ describe('runAgentTurn', () => {
     expect(out.messages.filter((m) => m.role === 'tool')).toHaveLength(1);
   });
 
+  it('reveals the held-back tools after the reveal tool runs', async () => {
+    const seen: string[][] = [];
+    let calls = 0;
+    const provider = {
+      name: 'p',
+      chat: vi.fn(async (_m: unknown, tools: { name: string }[]) => {
+        seen.push(tools.map((t) => t.name));
+        calls += 1;
+        // Step 1: ask for the list. Step 2: answer (having been offered the rest).
+        return calls === 1
+          ? { text: '', toolCalls: [{ id: 'c1', name: 'list_tools', args: {} }] }
+          : { text: 'تم', toolCalls: [] };
+      }),
+    };
+    await runAgentTurn({
+      ...base,
+      provider,
+      tools: [{ name: 'list_tools', description: '', parameters: {} }],
+      extraTools: [{ name: 'doc.render', description: '', parameters: {} }],
+      revealToolName: 'list_tools',
+    } as any);
+    expect(seen[0]).toEqual(['list_tools']);
+    // After the reveal, the next request carries both the core set and the extras.
+    expect(seen[1]).toContain('doc.render');
+    expect(seen[1]).toContain('list_tools');
+  });
+
   it('turns a gated tool into a pending action and stops', async () => {
     const execute = vi.fn(async () => ({ ok: true }));
     const provider = {
@@ -100,8 +127,91 @@ describe('runAgentTurn', () => {
     };
     const out = await runAgentTurn({ ...base, provider, execute } as any);
     const toolMessage = out.messages.find((m) => m.role === 'tool');
-    expect(toolMessage!.content.length).toBeLessThan(13_000);
+    expect(toolMessage!.content.length).toBeLessThan(4_000);
     expect(toolMessage!.content).toContain('truncated');
+  });
+
+  it('truncates an oversized list as valid JSON with whole items', async () => {
+    const rows = Array.from({ length: 200 }, (_, i) => ({ id: `d${i}`, serial: `QT-2026-${i}` }));
+    const execute = vi.fn(async () => ({ ok: true, result: rows }));
+    const provider = {
+      name: 'p',
+      chat: vi
+        .fn()
+        .mockResolvedValueOnce({ text: '', toolCalls: [{ id: 'c1', name: 'doc.list', args: {} }] })
+        .mockResolvedValueOnce({ text: 'تم', toolCalls: [] }),
+    };
+    const out = await runAgentTurn({ ...base, provider, execute } as any);
+    const content = out.messages.find((m) => m.role === 'tool')!.content;
+    expect(content.length).toBeLessThan(4_000);
+    const parsed = JSON.parse(content) as { items: unknown[]; truncated: boolean; omitted: number };
+    // Valid JSON, whole items only, and the model can tell how many it missed.
+    expect(parsed.truncated).toBe(true);
+    expect(parsed.items.length + parsed.omitted).toBe(rows.length);
+    expect(parsed.items.length).toBeGreaterThan(0);
+  });
+
+  it('honours a custom request budget', async () => {
+    const sizes: number[] = [];
+    let calls = 0;
+    const provider = {
+      name: 'p',
+      chat: vi.fn(async (messages: { role: string; content: string; toolCalls?: unknown }[]) => {
+        // The budget bounds the transcript; the system line is accounted for
+        // separately as fixed overhead.
+        sizes.push(messages.filter((m) => m.role !== 'system').reduce((n, m) => n + m.content.length, 0));
+        calls += 1;
+        return calls < 6
+          ? { text: 'x'.repeat(800), toolCalls: [{ id: `c${calls}`, name: 'doc.list', args: {} }] }
+          : { text: 'تم', toolCalls: [] };
+      }),
+    };
+    await runAgentTurn({ ...base, provider, maxSteps: 8, requestCharBudget: 6_000 } as any);
+    expect(sizes.length).toBeGreaterThan(1);
+    for (const s of sizes) expect(s).toBeLessThan(6_000);
+  });
+
+  it('keeps every request within the character budget across steps', async () => {
+    // Each tool result is large; the whole transcript is replayed every step.
+    const execute = vi.fn(async () => ({ ok: true, result: { blob: 'x'.repeat(11_000) } }));
+    const sizes: number[] = [];
+    let calls = 0;
+    const provider = {
+      name: 'p',
+      chat: vi.fn(async (messages: { content: string; toolCalls?: unknown }[]) => {
+        sizes.push(messages.reduce((n, m) => n + m.content.length + (m.toolCalls ? JSON.stringify(m.toolCalls).length : 0), 0));
+        calls += 1;
+        return calls < 6
+          ? { text: '', toolCalls: [{ id: `c${calls}`, name: 'doc.list', args: {} }] }
+          : { text: 'تم', toolCalls: [] };
+      }),
+    };
+    await runAgentTurn({ ...base, provider, execute, maxSteps: 8 } as any);
+    expect(sizes.length).toBeGreaterThan(2);
+    // The tools catalogue and system line are counted separately; allow a small
+    // margin over the transcript budget for them.
+    for (const s of sizes) expect(s).toBeLessThan(20_000);
+  });
+
+  it('never starts a request on an orphan tool result', async () => {
+    const execute = vi.fn(async () => ({ ok: true, result: { blob: 'x'.repeat(11_000) } }));
+    const firstRoles: string[] = [];
+    let calls = 0;
+    const provider = {
+      name: 'p',
+      chat: vi.fn(async (messages: { role: string }[]) => {
+        firstRoles.push(messages.find((m) => m.role !== 'system')?.role ?? 'none');
+        calls += 1;
+        return calls < 6
+          ? { text: '', toolCalls: [{ id: `c${calls}`, name: 'doc.list', args: {} }] }
+          : { text: 'تم', toolCalls: [] };
+      }),
+    };
+    await runAgentTurn({ ...base, history: [{ role: 'user', content: 'اعرض آخر المستندات' }], provider, execute, maxSteps: 8 } as any);
+    // Gemini also rejects a transcript that starts on a function-call turn, so
+    // the first non-system message must always be a user turn (never a tool
+    // result or a bare function call).
+    expect(firstRoles.every((r) => r === 'user')).toBe(true);
   });
 
   it('refuses a second gated proposal while one is open', async () => {

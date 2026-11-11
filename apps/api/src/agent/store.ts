@@ -84,7 +84,12 @@ export function liveStore(env: Env, orgId: string): AgentStore {
         select role, content, tool_calls, tool_call_id, tool_name
         from agent_messages where conversation_id = ${conversationId}
         order by created_at desc limit ${limit}`;
-      return rows.reverse().map(toMessage);
+      const messages = rows.reverse().map(toMessage);
+      // The window can open mid-exchange, on a tool result whose call is older
+      // than the window. Providers reject a transcript that does not begin on a
+      // user turn, so drop the leading fragment and start at the first user turn.
+      const start = messages.findIndex((m) => m.role === 'user');
+      return start > 0 ? messages.slice(start) : messages;
     },
 
     async appendMessage(conversationId, message) {

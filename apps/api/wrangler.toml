@@ -15,6 +15,13 @@ enabled = true
 [vars]
 ENVIRONMENT = "production"
 DEFAULT_TAX_RATE = "14"
+# Workers AI is the primary model: the `AI` binding needs no API key and bills
+# the account's free daily neuron allowance (10,000/day), which is what keeps the
+# whole thing at zero cost. The `qwen3-30b-a3b-fp8` model is the cheapest that
+# still does native function calling, so a turn costs a few neurons.
+WORKERS_AI_MODEL = "@cf/qwen/qwen3-30b-a3b-fp8"
+# Fallback models, used only when the Workers AI binding is absent or fails.
+GEMINI_MODEL = "gemini-flash-lite-latest"
 # CORS allow-list for the API's browser callers: the Pages site (production and
 # per-deploy preview hosts). Comma-separated. Bearer-token auth (no cookies)
 # means this is a hardening measure, not a CSRF boundary.
@@ -39,3 +46,7 @@ new_sqlite_classes = ["ScoutJob"]
 # minutes a day, so the crawl budget caps how many pages may reach it.
 [browser]
 binding = "BROWSER"
+
+# Workers AI: the primary model provider. Bills the free daily neuron allowance.
+[ai]
+binding = "AI"

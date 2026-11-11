@@ -174,8 +174,33 @@ describe('chainProvider', () => {
   });
 });
 
+describe('workersAiProvider', () => {
+  it('extracts via the AI binding with JSON mode and no key', async () => {
+    const run = vi.fn(async () => ({ response: JSON.stringify(validSpec('عرض')) }));
+    const { workersAiProvider } = await import('../src/providers.js');
+    const spec = await workersAiProvider({ ai: { run } }).extract(input);
+    expect(spec.title).toBe('عرض');
+    expect(run).toHaveBeenCalledWith(
+      expect.stringContaining('@cf/'),
+      expect.objectContaining({ response_format: { type: 'json_object' } }),
+    );
+  });
+
+  it('reads the OpenAI-style choices response too', async () => {
+    const run = vi.fn(async () => ({ choices: [{ message: { content: JSON.stringify(validSpec('عرض')) } }] }));
+    const { workersAiProvider } = await import('../src/providers.js');
+    const spec = await workersAiProvider({ ai: { run } }).extract(input);
+    expect(spec.title).toBe('عرض');
+  });
+});
+
 describe('defaultProviders', () => {
-  it('orders gemini before groq', () => {
+  it('orders workers-ai first when the binding is present, then gemini, then groq', () => {
+    const providers = defaultProviders({ AI: { run: vi.fn() }, GEMINI_API_KEY: 'g', GROQ_API_KEY: 'q' });
+    expect(providers.map((p) => p.name)).toEqual(['workers-ai', 'gemini', 'groq']);
+  });
+
+  it('orders gemini before groq without a binding', () => {
     const providers = defaultProviders({ GEMINI_API_KEY: 'g', GROQ_API_KEY: 'q' });
     expect(providers.map((p) => p.name)).toEqual(['gemini', 'groq']);
   });

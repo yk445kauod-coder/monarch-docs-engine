@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DocumentSpecSchema, type BrandKit, type DocumentSpec } from '@monarch/schema';
-import { AGENT_TOOLS, GATED_TOOLS, isGated, summarizeAction, executeTool } from '../src/agent/tools.js';
+import { AGENT_TOOLS, ALL_AGENT_TOOLS, EXTRA_TOOL_DEFS, LIST_TOOLS_TOOL, GATED_TOOLS, isGated, summarizeAction, executeTool } from '../src/agent/tools.js';
 import type { AgentServices } from '../src/agent/tools.js';
 
 const spec: DocumentSpec = DocumentSpecSchema.parse({
@@ -69,8 +69,28 @@ describe('agent tools', () => {
     expect(isGated('doc.delete')).toBe(true);
     expect(isGated('doc.create')).toBe(false);
     expect([...GATED_TOOLS]).toEqual(['doc.send', 'doc.delete', 'site.crawl', 'pricelist.import']);
-    expect(AGENT_TOOLS.map((t) => t.name)).toContain('doc.update');
+    expect(ALL_AGENT_TOOLS.map((t) => t.name)).toContain('doc.update');
+    expect(ALL_AGENT_TOOLS.map((t) => t.name)).toContain('doc.create');
+  });
+
+  it('offers a lean first-step catalogue and holds the rest behind list_tools', () => {
+    // The provider is billed for the whole catalogue on every step, so the
+    // first step must not carry all twenty tools.
+    expect(AGENT_TOOLS.length).toBeLessThan(ALL_AGENT_TOOLS.length);
+    expect(AGENT_TOOLS.map((t) => t.name)).toContain('list_tools');
     expect(AGENT_TOOLS.map((t) => t.name)).toContain('doc.create');
+    // Nothing is lost: every tool is either core or held back.
+    const offered = new Set([...AGENT_TOOLS, ...EXTRA_TOOL_DEFS].map((t) => t.name));
+    for (const t of ALL_AGENT_TOOLS) expect(offered.has(t.name)).toBe(true);
+    expect(EXTRA_TOOL_DEFS.map((t) => t.name)).toContain('doc.send');
+  });
+
+  it('list_tools returns the held-back catalogue without executing anything', async () => {
+    const out = await executeTool(fakeAgentServices(), env, 'org-1', LIST_TOOLS_TOOL.name, {});
+    expect(out.ok).toBe(true);
+    const names = (out.result as { name: string }[]).map((t) => t.name);
+    expect(names).toContain('doc.send');
+    expect(names).toContain('doc.render');
   });
 
   it('renders the summary from args in code, not from the model', () => {
@@ -125,7 +145,7 @@ describe('agent tools', () => {
   });
 
   it('exposes the new tools and does not gate them', () => {
-    const names = AGENT_TOOLS.map((t) => t.name);
+    const names = ALL_AGENT_TOOLS.map((t) => t.name);
     for (const name of ['client.list', 'doc.list', 'doc.duplicate', 'doc.render', 'doc.archive']) {
       expect(names).toContain(name);
       expect(isGated(name)).toBe(false);
@@ -133,7 +153,7 @@ describe('agent tools', () => {
   });
 
   it('gates site.crawl and pricelist.import, leaves site.entities safe', () => {
-    const names = AGENT_TOOLS.map((t) => t.name);
+    const names = ALL_AGENT_TOOLS.map((t) => t.name);
     for (const name of ['site.crawl', 'site.entities', 'pricelist.import']) {
       expect(names).toContain(name);
     }

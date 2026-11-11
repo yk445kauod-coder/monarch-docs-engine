@@ -12,11 +12,11 @@
  * time and returns the stored outcome without sending again.
  */
 import type { AgentMessage, AgentQuestion } from '@monarch/schema';
-import { runAgentTurn, type GatedProposal } from '@monarch/engine';
+import { runAgentTurn, ProviderError, type GatedProposal } from '@monarch/engine';
 import type { AgentProvider } from '@monarch/engine';
 import type { Env } from '../db.js';
 import { loadBrand } from '../services.js';
-import { AGENT_TOOLS, executeTool, isGated, summarizeAction, type AgentServices } from './tools.js';
+import { AGENT_TOOLS, EXTRA_TOOL_DEFS, LIST_TOOLS_TOOL, executeTool, isGated, summarizeAction, type AgentServices } from './tools.js';
 import type { AgentStore } from './store.js';
 
 export interface PendingActionRow {
@@ -93,6 +93,8 @@ export async function runTurn(
         provider,
         system: systemPrompt('الشركة', brand?.name ?? 'Monarch', 'ar'),
         tools: AGENT_TOOLS,
+        extraTools: EXTRA_TOOL_DEFS,
+        revealToolName: LIST_TOOLS_TOOL.name,
         history: [...history, { role: 'user', content: message }],
         isGated,
         summarize: (tool, args) => summarizeAction(tool, args, {}),
@@ -104,9 +106,18 @@ export async function runTurn(
       });
     } catch (error) {
       // Every provider failed. Answer with a managed error, not a 500: the
-      // conversation stays usable and the owner can simply try again.
+      // conversation stays usable and the owner can simply try again. A rate
+      // limit is worth naming, because "wait a moment" is actionable and
+      // "try again" on a still-hot key is not.
       console.log('agent:turn_failed', error instanceof Error ? error.message : error);
-      return { status: 'error', reply: 'مش قادر أرد دلوقتي، حاول تاني بعد شوية.', messages: [] };
+      const rateLimited = error instanceof ProviderError && error.status === 429;
+      return {
+        status: 'error',
+        reply: rateLimited
+          ? 'الخدمة مزنوقة شوية دلوقتي (حد الطلبات). استنى دقيقة وجرب تاني.'
+          : 'مش قادر أرد دلوقتي، حاول تاني بعد شوية.',
+        messages: [],
+      };
     }
 
     // Persist the messages the loop appended (skip the user message, already stored).
@@ -259,6 +270,8 @@ async function decidePendingAction(
       provider,
       system: systemPrompt('الشركة', 'Monarch', 'ar'),
       tools: AGENT_TOOLS,
+      extraTools: EXTRA_TOOL_DEFS,
+      revealToolName: LIST_TOOLS_TOOL.name,
       history,
       isGated,
       summarize: (tool, args) => summarizeAction(tool, args, {}),
