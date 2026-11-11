@@ -40,6 +40,7 @@ import { adminDb, db, type Env, type Sql } from './db.js';
 import { blobStore } from './storage.js';
 import { listPlans, loadOrgPlan, loadUsage, consumeDocument, releaseDocument, consumeRender } from './quota.js';
 import { authMiddleware } from './middleware.js';
+import { onErrorHandler } from './errors.js';
 import { clientIp, rateLimit } from './ratelimit.js';
 import { adminRoutes } from './admin.js';
 import { scoutRoutes } from './scout/routes.js';
@@ -1693,6 +1694,8 @@ app.route('/agent', agentRoutes);
  * route here, so answer with a plain JSON 404 — the web app has its own host.
  */
 app.notFound((c) => c.json({ error: 'not_found' }, 404));
+
+app.onError(onErrorHandler);
 
 // Durable Object class must be exported from the Worker entry for the
 // `SCOUT` binding in wrangler.toml to resolve.
