@@ -37,7 +37,7 @@ import {
 } from '@monarch/schema';
 import { adminDb, db, type Env, type Sql } from './db.js';
 import { blobStore } from './storage.js';
-import { listPlans, loadOrgPlan, loadUsage, consumeDocument, consumeRender } from './quota.js';
+import { listPlans, loadOrgPlan, loadUsage, consumeDocument, releaseDocument, consumeRender } from './quota.js';
 import { authMiddleware } from './middleware.js';
 import { clientIp, rateLimit } from './ratelimit.js';
 import { adminRoutes } from './admin.js';
@@ -1033,6 +1033,12 @@ app.post('/documents', async (c) => {
   const spec = parsed.data;
   const orgId = c.get('orgId');
 
+  // Do all the fallible work — calc, audit, client resolution — *before*
+  // spending a quota credit. Consuming first meant a failure anywhere below
+  // burned a credit with no document to show for it.
+  const { computed, report } = await computeAndAudit(c.env, orgId, spec);
+  const clientId = await resolveClientId(c.env, orgId, spec, body.data.clientId);
+
   // Plan gate: creating a document is what the monthly quota counts.
   const plan = await loadOrgPlan(c.env, orgId);
   const quota = await consumeDocument(c.env, orgId, plan?.documentsPerMonth ?? null);
@@ -1043,16 +1049,20 @@ app.post('/documents', async (c) => {
     );
   }
 
-  const { computed, report } = await computeAndAudit(c.env, orgId, spec);
-  const clientId = await resolveClientId(c.env, orgId, spec, body.data.clientId);
-
   const serial = spec.serial ?? newSerial(spec.kind);
-  const [row] = await db(c.env, c.get('orgId'))`
-    insert into documents (org_id, kind, serial, client_id, status, spec, computed, audit, created_by)
-    values (${orgId}, ${spec.kind}, ${serial}, ${clientId},
-            ${report.verdict}, ${JSON.stringify(spec)}::jsonb, ${JSON.stringify(computed)}::jsonb,
-            ${JSON.stringify(report)}::jsonb, ${c.get('userId')})
-    returning id, kind, serial, status, created_at`;
+  let row;
+  try {
+    [row] = await db(c.env, orgId)`
+      insert into documents (org_id, kind, serial, client_id, status, spec, computed, audit, created_by)
+      values (${orgId}, ${spec.kind}, ${serial}, ${clientId},
+              ${report.verdict}, ${JSON.stringify(spec)}::jsonb, ${JSON.stringify(computed)}::jsonb,
+              ${JSON.stringify(report)}::jsonb, ${c.get('userId')})
+      returning id, kind, serial, status, created_at`;
+  } catch (error) {
+    // The credit was spent but no document landed; give it back.
+    await releaseDocument(c.env, orgId).catch(() => {});
+    throw error;
+  }
 
   return c.json({ document: row, spec, computed, audit: report }, 201);
 });

@@ -115,6 +115,19 @@ export async function consumeDocument(env: Env, orgId: string, limit: number | n
   return { allowed: false, used, limit, plan: '' };
 }
 
+/**
+ * Return one document credit to the org. Called when a create consumed a credit
+ * but then failed before the document row landed — otherwise a failed create
+ * silently burns quota the owner paid for. Never drops below zero.
+ */
+export async function releaseDocument(env: Env, orgId: string): Promise<void> {
+  const sql = db(env, orgId);
+  await sql`
+    update usage_counters
+    set documents_created = greatest(documents_created - 1, 0)
+    where org_id = ${orgId} and period = ${currentPeriod()}`;
+}
+
 /** Count one render against the org's monthly quota (same guard as documents). */
 export async function consumeRender(env: Env, orgId: string, limit: number | null): Promise<QuotaDecision> {
   const sql = db(env, orgId);

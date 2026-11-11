@@ -66,12 +66,16 @@ export async function extractDocument(
 
   // Whitelist: rebuild from known fields so unknown keys cannot leak through.
   const d = parsed.data;
+  // Models sometimes read the line items correctly but drop the client name
+  // that sat in the same sentence. The name is deterministic to read, so fill
+  // it from the raw text rather than failing the document on CLIENT_MISSING.
+  const clientName = d.client.name.trim() || clientFromText(input.text ?? '') || '';
   return {
     kind: d.kind,
     title: d.title,
     currency: d.currency,
     language: d.language,
-    client: d.client,
+    client: { ...d.client, name: clientName },
     items: d.items,
     requirements: d.requirements,
     assumptions: d.assumptions,
@@ -93,6 +97,27 @@ export async function extractDocument(
 const CLIENT_PATTERNS = [
   /(?:لشركة|شركة|لصالح|لعميل|العميل|إلى|الى|client)\s*[:：]?\s*([^\n،,]{2,60})/i,
 ];
+
+/** Trailing punctuation a client name may pick up from a sentence. */
+const CLIENT_TRIM_RE = /[\s:：.،,؛;\-–—]+$/;
+
+/**
+ * Read the client name out of free text.
+ *
+ * Handles both the labelled form (`العميل: شركة النيل`) and the sentence form
+ * (`عرض سعر لشركة النيل للمقاولات:`), where the name trails a keyword and the
+ * line ends in a colon. Trailing punctuation is trimmed so `شركة الأمل.` reads
+ * as `شركة الأمل`. Returns `undefined` when no client is stated.
+ */
+export function clientFromText(text: string): string | undefined {
+  const normalized = normalizeDigits(text);
+  for (const pattern of CLIENT_PATTERNS) {
+    const m = normalized.match(pattern);
+    const name = m?.[1]?.replace(CLIENT_TRIM_RE, '').trim();
+    if (name && name.length >= 2) return name;
+  }
+  return undefined;
+}
 
 /** Arabic-Indic and Extended Arabic-Indic digits to ASCII. */
 const ARABIC_DIGITS: Record<string, string> = {
@@ -185,13 +210,7 @@ export const ruleBasedProvider: ExtractProvider = {
 
     const text = normalizeDigits(raw);
 
-    for (const pattern of CLIENT_PATTERNS) {
-      const m = text.match(pattern);
-      if (m?.[1]) {
-        spec.client.name = m[1].trim();
-        break;
-      }
-    }
+    spec.client.name = clientFromText(text) ?? '';
 
     const lines = text
       .split(/\n/)

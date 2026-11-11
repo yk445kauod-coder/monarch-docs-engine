@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ExtractError,
+  clientFromText,
   extractDocument,
   ruleBasedProvider,
   type ExtractInput,
@@ -222,5 +223,79 @@ describe('ruleBasedProvider', () => {
     expect(spec.items).toHaveLength(2);
     expect(spec.items[0]).toMatchObject({ description: 'صيانة مكيفات', qty: 2, unitPrice: 500 });
     expect(spec.items[1]).toMatchObject({ description: 'تركيب مروحة', qty: 1, unitPrice: 850 });
+  });
+
+  it('reads the client name from a sentence that ends with a colon', async () => {
+    const spec = await extractDocument(
+      { ...input, text: 'عرض سعر لشركة النيل للمقاولات:\n- كاميرا 4K بسعر 3500 للواحدة، الكمية 12' },
+      ruleBasedProvider,
+    );
+    expect(spec.client.name).toBe('النيل للمقاولات');
+  });
+
+  it('drops trailing punctuation from a client name', async () => {
+    const spec = await extractDocument(
+      { ...input, text: 'العميل: شركة الأمل.' },
+      ruleBasedProvider,
+    );
+    expect(spec.client.name).toBe('شركة الأمل');
+  });
+});
+
+describe('clientFromText', () => {
+  it('reads an explicit labelled client', () => {
+    expect(clientFromText('العميل: شركة النيل للمقاولات')).toBe('شركة النيل للمقاولات');
+  });
+
+  it('reads a client inside a sentence', () => {
+    expect(clientFromText('عرض سعر لشركة النيل للمقاولات:')).toBe('النيل للمقاولات');
+  });
+
+  it('returns undefined when no client is stated', () => {
+    expect(clientFromText('صيانة مكيفات 2 وحدة بسعر 500')).toBeUndefined();
+  });
+});
+
+describe('extractDocument client backfill', () => {
+  it('fills a missing client name from the raw text when the model omits it', async () => {
+    const provider: ExtractProvider = {
+      name: 'forgetful',
+      async extract() {
+        return {
+          kind: 'quote',
+          title: 'عرض سعر',
+          currency: 'EGP',
+          language: 'ar',
+          client: { name: '' },
+          items: [{ description: 'كاميرا', qty: 12, uom: 'وحدة', unitPrice: 3500 }],
+        };
+      },
+    };
+    const spec = await extractDocument(
+      { ...input, text: 'عرض سعر لشركة النيل للمقاولات:\nكاميرا 12 بسعر 3500' },
+      provider,
+    );
+    expect(spec.client.name).toBe('النيل للمقاولات');
+  });
+
+  it('never overwrites a client the model did return', async () => {
+    const provider: ExtractProvider = {
+      name: 'ok',
+      async extract() {
+        return {
+          kind: 'quote',
+          title: 't',
+          currency: 'EGP',
+          language: 'ar',
+          client: { name: 'شركة الأمل' },
+          items: [{ description: 'x', qty: 1, uom: 'u', unitPrice: 10 }],
+        };
+      },
+    };
+    const spec = await extractDocument(
+      { ...input, text: 'عرض سعر لشركة النيل للمقاولات' },
+      provider,
+    );
+    expect(spec.client.name).toBe('شركة الأمل');
   });
 });
