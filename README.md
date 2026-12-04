@@ -351,3 +351,7 @@ The near-term backlog is broader MCP and channel integration.
 ## License
 
 Proprietary. All rights reserved.
+
+---
+
+Built by [Egytronic](https://egytronic.pages.dev/) — Youssef Khamis Ibrahim
