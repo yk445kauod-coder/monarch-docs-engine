@@ -12,7 +12,7 @@
     "@monarch/engine": "*",
     "@monarch/schema": "*",
     "@neondatabase/serverless": "^0.10.4",
-    "hono": "^4.6.14",
+    "hono": "^4.13.26",
     "zod": "^3.24.1"
   },
   "devDependencies": {
