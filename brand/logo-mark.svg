@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Monarch">
+  <rect width="128" height="128" rx="26" fill="#0b0f14"/>
+  <path d="M32 24 H96 V104 L84 96 L72 104 L60 96 L48 104 L32 96 Z" fill="none" stroke="#b45309" stroke-width="10" stroke-linejoin="round"/>
+    <g stroke="#fcd34d" stroke-width="6" stroke-linecap="round">
+      <path d="M44 44 H84"/><path d="M44 60 H74"/><path d="M44 76 H64"/>
+    </g>
+</svg>

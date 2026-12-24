@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-label="Monarch - documents from text or voice">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b0f14"/>
+      <stop offset="1" stop-color="#151c26"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <g opacity="0.13" stroke="#b45309" stroke-width="1">
+    <path d="M0 160 H1280 M0 320 H1280 M0 480 H1280"/>
+    <path d="M320 0 V640 M640 0 V640 M960 0 V640"/>
+  </g>
+  <g transform="translate(88 128) scale(2.5)">
+    <path d="M32 24 H96 V104 L84 96 L72 104 L60 96 L48 104 L32 96 Z" fill="none" stroke="#b45309" stroke-width="10" stroke-linejoin="round"/>
+    <g stroke="#fcd34d" stroke-width="6" stroke-linecap="round">
+      <path d="M44 44 H84"/><path d="M44 60 H74"/><path d="M44 76 H64"/>
+    </g>
+  </g>
+  <text x="432" y="300" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="92" font-weight="700" letter-spacing="-2" fill="#f8fafc">Monarch</text>
+  <text x="436" y="356" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="26" fill="#b45309">documents from text or voice</text>
+  <text x="436" y="408" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="24" fill="#94a3b8">Quotes, invoices and decks.</text>
+  <text x="436" y="442" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="24" fill="#94a3b8">Arabic-first, generated on demand.</text>
+  <rect x="364" y="470" width="127.0" height="38" rx="19" fill="none" stroke="#b45309" stroke-opacity="0.45"/>
+  <text x="380" y="495" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" fill="#b45309">TypeScript</text>
+  <rect x="505.0" y="470" width="53.5" height="38" rx="19" fill="none" stroke="#b45309" stroke-opacity="0.45"/>
+  <text x="521.0" y="495" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" fill="#b45309">MIT</text>
+  <rect x="572.5" y="470" width="148.0" height="38" rx="19" fill="none" stroke="#b45309" stroke-opacity="0.45"/>
+  <text x="588.5" y="495" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="17" fill="#b45309">Arabic first</text>
+  <text x="88" y="588" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="18" fill="#64748b">github.com/yk445kauod-coder/monarch-docs-engine</text>
+</svg>
