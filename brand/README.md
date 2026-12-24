@@ -23,7 +23,7 @@ it is the identity layer.
 
 ## Mark
 
-A receipt with three lines: a document is a shape before it is a template.
+Lettermark `MO`. A typographic placeholder - this project has no bespoke construction yet, and the mark says so instead of borrowing another project's icon.
 
 ## Rules
 

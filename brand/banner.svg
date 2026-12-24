@@ -11,10 +11,8 @@
     <path d="M320 0 V640 M640 0 V640 M960 0 V640"/>
   </g>
   <g transform="translate(88 128) scale(2.5)">
-    <path d="M32 24 H96 V104 L84 96 L72 104 L60 96 L48 104 L32 96 Z" fill="none" stroke="#b45309" stroke-width="10" stroke-linejoin="round"/>
-    <g stroke="#fcd34d" stroke-width="6" stroke-linecap="round">
-      <path d="M44 44 H84"/><path d="M44 60 H74"/><path d="M44 76 H64"/>
-    </g>
+    <text x="64" y="80" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="52" font-weight="800" letter-spacing="-2" fill="#b45309">MO</text>
+    <rect x="34" y="92" width="60" height="5" rx="2.5" fill="#b45309" opacity="0.55"/>
   </g>
   <text x="432" y="300" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="92" font-weight="700" letter-spacing="-2" fill="#f8fafc">Monarch</text>
   <text x="436" y="356" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="26" fill="#b45309">documents from text or voice</text>
