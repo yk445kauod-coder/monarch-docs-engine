@@ -173,10 +173,10 @@ type Args = Record<string, unknown>;
  * `items.0.uom: Required`. A bare "invalid spec" leaves the caller guessing
  * which field is wrong, so the path is always included.
  */
-function describeIssues(issues: { path: (string | number)[]; message: string }[]): string {
+function describeIssues(issues: readonly { path?: PropertyKey[]; message: string }[]): string {
   return issues
     .slice(0, 5)
-    .map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`)
+    .map((issue) => `${(issue.path ?? []).map(String).join('.') || '(root)'}: ${issue.message}`)
     .join('; ');
 }
 

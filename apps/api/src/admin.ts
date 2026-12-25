@@ -255,7 +255,7 @@ adminRoutes.post('/admin/codes/:id/disable', async (c) => {
 adminRoutes.get('/admin/settings', async (c) => c.json({ settings: await allSettings(c.env) }));
 
 adminRoutes.put('/admin/settings', async (c) => {
-  const body = z.record(z.unknown()).safeParse(await c.req.json().catch(() => ({})));
+  const body = z.record(z.string(), z.unknown()).safeParse(await c.req.json().catch(() => ({})));
   if (!body.success) return c.json({ error: 'invalid_input' }, 400);
   for (const [key, value] of Object.entries(body.data)) {
     await setSetting(c.env, key, value, c.get('userId'));
