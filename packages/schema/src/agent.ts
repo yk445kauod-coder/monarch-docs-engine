@@ -35,7 +35,7 @@ export type AgentMessage = z.infer<typeof AgentMessageSchema>;
 export const AgentToolDefSchema = z.object({
   name: z.string(),
   description: z.string(),
-  parameters: z.record(z.unknown()),
+  parameters: z.record(z.string(), z.unknown()),
 });
 export type AgentToolDef = z.infer<typeof AgentToolDefSchema>;
 
